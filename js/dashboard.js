@@ -379,6 +379,22 @@ v.descricao ||
   initChart(registros, periodo);
 }
 
+function periodoCalendarioDashboard(tipo, hoje) {
+  if (tipo === "semanal") {
+    const diaDaSemana = new Date(`${hoje}T12:00:00Z`).getUTCDay();
+    const diasDesdeSegunda = (diaDaSemana + 6) % 7;
+    return { inicio: deslocarDiaDashboard(hoje, -diasDesdeSegunda), fim: hoje };
+  }
+
+  const mesesPorPeriodo = { mensal: 1, trimestral: 3, semestral: 6, anual: 12 };
+  const meses = mesesPorPeriodo[tipo];
+  if (!meses) return { inicio: hoje, fim: hoje };
+
+  const [ano, mes] = hoje.split("-");
+  const primeiroMes = Math.floor((Number(mes) - 1) / meses) * meses + 1;
+  return { inicio: `${ano}-${String(primeiroMes).padStart(2, "0")}-01`, fim: hoje };
+}
+
 function inicializarPeriodoDashboard() {
   const form = document.getElementById("dashFiltroPeriodo");
   const select = document.getElementById("dashPeriodo");
@@ -393,7 +409,7 @@ function inicializarPeriodoDashboard() {
   inicio.value = deslocarDiaDashboard(dataIsoDashboard(), -6);
   fim.value = dataIsoDashboard();
   inicio.max = fim.max = fim.value;
-  select.value = "1";
+  select.value = "hoje";
 
   async function consultar(periodo, chave) {
     const consulta = ++consultaAtiva;
@@ -421,12 +437,11 @@ function inicializarPeriodoDashboard() {
   }
 
   function aplicar() {
-    const dias = Number(select.value);
     const personalizado = select.value === "personalizado";
     const hoje = dataIsoDashboard();
     const periodo = personalizado
       ? { inicio: inicio.value, fim: fim.value }
-      : { inicio: deslocarDiaDashboard(hoje, 1 - dias), fim: hoje };
+      : periodoCalendarioDashboard(select.value, hoje);
     fim.setCustomValidity(periodo.fim < periodo.inicio ? "A data final deve ser igual ou posterior à inicial." : "");
     if (!form.reportValidity()) return;
     consultar(periodo, select.value);
