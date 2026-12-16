@@ -107,7 +107,11 @@
     <header class="topbar">
       <div style="display:flex;align-items:center;gap:12px;">
         <button class="btn-menu" id="btnMenu"><i data-lucide="menu" width="22" height="22"></i></button>
-        <span class="topbar-title">Caixa / PDV</span>
+        <span class="topbar-title" id="caixaTituloTopo">Caixa / PDV</span>
+        <button class="caixa-view-toggle caixa-sair-balcao" id="btnSairModoBalcao" type="button" hidden>
+          <i data-lucide="minimize-2" width="16" height="16"></i>
+          <span>Voltar ao modo completo</span>
+        </button>
       </div>
       <div class="topbar-actions">
         <div class="caixa-status" id="caixaStatus">
@@ -115,10 +119,20 @@
           <span id="statusText">Carregando caixa...</span>
         </div>
         <div class="topbar-datetime" id="topbarDatetime"></div>
-        <button class="theme-toggle" id="themeToggle"><i data-lucide="moon" id="iconTheme"></i></button>
-        <div class="topbar-avatar">
+        <button class="crv-theme-switch" id="themeToggle" type="button" role="switch"
+          aria-label="Tema escuro" aria-checked="true" title="Alternar tema">
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"
+                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 15.2A9.2 9.2 0 0 1 8.8 3 9.4 9.4 0 1 0 21 15.2Z"/>
+          </svg>
+        </button>
+        <button type="button" class="topbar-avatar" aria-label="Menu do usuário" aria-haspopup="dialog">
   <i class="fa-solid fa-user"></i>
-</div>
+</button>
       </div>
     </header>
 
@@ -200,7 +214,6 @@
               class="caixa-view-toggle"
               id="btnModoBalcao"
               type="button"
-              aria-pressed="false"
               title="Ativar modo balcão"
             >
               <i data-lucide="calculator" width="16" height="16"></i>
@@ -428,6 +441,7 @@
 
 </div>
             <div class="pdv-quick-grid" id="produtosRapidos"></div>
+            <section class="card caixa-itens-balcao" id="caixaItensBalcao" aria-labelledby="cartTitulo" hidden></section>
 
 <!-- Cobrança avulsa -->
 <div class="pdv-manual card">
@@ -501,11 +515,12 @@
 
           <div class="pdv-right">
 
-            <div class="pdv-cart card">
+            <div class="pdv-cart card" id="caixaCarrinho">
+              <h3 class="caixa-pagamento-balcao">Resumo da operação</h3>
 
               <!-- Header carrinho -->
-              <div class="cart-header">
-                <h3>
+              <div class="cart-header" id="cartHeader">
+                <h3 id="cartTitulo">
                   <i data-lucide="shopping-cart" width="16" height="16"></i>
                   Carrinho
                   <span class="cart-count" id="cartCount">0</span>
@@ -981,7 +996,8 @@
 
         <div class="input-group">
           <label class="input-label" for="movCaixaMotivo">Motivo *</label>
-          <input class="input" type="text" id="movCaixaMotivo" maxlength="160" placeholder="Ex: retirada para pagamento de fornecedor" autocomplete="off" />
+          <input class="input" type="text" id="movCaixaMotivo" maxlength="160" aria-describedby="movCaixaDicaMotivo" autocomplete="off" />
+          <div class="crv-dica-campo" data-crv-dica id="movCaixaDicaMotivo"><span>Ex: retirada para pagamento de fornecedor</span></div>
         </div>
 
         <button class="btn-secondary mov-caixa-registrar" id="btnRegistrarMovimentacaoCaixa" type="button" onclick="registrarMovimentacaoCaixa()">

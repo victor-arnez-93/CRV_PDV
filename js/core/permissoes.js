@@ -562,7 +562,7 @@ window.crvPermissoes = (() => {
     }
   }
 
-  function confirmarExcluirOperador(id) {
+  async function confirmarExcluirOperador(id) {
     const operador = operadoresCache.find(op => String(op.id) === String(id));
 
     if (!operador) {
@@ -578,49 +578,14 @@ window.crvPermissoes = (() => {
       return;
     }
 
-    let modal = document.getElementById("modalConfirmarExcluirOperador");
-
-    if (modal) {
-      modal.remove();
-    }
-
-    modal = document.createElement("div");
-    modal.id = "modalConfirmarExcluirOperador";
-    modal.className = "setup-modal-overlay active";
-
-    modal.innerHTML = `
-      <div class="setup-modal">
-        <img src="assets/logo1.png" alt="CRV PDV" class="setup-modal-logo" />
-
-        <h2>Excluir operador?</h2>
-
-        <p>
-          O operador <strong>${operador.nome}</strong> será removido do sistema.
-          Essa ação não remove vendas antigas, mas o operador não poderá mais ser usado.
-        </p>
-
-        <div class="modal-actions-row">
-          <button class="btn-secondary" id="btnCancelarExcluirOperador" type="button">
-            CANCELAR
-          </button>
-
-          <button class="btn-primary btn-confirmar-exclusao-operador" id="btnConfirmarExcluirOperador" type="button">
-            EXCLUIR OPERADOR
-          </button>
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(modal);
-
-    document.getElementById("btnCancelarExcluirOperador").onclick = () => {
-      modal.remove();
-    };
-
-    document.getElementById("btnConfirmarExcluirOperador").onclick = async () => {
+    if (await crvConfirmarAcao({
+      titulo: "Excluir operador?",
+      mensagem: `O acesso de ${operador.nome} será removido. As vendas registradas continuarão no histórico.`,
+      acao: "Excluir operador",
+      perigo: true
+    })) {
       await excluirOperador(id);
-      modal.remove();
-    };
+    }
   }
 
   async function excluirOperador(id) {

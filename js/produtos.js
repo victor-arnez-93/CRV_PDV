@@ -114,29 +114,10 @@ function resultadoEdicaoMassa(item, tipo, valor) {
 }
 
 function confirmarEdicaoMassaProdutos(resumo) {
-  return new Promise(resolve => {
-    const modal = document.createElement("dialog");
-    modal.className = "modal-confirmacao-massa-produtos";
-    modal.innerHTML = `
-      <h3>Confirmar edição em massa</h3>
-      <p></p>
-      <div class="edicao-massa-acoes">
-        <button type="button" class="btn-ghost" data-cancelar>Voltar</button>
-        <button type="button" class="btn-secondary" data-confirmar>Confirmar edição</button>
-      </div>`;
-    modal.querySelector("p").textContent = resumo;
-    document.body.appendChild(modal);
-    let resposta = false;
-    modal.querySelector("[data-cancelar]").onclick = () => modal.close();
-    modal.querySelector("[data-confirmar]").onclick = () => {
-      resposta = true;
-      modal.close();
-    };
-    modal.addEventListener("close", () => {
-      modal.remove();
-      resolve(resposta);
-    }, { once: true });
-    modal.showModal();
+  return crvConfirmarAcao({
+    titulo: "Confirmar edição em massa",
+    mensagem: resumo,
+    acao: "Confirmar edição"
   });
 }
 

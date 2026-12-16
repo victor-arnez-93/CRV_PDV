@@ -1276,3 +1276,165 @@ html[data-theme="dark"] .comandas-header > :first-child {
     border-radius: 12px;
   }
 }
+
+/* Controles compartilhados do cabeçalho e do menu */
+.crv-theme-switch {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 60px;
+  width: 60px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #ffffff38;
+  border-radius: 999px;
+  background: #386587;
+  color: #ffd43b;
+  cursor: pointer;
+  transition: background .24s ease;
+}
+.crv-theme-switch svg {
+  position: absolute;
+  top: 6px;
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+.crv-theme-switch .sun { right: 6px; }
+.crv-theme-switch .moon { left: 6px; color: #9bd0fd; }
+.crv-theme-switch::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 24px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform .24s ease;
+}
+[data-theme="dark"] .crv-theme-switch { background: #183153; }
+[data-theme="dark"] .crv-theme-switch::after { transform: translateX(28px); }
+
+.crv-logout {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  flex: 0 0 auto;
+  gap: 8px;
+  width: 44px;
+  height: 44px;
+  margin: 12px 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: #bd343c;
+  color: #fff;
+  font: 600 14px/1 var(--font-body, system-ui);
+  cursor: pointer;
+  transition: width .24s ease, background .2s ease, transform .2s ease;
+}
+.crv-logout svg {
+  flex: 0 0 18px;
+  width: 18px;
+  margin-inline-start: 13px;
+  fill: currentColor;
+}
+.crv-logout span { white-space: nowrap; opacity: 0; transition: opacity .18s ease; }
+.crv-logout:is(:hover, :focus-visible) { width: 116px; background: #a92933; }
+.crv-logout:is(:hover, :focus-visible) span { opacity: 1; }
+.crv-logout:active { transform: translate(2px, 2px); }
+@media (min-width: 769px) {
+  .sidebar-collapsed .crv-logout { align-self: center; }
+  .sidebar-collapsed .crv-logout:is(:hover, :focus-visible) { width: 64px; }
+  .sidebar-collapsed .crv-logout svg { margin-inline-start: 8px; }
+}
+@media (max-width: 768px), (hover: none) {
+  .crv-logout { width: 116px; }
+  .crv-logout span { opacity: 1; }
+}
+@media (min-width: 769px) and (hover: none) {
+  .sidebar-collapsed .crv-logout { width: 64px; }
+}
+.crv-logout:focus-visible,
+.crv-theme-switch:focus-visible,
+.topbar-avatar:focus-visible {
+  outline: 2px solid var(--text-accent, #386587);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .crv-logout, .crv-logout span, .crv-theme-switch, .crv-theme-switch::after { transition: none; }
+}
+
+/* Avatar da conta e dos operadores */
+.topbar-avatar { flex: 0 0 auto; border-radius: 50%; }
+.crv-com-foto { overflow: hidden; border: 2px solid var(--text-accent); }
+.crv-com-foto > i { display: none; }
+.crv-avatar-foto { display: block; width: 100%; height: 100%; object-fit: cover; }
+.crv-perfil-layout { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.crv-perfil-layout .user-avatar { width: 82px; height: 82px; flex: 0 0 82px; font-size: 1.55rem; }
+.crv-perfil-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px 4px; }
+
+/* Confirmações */
+.crv-confirmacao {
+  position: fixed;
+  inset: 0;
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(20px, 5vw, 30px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+.crv-confirmacao::backdrop { background: #0009; backdrop-filter: blur(4px); }
+.crv-confirmacao h2 { font-size: 1.35rem; }
+.crv-confirmacao p { margin-block: 12px 22px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.crv-confirmacao-acoes,
+#modalExcluir .modal-footer,
+#modalExcluir .modal-actions,
+#modalConfirmCaixa .modal-footer,
+#modalConfirmComanda .modal-footer,
+#modalFechamento .modal-footer,
+#modalFinalizarJogoCaixa .modal-footer,
+#modalAviso .agenda-aviso-actions,
+.crv-estorno-dialog .estorno-acoes {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.crv-confirmacao-acoes button {
+  box-sizing: border-box;
+  min-height: 44px;
+  max-width: 100%;
+  justify-content: center;
+}
+.crv-confirmacao-acoes button:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 3px;
+}
+[data-theme="light"] .crv-confirmacao-acoes .btn-danger { color: #a62730; }
+[data-theme="dark"] .crv-confirmacao-acoes .btn-danger { color: #ff8c91; }
+
+.crv-clima-icone {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  flex: 0 0 24px;
+  vertical-align: middle;
+}
+.weather-day > span { display: inline-flex; align-items: center; gap: 5px; }
+
+.crv-dica-campo {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: .8rem;
+}
+.crv-dica-campo > span { display: inline-block; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .crv-dica-campo > span { white-space: normal; }
+}

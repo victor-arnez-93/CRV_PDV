@@ -20,7 +20,7 @@ function normalizarFormaPagamento(valor) {
   const tipo = String(valor || "").toLowerCase();
 
   if (tipo.includes("dinheiro")) return "dinheiro";
-  if (tipo.includes("cart")) return "cartao";
+  if (/cart|d[eé]bito|cr[eé]dito/.test(tipo)) return "cartao";
   if (tipo.includes("pix")) return "pix";
 
   return "outros";
@@ -56,83 +56,99 @@ function criarDataVendaBrasil(valor) {
   return data;
 }
 
-function obterPartesDataBrasil(data) {
-  const partes = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  }).formatToParts(data);
+const fusoDashboard = "America/Sao_Paulo";
+const formatoDataDashboard = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: fusoDashboard, year: "numeric", month: "2-digit", day: "2-digit"
+});
+const formatoHoraDashboard = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: fusoDashboard, hour: "2-digit", hourCycle: "h23"
+});
 
-  return {
-    dia: partes.find(p => p.type === "day")?.value,
-    mes: partes.find(p => p.type === "month")?.value,
-    ano: partes.find(p => p.type === "year")?.value
-  };
+function dataIsoDashboard(data = new Date()) {
+  return formatoDataDashboard.format(data);
 }
 
-// ======================================================
-// OFFLINE DASHBOARD
-// ======================================================
-
-async function obterDadosOfflineDashboard() {
-
-  const vendasCache =
-    await crvOfflineDB.obterCache("dashboard_vendas") || [];
-
-  const itensCache =
-    await crvOfflineDB.obterCache("dashboard_itens") || [];
-
-  const caixaCache =
-    await crvOfflineDB.obterCache("dashboard_caixa") || null;
-
-  const fila =
-    await crvOfflineDB.obterFilaOffline();
-
-  const vendasPendentes =
-    fila
-      .filter(item => item.tabela === "vendas")
-      .map(item => item.payload);
-
-  const itensPendentes =
-    fila
-      .filter(item => item.tabela === "vendas_itens")
-      .flatMap(item => {
-        return Array.isArray(item.payload)
-          ? item.payload
-          : [item.payload];
-      });
-
-  return {
-    vendas: [
-      ...vendasPendentes,
-      ...vendasCache
-    ],
-
-    itens: [
-      ...itensPendentes,
-      ...itensCache
-    ],
-
-    caixaAtual:
-      caixaCache
-  };
+function deslocarDiaDashboard(data, dias) {
+  const dia = new Date(`${data}T12:00:00Z`);
+  dia.setUTCDate(dia.getUTCDate() + dias);
+  return dia.toISOString().slice(0, 10);
 }
 
-function dataVendaEhHoje(venda) {
-  const valor = obterDataVenda(venda);
-  const dataVenda = criarDataVendaBrasil(valor);
+function rotuloDataDashboard(data) {
+  return data.split("-").reverse().join("/");
+}
 
-  if (!dataVenda) return false;
+async function paginarDashboard(criarConsulta) {
+  const registros = [];
+  const tamanho = 500;
+  for (let inicio = 0; ; inicio += tamanho) {
+    const { data, error } = await criarConsulta().range(inicio, inicio + tamanho - 1);
+    if (error) throw error;
+    registros.push(...(data || []));
+    if (!data || data.length < tamanho) return registros;
+  }
+}
 
-  const hojeBrasil = obterPartesDataBrasil(new Date());
-  const vendaBrasil = obterPartesDataBrasil(dataVenda);
+function selecionarVendasDashboard(vendas, { inicio, fim }) {
+  return vendas
+    .filter(venda => !vendaCanceladaDashboard(venda))
+    .map(venda => {
+      const instante = criarDataVendaBrasil(obterDataVenda(venda));
+      return { venda, instante, dia: instante ? dataIsoDashboard(instante) : "" };
+    })
+    .filter(({ dia }) => dia >= inicio && dia <= fim)
+    .sort((a, b) => b.instante - a.instante);
+}
 
-  return (
-    vendaBrasil.dia === hojeBrasil.dia &&
-    vendaBrasil.mes === hojeBrasil.mes &&
-    vendaBrasil.ano === hojeBrasil.ano
-  );
+async function consultarRecebimentosDashboard(empresaId, periodo) {
+  // As bordas incluem folga para mudanças históricas de fuso; o recorte exato é feito em São Paulo.
+  const candidatas = await paginarDashboard(() => sb.from("vendas").select("*")
+    .eq("empresa_id", empresaId)
+    .gte("data", `${periodo.inicio}T00:00:00Z`)
+    .lt("data", `${deslocarDiaDashboard(periodo.fim, 1)}T06:00:00Z`)
+    .order("id"));
+
+  const vendas = selecionarVendasDashboard(candidatas, periodo).map(({ venda }) => venda);
+  const ids = vendas.filter(venda => venda.comanda_lucro_total == null).map(venda => venda.id);
+  const itens = [];
+  for (let inicio = 0; inicio < ids.length; inicio += 100) {
+    const lote = ids.slice(inicio, inicio + 100);
+    itens.push(...await paginarDashboard(() => sb.from("vendas_itens").select("venda_id,lucro_total")
+      .eq("empresa_id", empresaId)
+      .in("venda_id", lote)
+      .order("id")));
+  }
+  return { vendas, itens, ...periodo };
+}
+
+async function obterDadosOfflineDashboard(empresaId, periodo, cache) {
+  const usuarioId = window.USER?.id;
+  const possuiCobertura = cache && cache.inicio <= periodo.inicio && cache.fim >= periodo.fim;
+  const escopo = { empresa_id: empresaId, usuario_id: usuarioId };
+  const pendentes = usuarioId
+    ? await crvOfflineDB.obterOperacoesPendentes?.(escopo) || []
+    : [];
+  const legadas = (await crvOfflineDB.obterFilaOffline() || []).filter(item =>
+    item.tabela === "vendas" && String(item.payload?.empresa_id) === String(empresaId));
+  const vendas = [...(cache?.vendas || [])];
+  const itens = [...(cache?.itens || [])];
+  const chaves = new Set(vendas.flatMap(venda => [venda.id, venda.operacao_id]).filter(Boolean).map(String));
+
+  for (const operacao of pendentes) {
+    const payload = operacao.payload;
+    if (operacao.tipo !== "venda" || !payload?.venda || !operacao.operacao_id ||
+        chaves.has(String(operacao.operacao_id))) continue;
+    const id = operacao.operacao_id;
+    vendas.push({ ...payload.venda, id });
+    chaves.add(String(id));
+    for (const item of payload.itens || []) itens.push({ ...item, venda_id: id });
+  }
+  for (const { payload } of legadas) {
+    if (!payload.id || chaves.has(String(payload.id))) continue;
+    vendas.push(payload);
+    chaves.add(String(payload.id));
+  }
+  return { vendas, itens, possuiCobertura };
 }
 
 async function aplicarNomePessoaDashboard() {
@@ -187,8 +203,6 @@ async function initDashboard() {
 );
 
   try {
-    let vendas = [];
-    let itens = [];
     let caixaAtual = null;
     let produtosBaixo = [];
     let jogosHoje = [];
@@ -205,25 +219,6 @@ async function initDashboard() {
     if (podeConsultarSupabase) {
       try {
       logSistema("DASHBOARD", "Buscando dados do Supabase...");
-
-      const { data: vendasData, error: vendasError } = await sb
-        .from("vendas")
-        .select("*")
-        .eq("empresa_id", APP_EMPRESA_ID)
-        .order("id", { ascending: false });
-
-      if (vendasError) throw vendasError;
-
-      vendas = vendasData || [];
-
-      const { data: itensData, error: itensError } = await sb
-        .from("vendas_itens")
-        .select("*")
-        .eq("empresa_id", APP_EMPRESA_ID);
-
-      if (itensError) throw itensError;
-
-      itens = itensData || [];
 
       const { data: caixaData, error: caixaError } = await sb
         .from("caixa")
@@ -274,9 +269,7 @@ if (empresaUsaAgendaEsportivaDashboard()) {
   }
 }
 
-      await crvOfflineDB.salvarCache("dashboard_vendas", vendas);
-      await crvOfflineDB.salvarCache("dashboard_itens", itens);
-      await crvOfflineDB.salvarCache("dashboard_caixa", caixaAtual);
+      await crvOfflineDB.salvarCache(`dashboard_caixa:${APP_EMPRESA_ID}`, caixaAtual);
 
       dadosRemotosCarregados = true;
 
@@ -298,92 +291,164 @@ if (empresaUsaAgendaEsportivaDashboard()) {
     if (!dadosRemotosCarregados) {
       logSistema("DASHBOARD", "Modo offline - usando IndexedDB", "warn");
 
-      const dadosOffline =
-        await obterDadosOfflineDashboard();
-
-      vendas = dadosOffline.vendas;
-      itens = dadosOffline.itens;
-      caixaAtual = dadosOffline.caixaAtual;
+      caixaAtual = await crvOfflineDB.obterCache(`dashboard_caixa:${APP_EMPRESA_ID}`);
     }
-
-    const hoje = new Date().toISOString().slice(0, 10);
-
-    const vendasHoje = vendas.filter(venda => {
-      return !vendaCanceladaDashboard(venda) && dataVendaEhHoje(venda);
-    });
-
-    const idsVendasHoje = vendasHoje.map(v => v.id);
-
-    const itensHoje = itens.filter(item => {
-      return idsVendasHoje.includes(item.venda_id);
-    });
-
-    const faturamento = vendasHoje.reduce((acc, v) => acc + Number(v.total || 0), 0);
-    const concluidas = vendasHoje.filter(v => v.comanda_evento !== "parcial");
-    const totalConcluido = concluidas.reduce((a,v) => a + (v.comanda_evento === "fechamento" ? Number(v.comanda_total_consumido)-Number(v.desconto||0) : Number(v.total||0)),0);
-    const totalVendas = concluidas.length;
-    const ticketMedio = totalVendas > 0 ? totalConcluido / totalVendas : 0;
-
-    const lucroBruto = vendasHoje.reduce((acc,v) => acc + (v.comanda_lucro_total != null ? Number(v.comanda_lucro_total) : itensHoje.filter(i => i.venda_id === v.id).reduce((a,i) => a + Number(i.lucro_total||0),0)),0);
-
-    const margem = totalConcluido > 0 ? (lucroBruto / totalConcluido) * 100 : 0;
-
-    const pagamentos = {
-      dinheiro: 0,
-      cartao: 0,
-      pix: 0
-    };
-
-    vendasHoje.forEach(v => {
-      const tipo = normalizarFormaPagamento(v.forma_pagamento || v.pagamento);
-
-      if (tipo === "dinheiro") pagamentos.dinheiro += Number(v.total || 0);
-      if (tipo === "cartao") pagamentos.cartao += Number(v.total || 0);
-      if (tipo === "pix") pagamentos.pix += Number(v.total || 0);
-    });
-
-    const ultimas = vendasHoje.slice(0, 5).map(v => ({
-      hora: fmtDataHora(obterDataVenda(v)),
-      desc:
-  v.descricao ||
-  (v.origem === "agenda"
-    ? "Pagamento de jogo"
-    : `${v.total_itens || 1} item(ns)`),
-      valor: Number(v.total || 0),
-      pagto: normalizarFormaPagamento(v.forma_pagamento || v.pagamento).toUpperCase()
-    }));
-
-    document.getElementById("faturamentoDia").textContent = fmt(faturamento);
-    document.getElementById("totalVendas").textContent = totalVendas;
-    document.getElementById("ticketMedio").textContent = fmt(ticketMedio);
-
-    const lucroEl = document.getElementById("lucroBrutoDia");
-    const margemEl = document.getElementById("margemDia");
-
-    if (lucroEl) lucroEl.textContent = fmt(lucroBruto);
-    if (margemEl) margemEl.textContent = `Margem: ${margem.toFixed(1)}%`;
-
-    document.getElementById("deltaDia").textContent =
-      totalVendas > 0 ? `${totalVendas} transação(ões)` : "sem movimentação";
-
-    document.getElementById("deltaDia").classList.add("positive");
-    document.getElementById("deltaVendas").textContent = "vendas hoje";
-    document.getElementById("deltaTicket").textContent = "por venda";
 
     atualizarStatusCaixa(caixaAtual);
     atualizarAtalhoCaixaDashboard(caixaAtual);
-atualizarAtencaoHojeDashboard({
-  produtosBaixo,
-  jogosHoje
-});
-    atualizarPagamentos(pagamentos);
-    renderizarUltimasVendas(ultimas);
-
-    initChart(vendas);
+    atualizarAtencaoHojeDashboard({ produtosBaixo, jogosHoje });
   } catch (err) {
     logSistema("DASHBOARD", "Erro: " + err.message, "error");
     console.error("[CRV PDV][DASHBOARD]", err);
   }
+}
+
+function renderizarPeriodoDashboard(dados, periodo) {
+  const registros = selecionarVendasDashboard(dados.vendas, periodo);
+  const vendasPeriodo = registros.map(({ venda }) => venda);
+  const lucroPorVenda = new Map();
+  dados.itens.forEach(item => {
+    const id = String(item.venda_id);
+    lucroPorVenda.set(id, (lucroPorVenda.get(id) || 0) + Number(item.lucro_total || 0));
+  });
+
+  const faturamento = vendasPeriodo.reduce((acc, v) => acc + Number(v.total || 0), 0);
+  const concluidas = vendasPeriodo.filter(v => v.comanda_evento !== "parcial");
+  const totalConcluido = concluidas.reduce((total, venda) => {
+    const valor = venda.comanda_evento === "fechamento" && venda.comanda_total_consumido != null
+      ? Number(venda.comanda_total_consumido) - Number(venda.desconto || 0)
+      : Number(venda.total || 0);
+    return total + valor;
+  }, 0);
+  const totalVendas = concluidas.length;
+  const ticketMedio = totalVendas > 0 ? totalConcluido / totalVendas : 0;
+
+  const lucroBruto = vendasPeriodo.reduce((total, venda) => {
+    const lucro = venda.comanda_lucro_total ?? lucroPorVenda.get(String(venda.id)) ?? 0;
+    return total + Number(lucro);
+  }, 0);
+
+  const margem = totalConcluido > 0 ? (lucroBruto / totalConcluido) * 100 : 0;
+
+  const pagamentos = {
+    dinheiro: 0,
+    cartao: 0,
+    pix: 0
+  };
+
+  vendasPeriodo.forEach(v => {
+    const tipo = normalizarFormaPagamento(v.forma_pagamento || v.pagamento);
+
+    if (tipo === "dinheiro") pagamentos.dinheiro += Number(v.total || 0);
+    if (tipo === "cartao") pagamentos.cartao += Number(v.total || 0);
+    if (tipo === "pix") pagamentos.pix += Number(v.total || 0);
+  });
+
+  const ultimas = registros.slice(0, 5).map(({ venda: v, dia }) => ({
+    hora: periodo.inicio === periodo.fim
+      ? fmtDataHora(obterDataVenda(v))
+      : `${rotuloDataDashboard(dia)} · ${fmtDataHora(obterDataVenda(v))}`,
+    desc:
+v.descricao ||
+(v.origem === "agenda"
+  ? "Pagamento de jogo"
+  : `${v.total_itens || 1} item(ns)`),
+    valor: Number(v.total || 0),
+    pagto: normalizarFormaPagamento(v.forma_pagamento || v.pagamento).toUpperCase()
+  }));
+
+  document.getElementById("faturamentoDia").textContent = fmt(faturamento);
+  document.getElementById("totalVendas").textContent = totalVendas;
+  document.getElementById("ticketMedio").textContent = fmt(ticketMedio);
+
+  const lucroEl = document.getElementById("lucroBrutoDia");
+  const margemEl = document.getElementById("margemDia");
+
+  if (lucroEl) lucroEl.textContent = fmt(lucroBruto);
+  if (margemEl) margemEl.textContent = `Margem: ${margem.toFixed(1)}%`;
+
+  document.getElementById("deltaDia").textContent =
+    vendasPeriodo.length > 0 ? `${vendasPeriodo.length} transação(ões)` : "sem movimentação";
+
+  document.getElementById("deltaDia").classList.add("positive");
+  document.getElementById("deltaVendas").textContent = "vendas no período";
+  document.getElementById("deltaTicket").textContent = "por venda";
+
+  atualizarPagamentos(pagamentos);
+  renderizarUltimasVendas(ultimas);
+  initChart(registros, periodo);
+}
+
+function inicializarPeriodoDashboard() {
+  const form = document.getElementById("dashFiltroPeriodo");
+  const select = document.getElementById("dashPeriodo");
+  const datas = document.getElementById("dashDatas");
+  const inicio = document.getElementById("dashDataInicio");
+  const fim = document.getElementById("dashDataFim");
+  const status = document.getElementById("dashPeriodoStatus");
+  const empresaId = window.APP_EMPRESA_ID;
+  const prefixoCache = `dashboard-periodo:${empresaId}:${window.USER?.id || ""}:`;
+  let consultaAtiva = 0;
+
+  inicio.value = deslocarDiaDashboard(dataIsoDashboard(), -6);
+  fim.value = dataIsoDashboard();
+  inicio.max = fim.max = fim.value;
+  select.value = "1";
+
+  async function consultar(periodo, chave) {
+    const consulta = ++consultaAtiva;
+    const mensagem = `${rotuloDataDashboard(periodo.inicio)} a ${rotuloDataDashboard(periodo.fim)}`;
+    status.textContent = `Carregando ${mensagem}…`;
+
+    try {
+      if (navigator.onLine === false || !window.sb) throw new Error("Sem conexão");
+      const dados = await consultarRecebimentosDashboard(empresaId, periodo);
+      if (consulta !== consultaAtiva) return;
+      renderizarPeriodoDashboard(dados, periodo);
+      status.textContent = mensagem;
+      await crvOfflineDB.salvarCache(prefixoCache + chave, dados);
+    } catch (err) {
+      if (consulta !== consultaAtiva) return;
+      console.warn("[CRV PDV][DASHBOARD][PERÍODO]", err);
+      const cache = await crvOfflineDB.obterCache(prefixoCache + chave);
+      const dados = await obterDadosOfflineDashboard(empresaId, periodo, cache);
+      if (consulta !== consultaAtiva) return;
+      renderizarPeriodoDashboard(dados, periodo);
+      status.textContent = dados.possuiCobertura
+        ? `${mensagem} · Dados locais da última consulta e vendas pendentes.`
+        : `${mensagem} · Sem consulta completa salva. Os valores podem estar incompletos.`;
+    }
+  }
+
+  function aplicar() {
+    const dias = Number(select.value);
+    const personalizado = select.value === "personalizado";
+    const hoje = dataIsoDashboard();
+    const periodo = personalizado
+      ? { inicio: inicio.value, fim: fim.value }
+      : { inicio: deslocarDiaDashboard(hoje, 1 - dias), fim: hoje };
+    fim.setCustomValidity(periodo.fim < periodo.inicio ? "A data final deve ser igual ou posterior à inicial." : "");
+    if (!form.reportValidity()) return;
+    consultar(periodo, select.value);
+  }
+
+  select.addEventListener("change", () => {
+    const personalizado = select.value === "personalizado";
+    datas.hidden = !personalizado;
+    inicio.disabled = fim.disabled = !personalizado;
+    if (!personalizado) aplicar();
+    else {
+      consultaAtiva++;
+      status.textContent = "Escolha as datas e clique em Aplicar.";
+    }
+  });
+
+  [inicio, fim].forEach(campo => campo.addEventListener("input", () => fim.setCustomValidity("")));
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    aplicar();
+  });
+  aplicar();
 }
 
 // ===== STATUS CAIXA =====
@@ -501,7 +566,7 @@ function renderizarUltimasVendas(ultimas) {
     container.innerHTML = `
       <div class="empty-state">
         <i data-lucide="inbox" width="32" height="32"></i>
-        <p>Nenhuma venda hoje</p>
+        <p>Nenhuma venda no período</p>
       </div>
     `;
 
@@ -510,63 +575,66 @@ function renderizarUltimasVendas(ultimas) {
   }
 
   ultimas.forEach(v => {
-    container.innerHTML += `
-      <div class="sale-item">
-        <div class="sale-item-left">
-          <span class="sale-item-hora">${v.hora} · ${v.pagto}</span>
-          <span class="sale-item-desc">${v.desc}</span>
-        </div>
-        <span class="sale-item-value">${fmt(v.valor)}</span>
+    const item = document.createElement("div");
+    item.className = "sale-item";
+    item.innerHTML = `
+      <div class="sale-item-left">
+        <span class="sale-item-hora"></span>
+        <span class="sale-item-desc"></span>
       </div>
+      <span class="sale-item-value"></span>
     `;
+    item.querySelector(".sale-item-hora").textContent = `${v.hora} · ${v.pagto}`;
+    item.querySelector(".sale-item-desc").textContent = v.desc;
+    item.querySelector(".sale-item-value").textContent = fmt(v.valor);
+    container.append(item);
   });
 }
 
 // ===== GRÁFICO =====
-function initChart(vendas) {
+function initChart(registros, { inicio, fim }) {
   const canvas = document.getElementById("chartRecebimentos");
-  if (!canvas) return;
+  if (!canvas || typeof Chart !== "function") return;
 
   const ctx = canvas.getContext("2d");
+  const dias = Math.round((Date.parse(fim) - Date.parse(inicio)) / 86400000) + 1;
+  const agrupamento = dias === 1 ? "hora" : dias <= 31 ? "dia" :
+    dias <= 100 ? "semana" : dias <= 730 ? "mês" : "ano";
+  document.getElementById("dashGraficoTitulo").textContent = `Recebimentos por ${agrupamento}`;
 
-  const hoje = new Date();
-  const labels = [];
-  const valores = [];
-
-  for (let i = 6; i >= 0; i--) {
-    const data = new Date(hoje);
-    data.setDate(hoje.getDate() - i);
-
-    const dia = data.getDate();
-    const mes = data.getMonth();
-    const ano = data.getFullYear();
-
-    labels.push(data.toLocaleDateString("pt-BR", {
-      weekday: "short"
-    }).replace(".", ""));
-
-const totalDia = vendas
-  .filter(v => {
-    if (vendaCanceladaDashboard(v)) return false;
-
-    const dataVenda = obterDataVenda(v);
-    if (!dataVenda) return false;
-
-    const dataConvertida = criarDataVendaBrasil(dataVenda);
-    if (!dataConvertida) return false;
-
-    const partesBrasil = obterPartesDataBrasil(dataConvertida);
-
-    return (
-      partesBrasil.dia === String(dia).padStart(2, "0") &&
-      partesBrasil.mes === String(mes + 1).padStart(2, "0") &&
-      partesBrasil.ano === String(ano)
-    );
-  })
-  .reduce((acc, v) => acc + Number(v.total || 0), 0);
-
-    valores.push(totalDia);
+  const blocos = new Map();
+  const semanas = dias <= 100 && dias > 31;
+  function chaveDia(dia) {
+    if (agrupamento === "ano") return dia.slice(0, 4);
+    if (agrupamento === "mês") return dia.slice(0, 7);
+    if (!semanas) return dia;
+    const indice = Math.round((Date.parse(dia) - Date.parse(inicio)) / 86400000);
+    return deslocarDiaDashboard(inicio, Math.floor(indice / 7) * 7);
   }
+
+  if (dias === 1) {
+    for (let hora = 0; hora < 24; hora++) blocos.set(String(hora).padStart(2, "0"), 0);
+  } else if (agrupamento === "ano") {
+    for (let ano = Number(inicio.slice(0, 4)); ano <= Number(fim.slice(0, 4)); ano++) {
+      blocos.set(String(ano).padStart(4, "0"), 0);
+    }
+  } else {
+    for (let dia = inicio; dia <= fim; dia = deslocarDiaDashboard(dia, 1)) {
+      blocos.set(chaveDia(dia), 0);
+    }
+  }
+
+  registros.forEach(({ venda, instante, dia }) => {
+    const chave = dias === 1 ? formatoHoraDashboard.format(instante) : chaveDia(dia);
+    blocos.set(chave, (blocos.get(chave) || 0) + Number(venda.total || 0));
+  });
+
+  const labels = [...blocos.keys()].map(chave => {
+    if (agrupamento === "hora") return `${chave}h`;
+    if (agrupamento === "ano") return chave;
+    return chave.split("-").reverse().slice(0, 2).join("/");
+  });
+  const valores = [...blocos.values()];
 
   if (window.dashboardChart) {
     window.dashboardChart.destroy();
@@ -1016,6 +1084,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  if (!window.APP_EMPRESA_ID) return;
+  inicializarPeriodoDashboard();
   await initDashboard();
 
 });

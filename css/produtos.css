@@ -2039,32 +2039,6 @@
   background: rgb(0 0 0 / 65%);
 }
 
-.modal-confirmacao-massa-produtos {
-  width: min(520px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
-  margin: auto;
-  padding: 22px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--bg-card);
-  color: var(--text-primary);
-  overflow-y: auto;
-}
-
-.modal-confirmacao-massa-produtos::backdrop {
-  background: rgb(0 0 0 / 70%);
-}
-
-.modal-confirmacao-massa-produtos h3 {
-  margin: 0 0 12px;
-}
-
-.modal-confirmacao-massa-produtos p {
-  margin: 0 0 20px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
 .modal-edicao-massa-produtos form {
   display: flex;
   flex-direction: column;

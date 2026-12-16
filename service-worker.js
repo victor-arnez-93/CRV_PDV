@@ -1,9 +1,16 @@
 const CACHE_PREFIX = "crv-pdv-caixa";
-const CACHE_NAME = `${CACHE_PREFIX}-v21-20260926-reserva-estoque`;
+const CACHE_NAME = `${CACHE_PREFIX}-v22-20261216-modo-balcao`;
 
 const APP_SHELL = [
   "./caixa.html",
   "./css/main.css",
+  "./css/theme.css",
+  "./assets/ico_dia.png",
+  "./assets/ico_noite.png",
+  "./assets/ico_nublado.png",
+  "./assets/ico_nublado_noite.webp",
+  "./assets/ico_chuva.png",
+  "./assets/ico_tempestade.webp",
   "./css/caixa.css",
   "./assets/favicon.png",
   "./assets/logo1.png",

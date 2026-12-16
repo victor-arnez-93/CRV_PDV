@@ -9,10 +9,7 @@
     temaAtual = tema;
     html.setAttribute("data-theme", tema);
     localStorage.setItem("crv-landing-theme", tema);
-    themeToggle.innerHTML = tema === "dark"
-      ? '<i data-lucide="moon"></i>'
-      : '<i data-lucide="sun"></i>';
-    lucide.createIcons();
+    themeToggle.setAttribute("aria-checked", String(tema === "dark"));
   }
 
   aplicarTema(temaAtual);

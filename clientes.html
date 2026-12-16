@@ -113,10 +113,20 @@
           <span id="statusText">Verificando caixa...</span>
         </div>
         <div class="topbar-datetime" id="topbarDatetime"></div>
-        <button class="theme-toggle" id="themeToggle"><i data-lucide="moon" id="iconTheme"></i></button>
-        <div class="topbar-avatar">
+        <button class="crv-theme-switch" id="themeToggle" type="button" role="switch"
+          aria-label="Tema escuro" aria-checked="true" title="Alternar tema">
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"
+                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 15.2A9.2 9.2 0 0 1 8.8 3 9.4 9.4 0 1 0 21 15.2Z"/>
+          </svg>
+        </button>
+        <button type="button" class="topbar-avatar" aria-label="Menu do usuário" aria-haspopup="dialog">
   <i class="fa-solid fa-user"></i>
-</div>
+</button>
       </div>
     </header>
 
@@ -193,7 +203,8 @@
 
       <div class="input-group">
         <label class="input-label" for="clienteObs">Observação</label>
-        <input class="input" type="text" id="clienteObs" placeholder="Ex: Jogador arena 28, cliente VIP..." />
+        <input class="input" type="text" id="clienteObs" aria-describedby="dicaClienteObs" />
+        <div class="crv-dica-campo" data-crv-dica id="dicaClienteObs"><span>Ex: jogador da arena, cliente VIP ou preferência de contato</span></div>
       </div>
     </div>
     <div class="modal-footer">

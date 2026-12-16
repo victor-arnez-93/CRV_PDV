@@ -5202,3 +5202,97 @@ body.caixa-modo-balcao .pdv-finalizar {
   .cart-item-qty { gap: 8px; }
   .comanda-caixa-item { min-height: 64px; }
 }
+
+/* Modo balcão em toda a área útil, inclusive sem suporte a fullscreen */
+#btnSairModoBalcao[hidden] { display: none; }
+
+body.caixa-modo-balcao .app-shell {
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--bg-primary);
+}
+body.caixa-modo-balcao #sidebar,
+body.caixa-modo-balcao #sidebarOverlay,
+body.caixa-modo-balcao #btnMenu,
+body.caixa-modo-balcao #btnModoBalcao,
+body.caixa-modo-balcao #topbarDatetime,
+body.caixa-modo-balcao #topbarWeather,
+body.caixa-modo-balcao .caixa-preferencia-inicio,
+body.rapidos-balcao-ocultos .pdv-quick-title-wrap,
+body.rapidos-balcao-ocultos .tipo-itens-caixa-wrap {
+  display: none;
+}
+body.caixa-modo-balcao #mainContent { padding: clamp(12px, 2vw, 30px); }
+body.caixa-modo-balcao .topbar { padding-inline: clamp(12px, 2vw, 30px); }
+body.caixa-modo-balcao .topbar-title { white-space: nowrap; }
+body.caixa-modo-balcao .caixa-infobar {
+  justify-content: space-between;
+  border-color: var(--border);
+  margin-bottom: 16px;
+}
+body.caixa-modo-balcao .pdv-cart { min-width: 0; border-color: var(--border); }
+body.caixa-modo-balcao .cart-total-row.total {
+  background: var(--bg-elevated);
+  color: var(--text-accent);
+  font-size: clamp(1.15rem, 2vw, 1.7rem);
+}
+body.caixa-modo-balcao .pdv-search #inputBusca { font-size: 1rem; }
+body.caixa-modo-balcao .pdv-grid { gap: clamp(12px, 2vw, 26px); }
+
+@media (min-width: 901px) {
+  body.caixa-modo-balcao .pdv-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(375px, 1fr);
+  }
+}
+@media (min-width: 901px) and (min-height: 700px) {
+  body.caixa-modo-balcao .pdv-cart {
+    top: 68px;
+    height: auto;
+    min-height: min(520px, calc(100dvh - 182px));
+  }
+  body.caixa-modo-balcao .cart-items {
+    min-height: 80px;
+    max-height: max(100px, calc(100dvh - 480px));
+  }
+}
+@media (max-width: 600px) {
+  body.caixa-modo-balcao .topbar { height: auto; min-height: 60px; gap: 8px; }
+  body.caixa-modo-balcao .topbar > :first-child { flex-wrap: wrap; gap: 4px !important; }
+  body.caixa-modo-balcao .topbar-actions { gap: 6px; }
+  body.caixa-modo-balcao .topbar .caixa-status { display: none; }
+  #btnSairModoBalcao { font-size: .76rem; padding: 5px 8px; min-height: 36px; }
+}
+.caixa-itens-balcao[hidden],
+.caixa-pagamento-balcao { display: none; }
+body.caixa-modo-balcao .caixa-pagamento-balcao { display: block; font-size: 1.05rem; }
+.caixa-itens-balcao {
+  margin-top: 14px;
+  padding: clamp(12px, 2vw, 22px);
+  min-width: 0;
+}
+body.caixa-modo-balcao .caixa-itens-balcao .cart-items {
+  min-height: clamp(150px, 29vh, 360px);
+  max-height: min(55dvh, 520px);
+  margin-top: 10px;
+}
+@media (max-width: 600px) {
+  body.caixa-modo-balcao .caixa-itens-balcao .cart-items {
+    min-height: 110px;
+    max-height: 38dvh;
+  }
+}
+
+@media (max-width: 768px) {
+  body.caixa-modo-balcao .caixa-infobar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 0;
+    max-width: none;
+  }
+  body.caixa-modo-balcao .caixa-infobar-actions .caixa-view-toggle,
+  body.caixa-modo-balcao .caixa-infobar-actions #btnFecharCaixa {
+    flex: 1 1 130px;
+    width: auto;
+    min-height: 40px;
+    height: auto;
+  }
+}

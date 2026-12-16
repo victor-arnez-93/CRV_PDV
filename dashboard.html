@@ -132,17 +132,25 @@
 
         <!-- Clima -->
         <button class="topbar-weather" id="topbarWeather" type="button" title="Previsão do tempo">
-          <span id="weatherIcon">☁️</span>
+          <img class="crv-clima-icone" id="weatherIcon" src="assets/ico_nublado.png" alt="">
           <span id="weatherTemp">--°</span>
         </button>
 
         <!-- Theme toggle -->
-        <button class="theme-toggle" id="themeToggle" title="Alternar tema">
-          <i data-lucide="moon" id="iconTheme"></i>
+        <button class="crv-theme-switch" id="themeToggle" type="button" role="switch"
+          aria-label="Tema escuro" aria-checked="true" title="Alternar tema">
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"
+                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 15.2A9.2 9.2 0 0 1 8.8 3 9.4 9.4 0 1 0 21 15.2Z"/>
+          </svg>
         </button>
 
         <!-- Avatar demo -->
-        <button class="topbar-avatar" id="btnUserModal" type="button">
+        <button class="topbar-avatar" id="btnUserModal" type="button" aria-label="Menu do usuário" aria-haspopup="dialog">
           <i class="fa-solid fa-user"></i>
         </button>
       </div>
@@ -163,13 +171,34 @@
         </a>
       </div>
 
+      <form class="card dash-periodo" id="dashFiltroPeriodo">
+        <div class="dash-periodo-controles">
+          <label for="dashPeriodo">Período</label>
+          <select class="input" id="dashPeriodo">
+            <option value="1">Hoje</option>
+            <option value="7">Últimos 7 dias</option>
+            <option value="30">Últimos 30 dias</option>
+            <option value="90">Últimos 90 dias</option>
+            <option value="180">Últimos 180 dias</option>
+            <option value="365">Últimos 365 dias</option>
+            <option value="personalizado">Personalizado</option>
+          </select>
+          <div class="dash-periodo-datas" id="dashDatas" hidden>
+            <label>De <input class="input" type="date" id="dashDataInicio" disabled required></label>
+            <label>Até <input class="input" type="date" id="dashDataFim" disabled required></label>
+            <button class="btn-secondary" type="submit">Aplicar</button>
+          </div>
+        </div>
+        <p id="dashPeriodoStatus" role="status"></p>
+      </form>
+
       <!-- CARDS DE RESUMO -->
       <div class="dash-cards">
 
         <div class="card dash-card">
           <div class="card-title">
             <i data-lucide="trending-up" width="13" height="13"></i>
-            Recebimentos do Dia
+            Recebimentos
           </div>
           <div class="card-value" id="faturamentoDia">R$ 0,00</div>
           <div class="card-delta positive" id="deltaDia">— sem movimentação</div>
@@ -254,7 +283,7 @@
         <!-- Gráfico de faturamento -->
         <div class="card dash-chart-card">
           <div class="dash-chart-header">
-            <h3>Recebimentos — últimos 7 dias</h3>
+            <h3 id="dashGraficoTitulo">Recebimentos por hora</h3>
             <div class="chart-legend">
               <span class="legend-dot" style="background:var(--crv-orange)"></span>
               <span>Entradas</span>
@@ -267,7 +296,7 @@
 
         <!-- Formas de pagamento -->
         <div class="card dash-payment-card">
-          <h3 style="margin-bottom:20px;">Pagamentos hoje</h3>
+          <h3 style="margin-bottom:20px;">Pagamentos no período</h3>
           <div class="payment-list" id="paymentList">
             <div class="payment-item">
               <div class="payment-icon dinheiro">

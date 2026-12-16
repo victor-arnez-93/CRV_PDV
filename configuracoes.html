@@ -112,11 +112,19 @@
       <div class="topbar-actions">
         <div class="topbar-datetime" id="topbarDatetime"></div>
 
-        <button class="theme-toggle" id="themeToggle" title="Alternar tema">
-          <i data-lucide="moon" id="iconTheme"></i>
+        <button class="crv-theme-switch" id="themeToggle" type="button" role="switch"
+          aria-label="Tema escuro" aria-checked="true" title="Alternar tema">
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"
+                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 15.2A9.2 9.2 0 0 1 8.8 3 9.4 9.4 0 1 0 21 15.2Z"/>
+          </svg>
         </button>
 
-        <button class="topbar-avatar" id="btnUserModal" type="button">
+        <button class="topbar-avatar" id="btnUserModal" type="button" aria-label="Menu do usuário" aria-haspopup="dialog">
           <i class="fa-solid fa-user"></i>
         </button>
       </div>
@@ -163,6 +171,22 @@
 
       <section class="config-section active" id="secConfiguracoes">
         <section class="config-grid">
+
+  <section class="card config-card config-card-wide crv-perfil-card" aria-labelledby="crvPerfilTitulo">
+    <h2 id="crvPerfilTitulo">Foto do perfil</h2>
+    <div class="crv-perfil-layout">
+      <div class="user-avatar" data-crv-avatar><i class="fa-solid fa-user" aria-hidden="true"></i></div>
+      <div>
+        <p id="crvPerfilAjuda">JPG, PNG ou WebP, até 2 MB. A foto fica neste navegador.</p>
+        <div class="crv-perfil-acoes">
+          <button class="btn-secondary" id="crvEscolherFoto" type="button" disabled>Escolher foto</button>
+          <button class="btn-ghost" id="crvRemoverFoto" type="button" hidden>Remover foto</button>
+        </div>
+        <input id="crvFotoPerfil" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <p id="crvFotoFeedback" role="status"></p>
+      </div>
+    </div>
+  </section>
 
   <div class="card config-card config-card-wide">
     <h2>Dados da empresa</h2>
@@ -560,29 +584,6 @@
       </div>
     </div>
 
-  </div>
-</div>
-
-<div class="setup-modal-overlay" id="modalConfirmarRemoverLogo">
-  <div class="setup-modal">
-    <img src="assets/logo1.png" alt="CRV PDV" class="setup-modal-logo" />
-
-    <h2>Remover logo?</h2>
-
-    <p>
-      A logo atual da empresa será removida do sistema.
-      Você poderá enviar uma nova logo depois.
-    </p>
-
-    <div class="modal-actions-row">
-      <button class="btn-secondary" id="btnCancelarRemoverLogo" type="button">
-        CANCELAR
-      </button>
-
-      <button class="btn-primary" id="btnConfirmarRemoverLogo" type="button">
-        REMOVER LOGO
-      </button>
-    </div>
   </div>
 </div>
 

@@ -801,7 +801,6 @@ async function crvAtualizarSaudacao() {
 function crvInicializarTema() {
 
   const toggle = document.getElementById('themeToggle');
-  const icon = document.getElementById('iconTheme');
 
   const aplicarTema = (tema) => {
 
@@ -817,19 +816,7 @@ function crvInicializarTema() {
 
     window.CRV_THEME = tema;
 
-    if (icon) {
-
-      icon.setAttribute(
-        'data-lucide',
-        tema === 'dark'
-          ? 'moon'
-          : 'sun'
-      );
-    }
-
-    if (typeof lucide !== 'undefined') {
-      lucide.createIcons();
-    }
+    toggle?.setAttribute('aria-checked', String(tema === 'dark'));
   };
 
   aplicarTema(
@@ -1026,12 +1013,12 @@ function crvCriarModalUsuarioGlobal() {
   modal.id = "userModal";
 
   modal.innerHTML = `
-    <div class="user-modal">
+    <div class="user-modal" role="dialog" aria-modal="true" aria-labelledby="userModalNome">
 
       <div class="user-modal-header">
         <div class="user-info">
-          <div class="user-avatar">
-            <i class="fa-solid fa-user"></i>
+          <div class="user-avatar" data-crv-avatar>
+            <i class="fa-solid fa-user" aria-hidden="true"></i>
           </div>
 
           <div>
@@ -1257,68 +1244,96 @@ function crvAbrirModalRedefinicaoSenhaGlobal() {
   };
 }
 
-function crvAbrirModalConfirmacaoSaidaGlobal() {
-  const modalExistente = document.getElementById("modalConfirmarSaida");
-
-  if (modalExistente) {
-    modalExistente.remove();
-  }
-
-  const modal = document.createElement("div");
-  modal.id = "modalConfirmarSaida";
-  modal.className = "modal-overlay";
-
-  modal.innerHTML = `
-    <div class="user-modal" style="max-width:420px;">
-      <div class="user-modal-header">
-        <div class="user-info">
-          <div class="user-avatar">
-            <i class="fa-solid fa-right-from-bracket"></i>
-          </div>
-
-          <div>
-            <strong>Sair do sistema?</strong>
-            <span>Confirme para encerrar sua sessão.</span>
-          </div>
-        </div>
-
-        <button class="modal-close" id="btnFecharConfirmarSaida" type="button">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
+function crvConfirmarAcao({ titulo, mensagem, acao, perigo = false }) {
+  const dialogo = document.createElement("dialog");
+  dialogo.className = "crv-confirmacao";
+  dialogo.setAttribute("aria-labelledby", "crvConfirmacaoTitulo");
+  dialogo.setAttribute("aria-describedby", "crvConfirmacaoMensagem");
+  dialogo.innerHTML = `
+    <form method="dialog">
+      <h2 id="crvConfirmacaoTitulo"></h2>
+      <p id="crvConfirmacaoMensagem"></p>
+      <div class="crv-confirmacao-acoes">
+        <button class="btn-ghost" value="cancelar" autofocus>Cancelar</button>
+        <button value="confirmar"></button>
       </div>
-
-      <div class="user-modal-body">
-        <p style="color:var(--text-secondary); margin-bottom:20px;">
-          Tem certeza que deseja sair do CRV PDV?
-        </p>
-
-        <div class="user-actions">
-          <button class="btn-secondary" id="btnCancelarSaida" type="button">
-            <span>Cancelar</span>
-          </button>
-
-          <button class="btn-primary" id="btnConfirmarSaida" type="button">
-            Sair do Sistema
-          </button>
-        </div>
-      </div>
-    </div>
+    </form>
   `;
 
-  document.body.appendChild(modal);
+  dialogo.querySelector("h2").textContent = titulo;
+  dialogo.querySelector("p").textContent = mensagem;
+  const confirmar = dialogo.querySelector('[value="confirmar"]');
+  confirmar.textContent = acao;
+  confirmar.className = perigo ? "btn-danger" : "btn-secondary";
+  document.body.appendChild(dialogo);
 
-  document.getElementById("btnFecharConfirmarSaida").onclick = () => modal.remove();
-  document.getElementById("btnCancelarSaida").onclick = () => modal.remove();
+  return new Promise(resolve => {
+    dialogo.addEventListener("close", () => {
+      const confirmado = dialogo.returnValue === "confirmar";
+      dialogo.remove();
+      resolve(confirmado);
+    }, { once: true });
+    dialogo.showModal();
+  });
+}
 
-  document.getElementById("btnConfirmarSaida").onclick = async () => {
-    if (typeof crvLogout === "function") {
-      await crvLogout();
-      return;
-    }
+async function crvAbrirModalConfirmacaoSaidaGlobal() {
+  if (await crvConfirmarAcao({
+    titulo: "Sair do sistema?",
+    mensagem: "Sua sessão no CRV PDV será encerrada.",
+    acao: "Sair",
+    perigo: true
+  })) {
+    await crvLogout();
+  }
+}
 
-    await sb.auth.signOut();
-    window.location.href = "login.html";
-  };
+function crvInicializarDicasDeCampo() {
+  if (typeof ResizeObserver !== "function") return;
+
+  const movimento = matchMedia("(prefers-reduced-motion: reduce)");
+  const dicas = document.querySelectorAll("[data-crv-dica]");
+
+  dicas.forEach(dica => {
+    const texto = dica.firstElementChild;
+    if (!texto?.animate) return;
+
+    let animacao;
+    const ajustar = () => {
+      animacao?.cancel();
+      const largura = dica.clientWidth;
+      const excedente = texto.scrollWidth - largura;
+      if (movimento.matches || !largura || excedente <= 1) return;
+
+      animacao = texto.animate([
+        { transform: "translateX(0)", offset: 0 },
+        { transform: "translateX(0)", offset: .22, easing: "ease-in-out" },
+        { transform: `translateX(-${excedente}px)`, offset: .50 },
+        { transform: `translateX(-${excedente}px)`, offset: .72, easing: "ease-in-out" },
+        { transform: "translateX(0)", offset: 1 }
+      ], { duration: Math.max(6800, excedente * 110), iterations: Infinity });
+    };
+
+    const observar = new ResizeObserver(ajustar);
+    observar.observe(dica);
+    observar.observe(texto);
+    movimento.addEventListener?.("change", ajustar);
+  });
+}
+
+function crvInicializarBotaoSair() {
+  const menu = document.querySelector(".sidebar-nav");
+  if (!menu) return;
+
+  const botao = document.createElement("button");
+  botao.className = "crv-logout";
+  botao.type = "button";
+  botao.setAttribute("aria-label", "Sair");
+  botao.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M10 3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6v-2H4V5h6zm6 2-1.4 1.4 4.6 4.6H8v2h11.2l-4.6 4.6L16 19l7-7z"/>
+  </svg><span>Sair</span>`;
+  botao.addEventListener("click", crvAbrirModalConfirmacaoSaidaGlobal);
+  menu.append(botao);
 }
 
 async function crvAbrirModalTrocarOperadorGlobal() {
@@ -1691,117 +1706,99 @@ crvAplicarNomeEmpresaSidebar(
   }
 }
 
-function crvWeatherEmoji(code) {
-  if ([0, 1].includes(code)) return "☀️";
-  if ([2, 3].includes(code)) return "⛅";
-  if ([45, 48].includes(code)) return "🌫️";
-  if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return "🌧️";
-  if ([95, 96, 99].includes(code)) return "⛈️";
-  return "☁️";
+function crvIconeClima(codigo, noite = false) {
+  if ([95, 96, 97, 99].includes(codigo)) return ["ico_tempestade.webp", "Tempestade"];
+  if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(codigo)) {
+    return ["ico_chuva.png", "Chuva"];
+  }
+  if ([0, 1].includes(codigo)) {
+    return noite ? ["ico_noite.png", "Noite de céu limpo"] : ["ico_dia.png", "Céu limpo"];
+  }
+  return noite ? ["ico_nublado_noite.webp", "Noite nublada"] : ["ico_nublado.png", "Nublado"];
 }
 
 async function crvInicializarClimaTopbar() {
-let btn = document.getElementById("topbarWeather");
-let icon = document.getElementById("weatherIcon");
-let temp = document.getElementById("weatherTemp");
-
-if (!btn) {
-  const datetime = document.getElementById("topbarDatetime");
   const theme = document.getElementById("themeToggle");
+  if (!theme || !document.getElementById("topbarDatetime")) return;
 
-  if (!datetime || !theme) return;
-
-  btn = document.createElement("button");
-  btn.className = "topbar-weather";
-  btn.id = "topbarWeather";
-  btn.type = "button";
-  btn.title = "Previsão do tempo";
-  btn.innerHTML = `
-    <span id="weatherIcon">☁️</span>
-    <span id="weatherTemp">--°</span>
-  `;
-
-  theme.parentNode.insertBefore(btn, theme);
-
-  icon = document.getElementById("weatherIcon");
-  temp = document.getElementById("weatherTemp");
-}
-
-if (!btn || !icon || !temp) return;
-
-  let popover = document.getElementById("weatherPopover");
-
-  if (!popover) {
-    popover = document.createElement("div");
-    popover.id = "weatherPopover";
-    popover.className = "weather-popover hidden";
-    document.body.appendChild(popover);
+  let btn = document.getElementById("topbarWeather");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.className = "topbar-weather";
+    btn.id = "topbarWeather";
+    btn.type = "button";
+    btn.innerHTML = '<img class="crv-clima-icone" id="weatherIcon" src="assets/ico_nublado.png" alt=""><span id="weatherTemp">--°</span>';
+    theme.before(btn);
   }
 
-  const url =
-    "https://api.open-meteo.com/v1/forecast?latitude=-23.35&longitude=-47.85&daily=weathercode,temperature_2m_max,temperature_2m_min&current_weather=true&timezone=America/Sao_Paulo&forecast_days=3";
+  const icon = document.getElementById("weatherIcon");
+  const temp = document.getElementById("weatherTemp");
+  const popover = document.createElement("div");
+  popover.id = "weatherPopover";
+  popover.className = "weather-popover hidden";
+  document.body.append(popover);
+
+  btn.title = "Previsão do tempo";
+  btn.setAttribute("aria-controls", popover.id);
+  btn.setAttribute("aria-expanded", "false");
+
+  const mostrarPrevisao = (mostrar) => {
+    popover.classList.toggle("hidden", !mostrar);
+    btn.setAttribute("aria-expanded", String(mostrar));
+  };
+
+  btn.onclick = () => mostrarPrevisao(popover.classList.contains("hidden"));
+  btn.addEventListener("keydown", event => {
+    if (event.key === "Escape") mostrarPrevisao(false);
+  });
+  document.getElementById("btnModoBalcao")?.addEventListener("click", () => mostrarPrevisao(false));
+  document.addEventListener("click", event => {
+    if (!popover.contains(event.target) && !btn.contains(event.target)) mostrarPrevisao(false);
+  });
+
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=-23.35&longitude=-47.85"
+    + "&current=weather_code,temperature_2m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min"
+    + "&timezone=America/Sao_Paulo&forecast_days=3";
 
   try {
     const resp = await fetch(url);
-
     if (!resp.ok) throw new Error("Falha ao carregar clima.");
 
     const data = await resp.json();
-    const atual = data.current_weather || {};
-    const codigoAtual = Number(atual.weathercode);
-
-    icon.textContent = crvWeatherEmoji(codigoAtual);
-    temp.textContent = Number.isFinite(atual.temperature)
-      ? `${Math.round(atual.temperature)}°`
-      : "--°";
+    const atual = data.current || {};
+    const [arquivo, condicao] = crvIconeClima(atual.weather_code, atual.is_day === 0);
+    icon.src = `assets/${arquivo}`;
+    temp.textContent = Number.isFinite(atual.temperature_2m) ? `${Math.round(atual.temperature_2m)}°` : "--°";
+    btn.setAttribute("aria-label", `Previsão do tempo, ${condicao}, ${temp.textContent}`);
 
     const dias = data.daily?.time || [];
     const max = data.daily?.temperature_2m_max || [];
     const min = data.daily?.temperature_2m_min || [];
-    const codes = data.daily?.weathercode || [];
+    const codes = data.daily?.weather_code || [];
 
     popover.innerHTML = `
       <div class="weather-popover-title">Clima em Tatuí/SP</div>
       ${dias.map((dia, i) => {
         const dataDia = new Date(`${dia}T12:00:00`);
         const label = dataDia.toLocaleDateString("pt-BR", {
-          weekday: "short",
-          day: "2-digit",
-          month: "2-digit"
+          weekday: "short", day: "2-digit", month: "2-digit"
         });
-
+        const [arquivoDia, condicaoDia] = crvIconeClima(codes[i]);
         return `
           <div class="weather-day">
-            <span>${crvWeatherEmoji(Number(codes[i]))} ${label}</span>
-            <strong>${Math.round(min[i])}° / ${Math.round(max[i])}°</strong>
+            <span><img class="crv-clima-icone" src="assets/${arquivoDia}" alt="${condicaoDia}"> ${label}</span>
+            <strong>${Number.isFinite(min[i]) ? Math.round(min[i]) + "°" : "—"} / ${Number.isFinite(max[i]) ? Math.round(max[i]) + "°" : "—"}</strong>
           </div>
         `;
       }).join("")}
     `;
-
   } catch (err) {
     console.warn("[CRV PDV] Clima indisponível:", err.message);
-    icon.textContent = "☁️";
+    icon.src = "assets/ico_nublado.png";
     temp.textContent = "--°";
-
-    popover.innerHTML = `
-      <div class="weather-popover-title">Clima indisponível</div>
-      <p style="font-size:.86rem;color:var(--text-secondary);">
-        Não foi possível carregar a previsão agora.
-      </p>
-    `;
+    btn.setAttribute("aria-label", "Previsão do tempo indisponível");
+    popover.innerHTML = '<div class="weather-popover-title">Clima indisponível</div>';
   }
-
-btn.onclick = event => {
-  event.stopPropagation();
-  popover.classList.toggle("hidden");
-};
-
-  document.addEventListener("click", event => {
-    if (!popover.contains(event.target) && !btn.contains(event.target)) {
-      popover.classList.add("hidden");
-    }
-  });
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -1813,6 +1810,8 @@ crvInicializarTema();
 crvOrganizarSidebarPorSecoes();
 crvInicializarSidebarMobile();
 crvInicializarSidebarDesktop();
+crvInicializarBotaoSair();
+crvInicializarDicasDeCampo();
 crvInicializarRelogio();
 crvInicializarClimaTopbar();
 crvInicializarModalUsuario();
@@ -1830,6 +1829,7 @@ crvInicializarModalUsuario();
   await crvAtualizarStatusCaixaGlobal();
   await crvCarregarLogoEmpresaTopbar();
   await crvInicializarPermissoesSistema();
+  window.crvInicializarFotoPerfil?.();
 
   if (
     window.crvSync &&

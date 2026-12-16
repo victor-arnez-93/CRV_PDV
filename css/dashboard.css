@@ -870,3 +870,25 @@ html.crv-agenda-ativa .dash-only-agenda {
     padding: 8px 9px;
   }
 }
+
+.dash-periodo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+}
+.dash-periodo-controles,
+.dash-periodo-datas,
+.dash-periodo-datas label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dash-periodo-datas[hidden] { display: none; }
+.dash-periodo-controles > label { font-weight: 700; }
+.dash-periodo .input { width: auto; max-width: 100%; padding: 7px 10px; }
+#dashPeriodoStatus { font-size: .83rem; color: var(--text-secondary); }

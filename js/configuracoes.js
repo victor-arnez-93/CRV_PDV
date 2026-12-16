@@ -1198,35 +1198,16 @@ document.addEventListener("DOMContentLoaded", () => {
   botoesSalvar.forEach(btn => btn.addEventListener("click", salvarConfiguracoes));
   botoesCancelar.forEach(btn => btn.addEventListener("click", cancelarEdicaoConfiguracao));
 
-const modalRemoverLogo = document.getElementById("modalConfirmarRemoverLogo");
-const btnCancelarRemoverLogo = document.getElementById("btnCancelarRemoverLogo");
-const btnConfirmarRemoverLogo = document.getElementById("btnConfirmarRemoverLogo");
-
-if (btnRemoverLogo) {
-  btnRemoverLogo.addEventListener("click", () => {
-    if (modalRemoverLogo) {
-      modalRemoverLogo.classList.add("active");
-    }
-  });
-}
-
-if (btnCancelarRemoverLogo) {
-  btnCancelarRemoverLogo.addEventListener("click", () => {
-    if (modalRemoverLogo) {
-      modalRemoverLogo.classList.remove("active");
-    }
-  });
-}
-
-if (btnConfirmarRemoverLogo) {
-  btnConfirmarRemoverLogo.addEventListener("click", () => {
-    if (modalRemoverLogo) {
-      modalRemoverLogo.classList.remove("active");
-    }
-
-    removerLogoEmpresa();
-  });
-}
+btnRemoverLogo?.addEventListener("click", async () => {
+  if (await crvConfirmarAcao({
+    titulo: "Remover logo?",
+    mensagem: "A logo atual da empresa será removida. Você poderá enviar outra depois.",
+    acao: "Remover logo",
+    perigo: true
+  })) {
+    await removerLogoEmpresa();
+  }
+});
 
 const btnEditar = document.getElementById("btnEditarConfiguracoes");
 

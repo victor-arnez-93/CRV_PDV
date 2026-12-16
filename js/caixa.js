@@ -20,7 +20,8 @@ let filtroTipoModalCaixa = "produto";
 let metodoPagamento = "dinheiro";
 let modoPDV = "venda";
 let modoBalcaoCaixa = false;
-let rapidosBalcaoOcultos = false;
+let rapidosBalcaoOcultos = true;
+let telaCheiaBalcao = false;
 let comandaAtiva = null;
 let comandaOculta = false;
 let consultaResumoComandaCaixa = 0;
@@ -116,32 +117,17 @@ const TIPOS_ITEM_CAIXA = {
 // ======================================================
 function migrarPreferenciasModoBalcaoCaixa() {
   const modoLegado = localStorage.getItem(CRV_CAIXA_MODO_RAPIDO_LEGADO_KEY);
-  const sidebarLegada = localStorage.getItem(CRV_CAIXA_SIDEBAR_LEGADO_KEY);
-
-  if (
-    localStorage.getItem(CRV_CAIXA_MODO_BALCAO_KEY) === null &&
-    modoLegado !== null
-  ) {
+  if (localStorage.getItem(CRV_CAIXA_MODO_BALCAO_KEY) === null && modoLegado !== null) {
     localStorage.setItem(CRV_CAIXA_MODO_BALCAO_KEY, modoLegado);
   }
-
-  if (
-    localStorage.getItem(CRV_CAIXA_BALCAO_SIDEBAR_KEY) === null &&
-    sidebarLegada !== null
-  ) {
-    localStorage.setItem(CRV_CAIXA_BALCAO_SIDEBAR_KEY, sidebarLegada);
-  }
-
   localStorage.removeItem(CRV_CAIXA_MODO_RAPIDO_LEGADO_KEY);
+  localStorage.removeItem(CRV_CAIXA_BALCAO_SIDEBAR_KEY);
   localStorage.removeItem(CRV_CAIXA_SIDEBAR_LEGADO_KEY);
 }
 
 function aplicarModoBalcaoCaixa(ativo, { persistir = true } = {}) {
   const body = document.body;
-  const shell = document.querySelector(".app-shell");
-  const botao = document.getElementById("btnModoBalcao");
-
-  if (!body || !shell) return;
+  if (!body) return;
 
   const operadorRestrito = operadorCaixaRestritoAoBalcao();
 
@@ -152,46 +138,15 @@ function aplicarModoBalcaoCaixa(ativo, { persistir = true } = {}) {
   body.classList.toggle("caixa-operador-restrito", operadorRestrito);
 
   if (modoBalcaoCaixa && !estavaAtivo) {
-    rapidosBalcaoOcultos = window.crvPreferenciasCaixa.ler("rapidos-ocultos") === "1";
+    rapidosBalcaoOcultos = true;
+    document.getElementById("sidebar")?.classList.remove("open");
+    document.getElementById("sidebarOverlay")?.classList.remove("open");
   }
 
   aplicarEstadoRapidosBalcaoCaixa();
-  if (botao) {
-    botao.classList.toggle("active", modoBalcaoCaixa);
-    botao.setAttribute("aria-pressed", String(modoBalcaoCaixa));
-    botao.setAttribute("aria-disabled", String(operadorRestrito));
-    botao.title = operadorRestrito
-      ? "Modo balcão obrigatório para este operador"
-      : modoBalcaoCaixa
-        ? "Voltar ao modo completo"
-        : "Ativar modo balcão";
-
-    botao.innerHTML = modoBalcaoCaixa
-      ? `<i data-lucide="layout-dashboard" width="16" height="16"></i><span>Modo completo</span>`
-      : `<i data-lucide="calculator" width="16" height="16"></i><span>Modo balcão</span>`;
-  }
-
-  const podeRecolherSidebar = window.matchMedia("(min-width: 769px)").matches;
-
-  if (modoBalcaoCaixa && podeRecolherSidebar) {
-    if (
-      !estavaAtivo &&
-      localStorage.getItem(CRV_CAIXA_BALCAO_SIDEBAR_KEY) === null
-    ) {
-      localStorage.setItem(
-        CRV_CAIXA_BALCAO_SIDEBAR_KEY,
-        shell.classList.contains("sidebar-collapsed") ? "1" : "0"
-      );
-    }
-
-    shell.classList.add("sidebar-collapsed");
-  } else if (!modoBalcaoCaixa && estavaAtivo && podeRecolherSidebar) {
-    const sidebarAnterior =
-      localStorage.getItem(CRV_CAIXA_BALCAO_SIDEBAR_KEY) === "1";
-
-    shell.classList.toggle("sidebar-collapsed", sidebarAnterior);
-    localStorage.removeItem(CRV_CAIXA_BALCAO_SIDEBAR_KEY);
-  }
+  if (modoBalcaoCaixa !== estavaAtivo) reorganizarCarrinhoBalcao();
+  document.getElementById("caixaTituloTopo").textContent = modoBalcaoCaixa ? "Modo balcão" : "Caixa / PDV";
+  document.getElementById("btnSairModoBalcao").hidden = !modoBalcaoCaixa || operadorRestrito;
 
   if (persistir && !operadorRestrito) {
     localStorage.setItem(
@@ -206,11 +161,20 @@ function aplicarModoBalcaoCaixa(ativo, { persistir = true } = {}) {
 
   atualizarRotuloCobrancaAvulsaCaixa();
 
-  if (modoBalcaoCaixa) {
+  if (modoBalcaoCaixa && !estavaAtivo) {
     requestAnimationFrame(() => {
-      document.getElementById("inputBusca")?.focus();
+      document.getElementById("inputBusca")?.focus({ preventScroll: true });
     });
   }
+}
+
+function reorganizarCarrinhoBalcao() {
+  const painelItens = document.getElementById("caixaItensBalcao");
+  const carrinhoCompleto = document.getElementById("caixaCarrinho");
+  const elementos = ["cartHeader", "cartDestinoComanda", "cartItems"].map(id => document.getElementById(id));
+  painelItens.hidden = !modoBalcaoCaixa;
+  if (modoBalcaoCaixa) painelItens.append(...elementos);
+  else carrinhoCompleto.querySelector(".cart-discount").before(...elementos);
 }
 
 function atualizarRotuloCobrancaAvulsaCaixa() {
@@ -248,7 +212,16 @@ function setupModoBalcaoCaixa() {
       return;
     }
 
-    aplicarModoBalcaoCaixa(!modoBalcaoCaixa);
+    aplicarModoBalcaoCaixa(true);
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      telaCheiaBalcao = true;
+      document.documentElement.requestFullscreen().catch(() => { telaCheiaBalcao = false; });
+    }
+  });
+
+  document.getElementById("btnSairModoBalcao").addEventListener("click", sairModoBalcaoCaixa);
+  document.addEventListener("fullscreenchange", () => {
+    if (telaCheiaBalcao && !document.fullscreenElement) sairModoBalcaoCaixa();
   });
 
   const modoSalvo =
@@ -260,13 +233,30 @@ function setupModoBalcaoCaixa() {
   );
 }
 
+function sairModoBalcaoCaixa() {
+  if (telaCheiaBalcao) {
+    telaCheiaBalcao = false;
+    if (document.fullscreenElement === document.documentElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  aplicarModoBalcaoCaixa(false);
+  if (!operadorCaixaRestritoAoBalcao()) {
+    const botao = document.getElementById("btnModoBalcao");
+    (botao.offsetParent ? botao : document.getElementById("btnAbrirCaixa"))?.focus({ preventScroll: true });
+  }
+}
+
 function reaplicarAcessoOperadorCaixa() {
   const modoSalvo = localStorage.getItem(CRV_CAIXA_MODO_BALCAO_KEY) === "1";
 
-  aplicarModoBalcaoCaixa(
-    operadorCaixaRestritoAoBalcao() ? true : modoSalvo,
-    { persistir: false }
-  );
+  const ativar = operadorCaixaRestritoAoBalcao() || modoSalvo;
+  if (!ativar && telaCheiaBalcao) {
+    sairModoBalcaoCaixa();
+    return;
+  }
+  aplicarModoBalcaoCaixa(ativar, { persistir: false });
 }
 
 document.addEventListener("crv:operador-alterado", reaplicarAcessoOperadorCaixa);
@@ -304,7 +294,6 @@ function setupRapidosBalcaoCaixa() {
   botao.dataset.ready = "1";
   botao.addEventListener("click", () => {
     rapidosBalcaoOcultos = !rapidosBalcaoOcultos;
-    window.crvPreferenciasCaixa.salvar("rapidos-ocultos", rapidosBalcaoOcultos ? "1" : "0");
     aplicarEstadoRapidosBalcaoCaixa();
   });
 
@@ -990,13 +979,11 @@ function aplicarVisibilidadeMovimentacoesCaixa() {
 
 function atualizarExemploMotivoMovimentacaoCaixa() {
   const select = document.getElementById("movCaixaTipo");
-  const motivoInput = document.getElementById("movCaixaMotivo");
+  const dica = document.getElementById("movCaixaDicaMotivo");
+  const texto = dica?.firstElementChild;
+  if (!select || !texto) return;
 
-  if (!select || !motivoInput) return;
-
-  const tipo = String(select.value || "").toLowerCase();
-
-  motivoInput.placeholder = tipo === "suprimento"
+  texto.textContent = select.value === "suprimento"
     ? "Ex: entrada de dinheiro para reforço de troco"
     : "Ex: retirada para pagamento de fornecedor";
 }
@@ -4896,10 +4883,7 @@ function setupInputs() {
 
 document.getElementById("movCaixaTipo")?.addEventListener(
   "change",
-  () => {
-    atualizarPermissoesFormularioMovimentacoesCaixa();
-    atualizarExemploMotivoMovimentacaoCaixa();
-  }
+  atualizarPermissoesFormularioMovimentacoesCaixa
 );
   const chkUltimoFechamento = document.getElementById("chkUsarUltimoFechamento");
 const inputValorInicial = document.getElementById("valorInicial");
@@ -4935,7 +4919,7 @@ if (chkUltimoFechamento && inputValorInicial) {
 
 function setupAtalhos() {
   document.addEventListener("keydown", event => {
-    if (document.querySelector(".crv-estorno-dialog[open], .crv-comanda-dialog[open]")) return;
+    if (document.querySelector("dialog[open]")) return;
     if (event.key === "F2") {
       event.preventDefault();
 
