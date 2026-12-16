@@ -107,6 +107,11 @@
     <header class="topbar">
       <div style="display:flex;align-items:center;gap:12px;">
         <button class="btn-menu" id="btnMenu"><i data-lucide="menu" width="22" height="22"></i></button>
+        <img
+          src="assets/logo1.png"
+          alt="CRV PDV"
+          class="caixa-logo-pdv-balcao"
+        />
         <span class="topbar-title" id="caixaTituloTopo">Caixa / PDV</span>
       </div>
       <div class="topbar-actions">
@@ -206,8 +211,12 @@
             <span class="caixa-info-value" id="infoQtdVendas">0</span>
           </div>
           <div class="caixa-info-item highlight">
-            <span class="caixa-info-label">Saldo atual</span>
-            <span class="caixa-info-value green" id="infoSaldo">R$ 0,00</span>
+            <div id="caixaLogoClienteBalcao" class="caixa-logo-cliente-balcao"></div>
+
+            <div class="caixa-saldo-conteudo">
+              <span class="caixa-info-label">Saldo atual</span>
+              <span class="caixa-info-value green" id="infoSaldo">R$ 0,00</span>
+            </div>
           </div>
           <div class="caixa-infobar-actions">
             <button

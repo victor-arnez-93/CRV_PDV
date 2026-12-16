@@ -1652,7 +1652,11 @@ if (sidebarLogo && !sidebarLogo.src.includes("logo1.png")) {
 
     logo.className = "empresa-logo-topbar";
 
-    titulo.parentElement.appendChild(logo);
+    const destinoBalcao = document.querySelector(
+  "body.caixa-modo-balcao #caixaLogoClienteBalcao"
+);
+
+(destinoBalcao || titulo.parentElement).appendChild(logo);
   }
 
   if (logo.src !== logoUrl) {

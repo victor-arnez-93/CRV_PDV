@@ -126,6 +126,22 @@ function migrarPreferenciasModoBalcaoCaixa() {
   localStorage.removeItem(CRV_CAIXA_SIDEBAR_LEGADO_KEY);
 }
 
+function posicionarLogoClienteBalcao() {
+  const logo = document.getElementById("empresaLogoTopbar");
+  const titulo = document.getElementById("caixaTituloTopo");
+  const destino = document.getElementById("caixaLogoClienteBalcao");
+
+  if (!logo || !titulo || !destino) return;
+
+  const container = modoBalcaoCaixa
+    ? destino
+    : titulo.parentElement;
+
+  if (logo.parentElement !== container) {
+    container.appendChild(logo);
+  }
+}
+
 function aplicarModoBalcaoCaixa(ativo, { persistir = true } = {}) {
   const body = document.body;
   if (!body) return;
@@ -152,7 +168,10 @@ function aplicarModoBalcaoCaixa(ativo, { persistir = true } = {}) {
       fecharSubopcoesCartaoCaixa();
     }
   }
-  document.getElementById("caixaTituloTopo").textContent = modoBalcaoCaixa ? "Modo balcão" : "Caixa / PDV";
+document.getElementById("caixaTituloTopo").textContent =
+  modoBalcaoCaixa ? "MODO BALCÃO" : "Caixa / PDV";
+
+posicionarLogoClienteBalcao();
   document.querySelectorAll("[data-sair-balcao]").forEach(botao => {
     botao.hidden = !modoBalcaoCaixa || operadorRestrito;
   });
