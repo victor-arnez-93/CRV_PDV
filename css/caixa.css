@@ -5296,3 +5296,361 @@ body.caixa-modo-balcao .caixa-itens-balcao .cart-items {
     height: auto;
   }
 }
+
+/* Ações e painéis do modo balcão. */
+.caixa-contexto-operacao,
+.caixa-busca-operacao,
+.caixa-pagamento-corpo { display: contents; }
+.caixa-sair-balcao[hidden],
+.caixa-pagamento-espera[hidden],
+.caixa-vista-modal { display: none; }
+
+body.caixa-modo-balcao {
+  --balcao-azul: #77aeff;
+  --balcao-altura-painel: clamp(380px, calc(100dvh - 215px), 760px);
+}
+[data-theme="light"] body.caixa-modo-balcao { --balcao-azul: var(--crv-blue); }
+
+body.caixa-modo-balcao .caixa-infobar {
+  padding: 8px 12px;
+  background: var(--bg-card);
+}
+body.caixa-modo-balcao .caixa-infobar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+body.caixa-modo-balcao .caixa-infobar-actions > button {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 38px;
+  height: auto;
+  padding: 7px 14px;
+  font-size: .84rem;
+}
+body.caixa-modo-balcao .caixa-infobar-actions #btnMovimentacoesCaixa {
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border-color: var(--border);
+}
+body.caixa-modo-balcao .caixa-infobar-actions #btnMovimentacoesCaixa:hover {
+  background: var(--crv-blue);
+  border-color: var(--crv-blue);
+  color: #fff;
+}
+body.caixa-modo-balcao .caixa-sair-balcao:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  min-height: 38px;
+  padding-inline: 14px;
+  color: var(--balcao-azul);
+  border: 1px solid color-mix(in srgb, var(--balcao-azul) 45%, var(--border));
+  background: color-mix(in srgb, var(--balcao-azul) 8%, var(--bg-card));
+  font-weight: 750;
+}
+body.caixa-modo-balcao .caixa-sair-balcao:not([hidden]):hover {
+  border-color: var(--balcao-azul);
+  background: color-mix(in srgb, var(--balcao-azul) 16%, var(--bg-card));
+}
+
+body.caixa-modo-balcao .pdv-grid {
+  grid-template-columns: minmax(0, 1.65fr) minmax(350px, 1fr);
+  align-items: stretch;
+  gap: 14px;
+}
+body.caixa-modo-balcao .pdv-grid > .pdv-left {
+  grid-column: 1 / -1;
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+body.caixa-modo-balcao .pdv-grid > .pdv-left .pdv-mode-switch,
+body.caixa-modo-balcao .pdv-grid > .pdv-left .pdv-quick-header,
+body.caixa-modo-balcao .caixa-busca-operacao .pdv-search-wrap { margin: 0; }
+body.caixa-modo-balcao .pdv-grid > .pdv-left .pdv-mode-switch { flex: 0 0 auto; max-width: 100%; }
+body.caixa-modo-balcao .pdv-quick-title-wrap { display: none; }
+body.caixa-modo-balcao .pdv-quick-actions { flex-wrap: wrap; }
+body.caixa-modo-balcao .caixa-busca-operacao {
+  display: block;
+  position: relative;
+  flex: 1 1 240px;
+  min-width: min(100%, 190px);
+}
+body.caixa-modo-balcao .caixa-busca-operacao .pdv-search {
+  width: 100%;
+  height: 42px;
+  border-color: var(--border);
+  box-shadow: none;
+}
+body.caixa-modo-balcao .caixa-busca-operacao .pdv-search:focus-visible {
+  outline: 2px solid var(--balcao-azul);
+  outline-offset: 0;
+}
+body.caixa-modo-balcao .caixa-busca-operacao .pdv-suggestions {
+  position: absolute;
+  top: calc(100% + 5px);
+  inset-inline: 0;
+  z-index: 30;
+  max-height: min(45dvh, 300px);
+  overflow: auto;
+  box-shadow: var(--shadow-md);
+}
+body.caixa-modo-balcao.caixa-balcao-aguardando .caixa-busca-operacao {
+  opacity: .55;
+}
+body.caixa-modo-balcao.caixa-balcao-aguardando .pdv-quick-header,
+body.caixa-modo-balcao.caixa-balcao-aguardando #produtosRapidos { display: none; }
+
+body.caixa-modo-balcao .caixa-itens-balcao:not([hidden]),
+body.caixa-modo-balcao .pdv-cart {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: var(--balcao-altura-painel);
+  min-height: 0;
+  margin: 0;
+  padding: clamp(12px, 1.15vw, 20px);
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+body.caixa-modo-balcao :is(.cart-header, .caixa-pagamento-balcao) {
+  flex: 0 0 auto;
+  min-height: 34px;
+  margin: 0;
+  align-content: center;
+  font-size: 1.05rem;
+}
+body.caixa-modo-balcao .cart-header h3 { font-size: inherit; }
+body.caixa-modo-balcao .caixa-itens-balcao .cart-items {
+  flex: 1 1 0;
+  min-height: 70px;
+  max-height: none;
+  margin: 0;
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-elevated);
+}
+body.caixa-modo-balcao .caixa-itens-balcao .cart-items > .empty-state {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--text-muted);
+}
+body.caixa-modo-balcao .caixa-itens-balcao .cart-item {
+  flex: 0 0 auto;
+  margin: 0;
+  background: var(--bg-card);
+}
+body.caixa-modo-balcao .caixa-itens-balcao #btnLimparCarrinho[hidden],
+body.caixa-modo-balcao .caixa-itens-balcao #btnLimparCarrinho [hidden],
+body.caixa-modo-balcao .caixa-itens-balcao #cartDestinoComanda,
+body.caixa-modo-balcao.caixa-em-comanda .caixa-itens-balcao #btnLimparCarrinho,
+body.caixa-modo-balcao .caixa-itens-balcao #btnFecharComanda { display: none; }
+
+body.caixa-modo-balcao .caixa-contexto-operacao :is(.comandas-abertas-caixa, .jogos-ativos-caixa, .comanda-card) {
+  margin: 0 0 5px;
+}
+body.caixa-modo-balcao .caixa-contexto-operacao :is(.comandas-abertas-lista, .jogos-ativos-lista) {
+  max-height: min(24dvh, 144px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+body.caixa-modo-balcao .caixa-contexto-operacao :is(.comanda-aberta-item, .jogo-ativo-item) {
+  padding: 6px 9px;
+  min-height: 64px;
+  row-gap: 3px;
+}
+body.caixa-modo-balcao .caixa-contexto-operacao :is(.comandas-abertas-empty, .jogos-ativos-empty) {
+  min-height: 32px;
+  padding: 6px 8px;
+}
+body.caixa-modo-balcao .comanda-card .comanda-total { display: none; }
+body.caixa-modo-balcao .caixa-itens-balcao #produtosRapidos {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(15dvh, 116px);
+  overflow: auto;
+  grid-template-columns: none;
+  grid-auto-columns: clamp(128px, 12vw, 185px);
+  grid-auto-flow: column;
+}
+body.caixa-modo-balcao .caixa-itens-balcao #produtosRapidos > .quick-item {
+  min-width: 0;
+  min-height: 68px;
+  padding: 8px;
+}
+body.caixa-modo-balcao .pdv-cart > .caixa-pagamento-corpo {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 2px 5px 2px 1px;
+}
+body.caixa-modo-balcao .caixa-pagamento-corpo > * { flex-shrink: 0; }
+body.caixa-modo-balcao .caixa-pagamento-corpo > .divider { display: none; }
+body.caixa-modo-balcao .caixa-pagamento-corpo > .cart-totals { order: -1; }
+body.caixa-modo-balcao .caixa-pagamento-corpo .cart-total-row.total,
+body.caixa-modo-balcao .caixa-pagamento-corpo .cart-comanda-saldo {
+  padding: 11px 12px;
+  border: 1px solid color-mix(in srgb, var(--balcao-azul) 22%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--balcao-azul) 7%, var(--bg-card));
+  color: var(--balcao-azul);
+  font-size: clamp(1rem, 1.3vw, 1.25rem);
+}
+body.caixa-modo-balcao :is(#totalGeral, #cartComandaSaldo) {
+  font-family: var(--font-display);
+  font-size: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+body.caixa-modo-balcao .pdv-cart[data-aguardando] .caixa-pagamento-corpo > :not(.caixa-pagamento-espera) {
+  display: none !important;
+}
+body.caixa-modo-balcao .caixa-pagamento-espera:not([hidden]) {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+}
+body.caixa-modo-balcao .pdv-cart .pdv-finalizar {
+  position: static;
+  flex: 0 0 auto;
+  min-height: 46px;
+  height: auto;
+  margin: 0;
+  box-shadow: none;
+}
+body.caixa-modo-balcao :is(.caixa-sair-balcao, .caixa-vista-modal button, .cart-items):focus-visible {
+  outline: 2px solid var(--balcao-azul);
+  outline-offset: 2px;
+}
+
+body.caixa-modo-balcao .caixa-vista-modal {
+  display: inline-flex;
+  align-self: start;
+  gap: 3px;
+  padding: 3px;
+  margin: 0 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+}
+body.caixa-modo-balcao .caixa-vista-modal button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+body.caixa-modo-balcao .caixa-vista-modal button[aria-pressed="true"] {
+  border-color: var(--border);
+  background: var(--bg-card);
+  color: var(--balcao-azul);
+}
+body.caixa-modo-balcao :is(#listaProdutosCaixa, #listaComandasCaixa, #listaJogosCaixa)[data-vista="lista"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  gap: 6px;
+}
+body.caixa-modo-balcao #listaJogosCaixa[data-vista="cards"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+}
+body.caixa-modo-balcao [data-vista="lista"] :is(.produto-caixa-item, .comanda-caixa-item, .jogo-caixa-item) {
+  width: 100%;
+  min-width: 0;
+  min-height: 54px;
+  height: auto;
+  max-height: none;
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 14px;
+  text-align: left;
+}
+body.caixa-modo-balcao [data-vista="lista"] :is(.produto-caixa-bottom, .jogo-caixa-valores) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+body.caixa-modo-balcao [data-vista="lista"] .comanda-caixa-item > :last-child { text-align: right; }
+body.caixa-modo-balcao [data-vista="lista"] .jogo-caixa-item {
+  grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) auto;
+}
+
+@media (max-width: 900px) {
+  body.caixa-modo-balcao .pdv-grid { grid-template-columns: minmax(0, 1fr); }
+  body.caixa-modo-balcao .caixa-itens-balcao:not([hidden]) { height: clamp(320px, 59dvh, 520px); }
+  body.caixa-modo-balcao .pdv-cart { height: auto; min-height: 250px; }
+  body.caixa-modo-balcao .pdv-cart > .caixa-pagamento-corpo { flex-basis: auto; overflow: visible; }
+  body.caixa-modo-balcao .caixa-pagamento-espera:not([hidden]) { min-height: 100px; }
+}
+@media (max-width: 600px) {
+  body.caixa-modo-balcao .caixa-infobar-actions { justify-content: flex-start; }
+  body.caixa-modo-balcao .caixa-infobar-actions > button { flex: 0 1 auto; }
+  body.caixa-modo-balcao .caixa-busca-operacao { order: 2; flex-basis: 100%; }
+  body.caixa-modo-balcao [data-vista="lista"] .jogo-caixa-item { grid-template-columns: minmax(0, 1fr); }
+}
+
+body.caixa-modo-balcao .caixa-contexto-operacao {
+  display: block;
+  flex: 0 1 auto;
+  max-height: 48%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+body.caixa-modo-balcao.caixa-balcao-venda .caixa-contexto-operacao {
+  display: none;
+}
+body.caixa-modo-balcao .pdv-quick-actions { display: flex; }
+body.caixa-modo-balcao .pdv-quick-actions #btnToggleRapidosBalcao { width: auto; }
+body.caixa-modo-balcao .cart-total-row.total { order: -1; }
+body.caixa-modo-balcao .cart-comanda-saldo { grid-row: 1; }
+body.caixa-modo-balcao #listaProdutosCaixa[data-vista="lista"] .produto-caixa-bottom {
+  width: auto;
+  justify-content: flex-end;
+}
+body.caixa-modo-balcao .caixa-closed-wrap { position: relative; }
+body.caixa-modo-balcao .caixa-closed-wrap > .caixa-sair-balcao {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+body.caixa-modo-balcao #btnAbrirModalJogosCaixa { display: none; }

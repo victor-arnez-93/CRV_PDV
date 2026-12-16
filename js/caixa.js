@@ -146,7 +146,10 @@ function aplicarModoBalcaoCaixa(ativo, { persistir = true } = {}) {
   aplicarEstadoRapidosBalcaoCaixa();
   if (modoBalcaoCaixa !== estavaAtivo) reorganizarCarrinhoBalcao();
   document.getElementById("caixaTituloTopo").textContent = modoBalcaoCaixa ? "Modo balcão" : "Caixa / PDV";
-  document.getElementById("btnSairModoBalcao").hidden = !modoBalcaoCaixa || operadorRestrito;
+  document.querySelectorAll("[data-sair-balcao]").forEach(botao => {
+    botao.hidden = !modoBalcaoCaixa || operadorRestrito;
+  });
+  atualizarApresentacaoBalcao();
 
   if (persistir && !operadorRestrito) {
     localStorage.setItem(
@@ -171,10 +174,23 @@ function aplicarModoBalcaoCaixa(ativo, { persistir = true } = {}) {
 function reorganizarCarrinhoBalcao() {
   const painelItens = document.getElementById("caixaItensBalcao");
   const carrinhoCompleto = document.getElementById("caixaCarrinho");
-  const elementos = ["cartHeader", "cartDestinoComanda", "cartItems"].map(id => document.getElementById(id));
+  const cabecalho = document.getElementById("cartHeader");
+  const destino = document.getElementById("cartDestinoComanda");
+  const itens = document.getElementById("cartItems");
   painelItens.hidden = !modoBalcaoCaixa;
-  if (modoBalcaoCaixa) painelItens.append(...elementos);
-  else carrinhoCompleto.querySelector(".cart-discount").before(...elementos);
+  const contexto = document.getElementById("caixaContextoOperacao");
+  const rapidos = document.getElementById("produtosRapidos");
+  if (modoBalcaoCaixa) {
+    itens.tabIndex = 0;
+    itens.setAttribute("aria-label", "Produtos adicionados");
+    painelItens.append(cabecalho, contexto, destino, rapidos, itens);
+  } else {
+    itens.removeAttribute("tabindex");
+    itens.removeAttribute("aria-label");
+    document.querySelector(".pdv-mode-switch").after(contexto);
+    document.querySelector(".pdv-quick-header").after(rapidos);
+    carrinhoCompleto.querySelector(".caixa-pagamento-corpo").before(cabecalho, destino, itens);
+  }
 }
 
 function atualizarRotuloCobrancaAvulsaCaixa() {
@@ -201,6 +217,7 @@ function setupModoBalcaoCaixa() {
   if (!botao || botao.dataset.ready === "1") return;
 
   migrarPreferenciasModoBalcaoCaixa();
+  setupVistasModaisBalcao();
 
   botao.dataset.ready = "1";
   botao.addEventListener("click", async () => {
@@ -219,7 +236,9 @@ function setupModoBalcaoCaixa() {
     }
   });
 
-  document.getElementById("btnSairModoBalcao").addEventListener("click", sairModoBalcaoCaixa);
+  document.querySelectorAll("[data-sair-balcao]").forEach(botaoSair => {
+    botaoSair.addEventListener("click", sairModoBalcaoCaixa);
+  });
   document.addEventListener("fullscreenchange", () => {
     if (telaCheiaBalcao && !document.fullscreenElement) sairModoBalcaoCaixa();
   });
@@ -233,6 +252,26 @@ function setupModoBalcaoCaixa() {
   );
 }
 
+function setupVistasModaisBalcao() {
+  document.querySelectorAll(".caixa-vista-modal").forEach(grupo => {
+    const lista = document.getElementById(grupo.dataset.listaAlvo);
+    if (!lista) return;
+    const botoes = [...grupo.querySelectorAll("button[data-vista]")];
+    const chave = `crv-balcao-vista-${lista.id}`;
+    const aplicar = (vista) => {
+      lista.dataset.vista = vista;
+      botoes.forEach(botao => botao.setAttribute("aria-pressed", String(botao.dataset.vista === vista)));
+    };
+
+    aplicar(localStorage.getItem(chave) === "lista" ? "lista" : "cards");
+    botoes.forEach(botao => botao.addEventListener("click", () => {
+      if (!modoBalcaoCaixa) return;
+      aplicar(botao.dataset.vista);
+      localStorage.setItem(chave, botao.dataset.vista);
+    }));
+  });
+}
+
 function sairModoBalcaoCaixa() {
   if (telaCheiaBalcao) {
     telaCheiaBalcao = false;
@@ -244,7 +283,9 @@ function sairModoBalcaoCaixa() {
   aplicarModoBalcaoCaixa(false);
   if (!operadorCaixaRestritoAoBalcao()) {
     const botao = document.getElementById("btnModoBalcao");
-    (botao.offsetParent ? botao : document.getElementById("btnAbrirCaixa"))?.focus({ preventScroll: true });
+    if (!document.activeElement?.closest("dialog[open], .modal-overlay")) {
+      (botao.offsetParent ? botao : document.getElementById("btnAbrirCaixa"))?.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -3092,6 +3133,7 @@ function renderCarrinho() {
     return;
   }
 
+  const posicaoLista = box.scrollTop;
   box.innerHTML = "";
 
   carrinho.forEach((item, index) => {
@@ -3152,6 +3194,7 @@ if (btnPlus) {
     box.appendChild(div);
   });
 
+  if (modoBalcaoCaixa) box.scrollTop = posicaoLista;
   atualizarTotais();
 }
 
@@ -4931,6 +4974,12 @@ function setupAtalhos() {
 if (event.key === "F4") {
   event.preventDefault();
 
+  if (modoBalcaoCaixa) {
+    const modalAberto = [...document.querySelectorAll(".modal-overlay")].some(modal => modal.getClientRects().length);
+    if (!modalAberto) document.getElementById("btnFinalizar")?.click();
+    return;
+  }
+
   if (modoPDV === "comanda" && comandaAtiva) {
     fecharComanda();
     return;
@@ -5054,7 +5103,10 @@ function setupModoPDV() {
 async function alterarModoPDV(modo) {
   await aguardarOperacoesComandaCaixa();
   if (modo !== modoPDV && carrinho.length && !comandaAtiva) {
-    await alertaCaixa("Carrinho em andamento", "Finalize ou limpe o carrinho atual antes de trocar de modo.");
+    const mensagem = modoBalcaoCaixa
+      ? "Finalize a venda ou limpe o carrinho antes de mudar o destino dos itens."
+      : "Finalize ou limpe o carrinho atual antes de trocar de modo.";
+    await alertaCaixa("Carrinho em andamento", mensagem);
     return;
   }
 
@@ -5139,9 +5191,49 @@ if (modo === "jogos") {
 }
 }
 
+function atualizarApresentacaoBalcao() {
+  const painel = document.getElementById("caixaCarrinho");
+  const espera = document.getElementById("caixaPagamentoEspera");
+  const busca = document.querySelector(".caixa-busca-operacao");
+  const botaoProdutos = document.getElementById("btnVerTodosProdutos");
+  if (!painel || !espera || !busca || !botaoProdutos) return;
+
+  const aguardandoJogo = modoBalcaoCaixa && modoPDV === "jogos";
+  const aguardandoComanda = modoBalcaoCaixa && modoPDV === "comanda" && !comandaAtiva;
+  const aguardando = aguardandoJogo || aguardandoComanda;
+  painel.toggleAttribute("data-aguardando", aguardando);
+  busca.inert = aguardando;
+  espera.hidden = !aguardando;
+  document.body.classList.toggle("caixa-balcao-aguardando", aguardando);
+  document.body.classList.toggle("caixa-balcao-venda", modoBalcaoCaixa && modoPDV === "venda");
+  const campoBusca = document.getElementById("inputBusca");
+  if (modoPDV === "jogos") {
+    campoBusca.placeholder = aguardandoJogo
+      ? "Aguardando seleção do jogo"
+      : "Selecione um jogo em andamento ou em cobrança...";
+  } else {
+    campoBusca.placeholder = aguardandoComanda
+      ? "Aguardando seleção da comanda"
+      : "Ler produto ou digitar código de barras...";
+  }
+  document.getElementById("caixaPagamentoInstrucao").textContent = aguardandoJogo
+    ? "Selecione um jogo para abrir a cobrança."
+    : "Selecione uma comanda para consultar o saldo e receber.";
+  botaoProdutos.textContent = modoBalcaoCaixa ? "Ver produtos" : "Ver todos";
+
+  if (modoPDV === "jogos") {
+    const finalizar = document.getElementById("btnFinalizar");
+    finalizar.onclick = aguardandoJogo ? abrirModalSelecionarJogo : null;
+    finalizar.querySelector("span").textContent = aguardandoJogo ? "Ver jogos" : "Selecione um jogo";
+    const verJogos = document.getElementById("btnAbrirModalJogosCaixa");
+    if (verJogos) verJogos.textContent = aguardandoJogo ? "Ver jogos" : "Ver todos";
+  }
+}
+
 function atualizarInterfaceModoPDV() {
   const modoComanda = modoPDV === "comanda";
   document.body.classList.toggle("caixa-em-comanda", modoComanda);
+  atualizarApresentacaoBalcao();
   const btnLimpar = document.getElementById("btnLimparCarrinho");
   if (btnLimpar) {
     btnLimpar.hidden = modoComanda && !comandaAtiva;
@@ -5197,17 +5289,19 @@ function atualizarInterfaceModoPDV() {
     }
 
     if (btnFinalizar) {
-      btnFinalizar.onclick = null;
+      btnFinalizar.onclick = modoBalcaoCaixa ? abrirModalSelecionarJogo : null;
 
       const span = btnFinalizar.querySelector("span");
 
       if (span) {
-        span.textContent = "Selecione um jogo";
+        span.textContent = modoBalcaoCaixa ? "Ver jogos" : "Selecione um jogo";
       }
     }
 
-    inputBusca.placeholder = "Selecione um jogo em andamento ou em cobrança...";
-    inputBusca.focus();
+    if (!modoBalcaoCaixa) {
+      inputBusca.placeholder = "Selecione um jogo em andamento ou em cobrança...";
+      inputBusca.focus();
+    }
 
     renderComandasAbertasNoCaixa();
     renderJogosAtivosNoCaixa();
@@ -5230,8 +5324,10 @@ function atualizarInterfaceModoPDV() {
       comandaCard.style.display = "none";
     }
 
-    inputBusca.placeholder = "Ler produto ou digitar código de barras...";
-    inputBusca.focus();
+    if (!modoBalcaoCaixa) {
+      inputBusca.placeholder = "Ler produto ou digitar código de barras...";
+      inputBusca.focus();
+    }
 
     renderComandasAbertasNoCaixa();
     renderJogosAtivosNoCaixa();
@@ -7996,7 +8092,7 @@ const jogosAtivos = jogosCaixa.filter(jogo => {
             class="btn-abrir-modal-comandas"
             id="btnAbrirModalJogosCaixa"
           >
-            Ver todos
+            ${modoBalcaoCaixa ? "Ver jogos" : "Ver todos"}
           </button>
         </div>
       </div>
@@ -8030,7 +8126,7 @@ const jogosAtivos = jogosCaixa.filter(jogo => {
           class="btn-abrir-modal-comandas"
           id="btnAbrirModalJogosCaixa"
         >
-          Ver todos
+          ${modoBalcaoCaixa ? "Ver jogos" : "Ver todos"}
         </button>
       </div>
     </div>
