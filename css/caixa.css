@@ -5654,3 +5654,97 @@ body.caixa-modo-balcao .caixa-closed-wrap > .caixa-sair-balcao {
   left: 0;
 }
 body.caixa-modo-balcao #btnAbrirModalJogosCaixa { display: none; }
+
+/* O painel de cobrança conserva sua altura útil mesmo com a folha de comandas carregada depois. */
+body.caixa-modo-balcao .pdv-grid > .pdv-right { min-height: 0; }
+body.caixa-modo-balcao #caixaCarrinho {
+  display: grid;
+  grid-template-rows: auto minmax(min-content, 1fr) auto;
+  height: auto;
+  min-height: 0;
+}
+body.caixa-modo-balcao #caixaCarrinho > .caixa-pagamento-corpo {
+  min-height: min-content;
+  overflow: visible;
+  scrollbar-gutter: auto;
+  padding: 0;
+}
+body.caixa-modo-balcao .caixa-balcao-fechamento {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 40px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: .86rem;
+}
+body.caixa-modo-balcao .caixa-balcao-fechamento strong {
+  color: var(--balcao-azul);
+  font: 700 1.25rem var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+body.caixa-modo-balcao #btnFinalizar:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+body.caixa-modo-balcao.caixa-balcao-sem-pagamento #caixaCarrinho #cartTroco {
+  display: none !important;
+}
+body.caixa-modo-balcao.caixa-balcao-sem-pagamento .pay-btn.active:not(:hover) {
+  color: var(--text-primary);
+  border-color: var(--border);
+  background: var(--bg-elevated);
+  box-shadow: none;
+}
+
+@media (min-width: 901px) and (min-height: 680px) {
+  body.caixa-modo-balcao.caixa-esta-aberto .app-shell {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+  body.caixa-modo-balcao.caixa-esta-aberto #caixaAreaApp { min-height: 0 !important; }
+  body.caixa-modo-balcao.caixa-esta-aberto .topbar { flex: 0 0 auto; }
+  body.caixa-modo-balcao.caixa-esta-aberto #mainContent {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 12px clamp(14px, 1.6vw, 26px);
+    overflow: hidden;
+  }
+  body.caixa-modo-balcao.caixa-esta-aberto #viewCaixaAberto {
+    display: flex !important;
+    height: 100%;
+    min-height: 0;
+    flex-direction: column;
+  }
+  body.caixa-modo-balcao .caixa-infobar { flex: 0 0 auto; margin-bottom: 10px; }
+  body.caixa-modo-balcao .caixa-infobar-actions > button { min-height: 36px; }
+  body.caixa-modo-balcao .pdv-grid {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+  body.caixa-modo-balcao .caixa-itens-balcao:not([hidden]) { height: 100%; }
+  body.caixa-modo-balcao .pdv-grid > .pdv-right {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  body.caixa-modo-balcao #caixaCarrinho { grid-template-rows: auto minmax(0, 1fr) auto; }
+  body.caixa-modo-balcao #caixaCarrinho > .caixa-pagamento-corpo {
+    min-height: 0;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    padding-inline-end: 3px;
+    gap: 7px;
+  }
+  body.caixa-modo-balcao .cart-payment-label { margin-bottom: 5px; }
+  body.caixa-modo-balcao .cart-troco { padding: 7px 10px; }
+  body.caixa-modo-balcao .cart-troco .input { min-height: 36px; padding: 7px 10px; }
+  body.caixa-modo-balcao .caixa-balcao-fechamento { min-height: 36px; }
+}

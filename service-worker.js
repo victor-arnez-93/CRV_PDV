@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "crv-pdv-caixa";
-const CACHE_NAME = `${CACHE_PREFIX}-v23-20261216-layout-balcao`;
+const CACHE_NAME = `${CACHE_PREFIX}-v24-20261216-pagamento-balcao`;
 
 const APP_SHELL = [
   "./caixa.html",

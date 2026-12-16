@@ -18,6 +18,7 @@ let produtosRapidos = [];
 let filtroTipoItensCaixa = "produto";
 let filtroTipoModalCaixa = "produto";
 let metodoPagamento = "dinheiro";
+let pagamentoEscolhidoBalcao = false;
 let modoPDV = "venda";
 let modoBalcaoCaixa = false;
 let rapidosBalcaoOcultos = true;
@@ -144,7 +145,13 @@ function aplicarModoBalcaoCaixa(ativo, { persistir = true } = {}) {
   }
 
   aplicarEstadoRapidosBalcaoCaixa();
-  if (modoBalcaoCaixa !== estavaAtivo) reorganizarCarrinhoBalcao();
+  if (modoBalcaoCaixa !== estavaAtivo) {
+    reorganizarCarrinhoBalcao();
+    if (modoBalcaoCaixa) {
+      pagamentoEscolhidoBalcao = false;
+      fecharSubopcoesCartaoCaixa();
+    }
+  }
   document.getElementById("caixaTituloTopo").textContent = modoBalcaoCaixa ? "Modo balcão" : "Caixa / PDV";
   document.querySelectorAll("[data-sair-balcao]").forEach(botao => {
     botao.hidden = !modoBalcaoCaixa || operadorRestrito;
@@ -183,7 +190,7 @@ function reorganizarCarrinhoBalcao() {
   if (modoBalcaoCaixa) {
     itens.tabIndex = 0;
     itens.setAttribute("aria-label", "Produtos adicionados");
-    painelItens.append(cabecalho, contexto, destino, rapidos, itens);
+    painelItens.querySelector(".caixa-balcao-fechamento").before(cabecalho, contexto, destino, rapidos, itens);
   } else {
     itens.removeAttribute("tabindex");
     itens.removeAttribute("aria-label");
@@ -1703,6 +1710,7 @@ function renderEstado() {
 
   if (!aberto || !fechado || !dot || !text) return;
 
+  document.body.classList.toggle("caixa-esta-aberto", caixa?.status === "aberto");
   if (caixa && caixa.status === "aberto") {
     aberto.style.display = "block";
     fechado.style.display = "none";
@@ -3117,6 +3125,10 @@ function renderCarrinho() {
   }
 
   if (!carrinho.length) {
+    if (modoBalcaoCaixa && modoPDV === "venda") {
+      pagamentoEscolhidoBalcao = false;
+      fecharSubopcoesCartaoCaixa();
+    }
     box.innerHTML = `
       <div class="empty-state">
         <i data-lucide="shopping-cart" width="28" height="28"></i>
@@ -3306,6 +3318,9 @@ function atualizarTotais() {
   const rotuloTotal = document.querySelector(".cart-total-row.total > span:first-child");
   if (rotuloTotal) rotuloTotal.textContent = modoPDV === "comanda" ? "CONSUMO" : "TOTAL";
 
+  const totalBalcao = document.getElementById("caixaBalcaoTotal");
+  if (totalBalcao) totalBalcao.textContent = modoPDV === "jogos" ? "—" : fmt(total);
+  atualizarAcoesPagamentoBalcao();
   calcularTroco();
 }
 
@@ -3391,12 +3406,41 @@ function atualizarInfobar() {
 // ======================================================
 // PAGAMENTO / TROCO
 // ======================================================
+function atualizarAcoesPagamentoBalcao() {
+  const vendaBalcao = modoBalcaoCaixa && modoPDV === "venda";
+  document.body.classList.toggle("caixa-balcao-sem-pagamento", vendaBalcao && !pagamentoEscolhidoBalcao);
+  const finalizar = document.getElementById("btnFinalizar");
+  if (!finalizar || (!vendaBalcao && !finalizar.hasAttribute("data-bloqueio-balcao"))) return;
+
+  const bloqueado = vendaBalcao && (!carrinho.length || !pagamentoEscolhidoBalcao);
+  finalizar.toggleAttribute("data-bloqueio-balcao", bloqueado);
+  finalizar.disabled = vendaEmProcessamento || bloqueado;
+  if (!vendaEmProcessamento && modoPDV === "venda") {
+    finalizar.querySelector("span").textContent = vendaBalcao && carrinho.length && !pagamentoEscolhidoBalcao
+      ? "Selecione o pagamento"
+      : "Finalizar Venda";
+  }
+}
+
 function selecionarPagamento(botao) {
+  if (modoBalcaoCaixa && vendaEmProcessamento) return;
+
   const metodo = botao.dataset.method || "dinheiro";
 
   if (metodo === "cartao") {
-    aplicarMetodoPagamentoCaixa(botao, "debito");
-    abrirSubopcoesCartaoCaixa("debito");
+    if (modoBalcaoCaixa && modoPDV === "venda") {
+      const tipoAtual = pagamentoEscolhidoBalcao && ["debito", "credito"].includes(metodoPagamento)
+        ? metodoPagamento
+        : null;
+      if (!tipoAtual) {
+        pagamentoEscolhidoBalcao = false;
+        atualizarAcoesPagamentoBalcao();
+      }
+      abrirSubopcoesCartaoCaixa(tipoAtual);
+    } else {
+      aplicarMetodoPagamentoCaixa(botao, "debito");
+      abrirSubopcoesCartaoCaixa("debito");
+    }
     return;
   }
 
@@ -3412,6 +3456,8 @@ function aplicarMetodoPagamentoCaixa(botao, metodo) {
   botao.classList.add("active");
 
   metodoPagamento = metodo;
+  if (modoBalcaoCaixa && modoPDV === "venda") pagamentoEscolhidoBalcao = true;
+  atualizarAcoesPagamentoBalcao();
 
   const trocoBox = document.getElementById("cartTroco");
 
@@ -3450,6 +3496,8 @@ function fecharSubopcoesCartaoCaixa() {
 }
 
 function selecionarTipoCartaoRapido(botao) {
+  if (modoBalcaoCaixa && vendaEmProcessamento) return;
+
   const tipo = botao.dataset.cardType || "debito";
   const botaoCartao = document.querySelector('.pay-btn[data-method="cartao"]');
 
@@ -3490,6 +3538,7 @@ function bloquearBotaoFinalizar(bloquear) {
   if (texto) {
     texto.textContent = bloquear ? "Finalizando..." : "Finalizar Venda";
   }
+  if (!bloquear) atualizarAcoesPagamentoBalcao();
 }
 
 async function validarCarrinhoComEstoque() {
@@ -4043,6 +4092,11 @@ async function prepararRecebimentoAvulsoAgendaCaixa(recebimento) {
 // ======================================================
 async function finalizarVenda() {
   if (vendaEmProcessamento) {
+    return;
+  }
+
+  if (modoBalcaoCaixa && modoPDV === "venda" && !pagamentoEscolhidoBalcao) {
+    await alertaCaixa("Forma de pagamento", "Selecione Dinheiro, Débito, Crédito ou PIX antes de finalizar.");
     return;
   }
 
@@ -5202,6 +5256,13 @@ function atualizarApresentacaoBalcao() {
   const aguardandoComanda = modoBalcaoCaixa && modoPDV === "comanda" && !comandaAtiva;
   const aguardando = aguardandoJogo || aguardandoComanda;
   painel.toggleAttribute("data-aguardando", aguardando);
+  const titulo = document.getElementById("caixaPagamentoTitulo");
+  if (titulo) titulo.textContent = modoPDV === "comanda" ? "Cobrança da comanda"
+    : modoPDV === "jogos" ? "Cobrança do jogo" : "Pagamento";
+  const rotuloTotal = document.getElementById("caixaBalcaoRotuloTotal");
+  if (rotuloTotal) rotuloTotal.textContent = modoPDV === "comanda" ? "Consumo"
+    : modoPDV === "jogos" ? "Cobrança do jogo" : "Total da venda";
+  atualizarAcoesPagamentoBalcao();
   busca.inert = aguardando;
   espera.hidden = !aguardando;
   document.body.classList.toggle("caixa-balcao-aguardando", aguardando);
