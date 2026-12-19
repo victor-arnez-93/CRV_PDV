@@ -1,12 +1,35 @@
 import { resposta, servir, uuid } from "../_shared/pdv.ts";
 
-const api = "https://world.openfoodfacts.org";
+const catalogos = [
+  {
+    nome: "Open Food Facts",
+    api: "https://world.openfoodfacts.org",
+  },
+  {
+    nome: "Open Beauty Facts",
+    api: "https://world.openbeautyfacts.org",
+  },
+  {
+    nome: "Open Pet Food Facts",
+    api: "https://world.openpetfoodfacts.org",
+  },
+  {
+    nome: "Open Products Facts",
+    api: "https://world.openproductsfacts.org",
+  },
+];
 
-function eanValido(ean: unknown): ean is string {
-  if (typeof ean !== "string" || !/^\d{13}$/.test(ean) || /^0+$/.test(ean)) return false;
-  const soma = [...ean].reduce((total, digito, indice) =>
-    total + Number(digito) * (indice % 2 ? 3 : 1), 0);
-  return soma % 10 === 0;
+function gtinValido(ean: unknown): ean is string {
+  if (typeof ean !== "string" || !/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/.test(ean) || /^0+$/.test(ean)) return false;
+  const gtin14 = ean.padStart(14, "0");
+  let soma = 0;
+  let peso = 3;
+  for (let indice = 12; indice >= 0; indice--) {
+    soma += Number(gtin14[indice]) * peso;
+    peso = peso === 3 ? 1 : 3;
+  }
+  const digito = (10 - (soma % 10)) % 10;
+  return digito === Number(gtin14[13]);
 }
 
 function texto(valor: unknown, limite = 160) {
@@ -17,7 +40,7 @@ function texto(valor: unknown, limite = 160) {
 
 servir(async ({ sb, empresa, body }) => {
   const ean = body.ean;
-  if (!eanValido(ean)) return resposta({ codigo: "ean_invalido" }, 400);
+  if (!gtinValido(ean)) return resposta({ codigo: "ean_invalido" }, 400);
 
   if (body.operadorId != null) {
     if (!uuid(body.operadorId)) return resposta({ codigo: "dados" }, 400);
@@ -37,45 +60,107 @@ servir(async ({ sb, empresa, body }) => {
   if (error) return resposta({ codigo: "indisponivel" }, 503);
   if (existentes?.length) return resposta({ codigo: "duplicado", produto: existentes[0] });
 
-  // A consulta externa envia apenas o código do produto.
-  try {
-    const url = new URL(`/api/v3.6/product/${ean}.json`, api);
-    url.searchParams.set("fields", "code,product_name,product_name_pt,brands,quantity");
-    const retorno = await fetch(url, {
-      redirect: "error",
-      signal: AbortSignal.timeout(8000),
-      headers: {
-        Accept: "application/json",
-        "User-Agent": "CRV-PDV/1.0 (https://crvsolucoesti.com)",
-      },
-    });
-    if (retorno.status === 404) return resposta({ codigo: "nao_encontrado_off" });
-    if (retorno.status === 429) return resposta({ codigo: "limite_off" });
-    if (!retorno.ok) return resposta({ codigo: "indisponivel_off" });
+  // Os catálogos Open Facts compartilham o formato da API, mas cobrem categorias diferentes.
+  const consultas = catalogos.map(async catalogo => {
+    try {
+      const url = new URL(`/api/v2/product/${ean}.json`, catalogo.api);
+      url.searchParams.set(
+        "fields",
+        "code,product_name,product_name_pt,generic_name,generic_name_pt,brands,quantity,size,model_name",
+      );
+      const retorno = await fetch(url, {
+        redirect: "error",
+        signal: AbortSignal.timeout(5000),
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "CRV-PDV/1.0 (https://crvsolucoesti.com)",
+        },
+      });
+      if (retorno.status === 429) return { catalogo, status: "limite" };
+      if (retorno.status === 404) return { catalogo, status: "vazio" };
+      if (!retorno.ok) return { catalogo, status: "indisponivel" };
 
-    const dados = await retorno.json();
-    if (dados?.status === "product_not_found" || dados?.status === 0) {
-      return resposta({ codigo: "nao_encontrado_off" });
+      const dados = await retorno.json();
+      if (dados?.status === "product_not_found" || dados?.status === 0) {
+        return { catalogo, status: "vazio" };
+      }
+
+      const item = dados?.product;
+      const gtin = String(item?.code ?? dados?.code ?? "");
+      if (!/^\d{8,14}$/.test(gtin) || gtin.padStart(14, "0") !== ean.padStart(14, "0")) {
+        return { catalogo, status: "divergente" };
+      }
+
+      const nome = texto(item?.product_name_pt)
+        || texto(item?.product_name)
+        || texto(item?.generic_name_pt)
+        || texto(item?.generic_name)
+        || texto(item?.model_name);
+      if (!nome) return { catalogo, status: "sem_descricao" };
+
+      return {
+        catalogo,
+        status: "encontrado",
+        produto: {
+          nome,
+          marca: texto(item.brands, 100),
+          conteudo: texto(item.quantity, 80) || texto(item.size, 80),
+          fonte: catalogo.nome,
+          link: `${catalogo.api}/product/${ean}`,
+        },
+      };
+    } catch {
+      return { catalogo, status: "indisponivel" };
     }
+  });
 
-    const item = dados?.product;
-    const gtin = String(item?.code ?? dados?.code ?? "");
-    if (!/^\d{8,14}$/.test(gtin) || gtin.padStart(14, "0") !== ean.padStart(14, "0")) {
-      return resposta({ codigo: "gtin_divergente_off" });
-    }
-
-    const nome = texto(item?.product_name_pt) || texto(item?.product_name);
-    if (!nome) return resposta({ codigo: "sem_descricao_off" });
-    return resposta({
-      codigo: "encontrado",
-      produto: {
-        nome,
-        marca: texto(item.brands, 100),
-        conteudo: texto(item.quantity, 80),
-        fonte: "Open Food Facts",
-      },
-    });
-  } catch {
-    return resposta({ codigo: "indisponivel_off" });
+  const resultados = await Promise.all(consultas);
+  const encontrado = resultados.find(resultado => resultado.status === "encontrado");
+  if (encontrado?.produto) {
+    return resposta({ codigo: "encontrado", produto: encontrado.produto });
   }
+
+  try {
+    const retorno = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${ean}`, {
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+      headers: { Accept: "application/json" },
+    });
+    if (retorno.ok) {
+      const dados = await retorno.json();
+      const item = Array.isArray(dados?.items)
+        ? dados.items.find((produto: { ean?: string; upc?: string }) =>
+          String(produto.ean ?? produto.upc ?? "").padStart(14, "0") === ean.padStart(14, "0"))
+        : null;
+      const nome = texto(item?.title);
+      if (item && nome) {
+        return resposta({
+          codigo: "encontrado",
+          produto: {
+            nome,
+            marca: texto(item.brand, 100),
+            conteudo: texto(item.size, 80),
+            fonte: "UPCitemdb",
+            link: `https://www.upcitemdb.com/upc/${ean}`,
+          },
+        });
+      }
+    }
+  } catch {
+    // A consulta continua pelas bases anteriores e pelo cadastro manual.
+  }
+
+  if (resultados.some(resultado => resultado.status === "divergente")) {
+    return resposta({ codigo: "gtin_divergente_catalogos" });
+  }
+  if (resultados.some(resultado => resultado.status === "sem_descricao")) {
+    return resposta({ codigo: "sem_descricao_catalogos" });
+  }
+  if (resultados.every(resultado => resultado.status === "limite")) {
+    return resposta({ codigo: "limite_catalogos" });
+  }
+  if (resultados.every(resultado => ["indisponivel", "limite"].includes(resultado.status))) {
+    return resposta({ codigo: "indisponivel_catalogos" });
+  }
+  return resposta({ codigo: "nao_encontrado_catalogos" });
 });

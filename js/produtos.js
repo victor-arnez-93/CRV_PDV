@@ -386,7 +386,7 @@ async function abrirEdicaoMassaProdutos() {
 }
 const LIMITE_DIGITOS_MOEDA = 9;
 const LIMITE_DIGITOS_ESTOQUE = 6;
-const LIMITE_DIGITOS_CODIGO_BARRAS = 13;
+const LIMITE_DIGITOS_CODIGO_BARRAS = 14;
 
 const categoriaLabel = {
   bebidas: "Bebidas",
@@ -1871,6 +1871,7 @@ function renderProdutos() {
 function abrirModalNovo() {
   if (typeof crvOperadorPodeModulo !== "function"
       || !crvOperadorPodeModulo("produtos", "criar")) return;
+  codigoConsultadoEan = "";
   const titulo = document.getElementById("modalProdutoTitulo");
   const tipoInicial = tipoAbaAtivo === "taxa_outro"
     ? "taxa"
@@ -1929,6 +1930,7 @@ function abrirModalNovo() {
 async function abrirModalEditar(id) {
   if (typeof crvOperadorPodeModulo !== "function"
       || !crvOperadorPodeModulo("produtos", "editar")) return;
+  codigoConsultadoEan = "";
   const produto = produtos.find(item => item.id === id);
 
   if (!produto) {
@@ -2938,6 +2940,7 @@ function fecharModal() {
 
   if (modalProduto) {
     modalProduto.style.display = "none";
+    codigoConsultadoEan = "";
     limparConsultaProdutoEan();
   }
 
@@ -3041,15 +3044,23 @@ document.addEventListener("input", event => {
 let consultaProdutoEan = null;
 let inicioAutomaticoEan = null;
 let ultimaRespostaEan = null;
+let codigoConsultadoEan = "";
 
 function podeConsultarProdutoEan() {
   return document.getElementById("produtoTipoItem").value === "produto"
     && !document.getElementById("produtoId").value;
 }
 
-function ean13ValidoProduto(ean) {
-  return /^\d{13}$/.test(ean) && !/^0+$/.test(ean)
-    && [...ean].reduce((total, digito, indice) => total + Number(digito) * (indice % 2 ? 3 : 1), 0) % 10 === 0;
+function gtinValidoProduto(ean) {
+  if (!/^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(ean) || /^0+$/.test(ean)) return false;
+  const gtin14 = ean.padStart(14, "0");
+  let soma = 0;
+  let peso = 3;
+  for (let indice = 12; indice >= 0; indice--) {
+    soma += Number(gtin14[indice]) * peso;
+    peso = peso === 3 ? 1 : 3;
+  }
+  return (10 - (soma % 10)) % 10 === Number(gtin14[13]);
 }
 
 function limparConsultaProdutoEan() {
@@ -3074,14 +3085,20 @@ function limparConsultaProdutoEan() {
   botaoCopiar.textContent = "Copiar EAN";
   const status = document.getElementById("produtoEanStatus");
   status.hidden = !disponivel;
-  status.textContent = disponivel ? "Leia o código ou digite os 13 números para consultar." : "";
+  status.textContent = disponivel ? "Leia o código ou digite o GTIN/EAN para consultar." : "";
 }
 
 function configurarConsultaProdutoEan() {
   const input = document.getElementById("produtoCodigo");
   input.addEventListener("input", () => {
+    if (codigoConsultadoEan
+        && input.value !== codigoConsultadoEan
+        && podeConsultarProdutoEan()) {
+      document.getElementById("produtoNome").value = "";
+      codigoConsultadoEan = "";
+    }
     limparConsultaProdutoEan();
-    if (podeConsultarProdutoEan() && ean13ValidoProduto(input.value)) {
+    if (podeConsultarProdutoEan() && gtinValidoProduto(input.value)) {
       inicioAutomaticoEan = setTimeout(consultarProdutoEan, 450);
     }
   });
@@ -3094,7 +3111,7 @@ function configurarConsultaProdutoEan() {
   const copiar = document.getElementById("btnCopiarProdutoEan");
   copiar.onclick = async () => {
     const ean = input.value;
-    if (!ean13ValidoProduto(ean)) return;
+    if (!gtinValidoProduto(ean)) return;
     try {
       await navigator.clipboard.writeText(ean);
       if (input.value === ean && !copiar.hidden) copiar.textContent = "EAN copiado";
@@ -3120,10 +3137,15 @@ async function consultarProdutoEan() {
   const mensagens = {
     funcao_nao_publicada: "A função consultar-ean13 ainda não foi publicada no Supabase.",
     nao_encontrado_off: "Este EAN ainda não está no Open Food Facts. Confira a embalagem.",
+    nao_encontrado_catalogos: "Este EAN não foi encontrado nos catálogos disponíveis. Confira a embalagem.",
     limite_off: "O Open Food Facts limitou as consultas. Tente mais tarde.",
+    limite_catalogos: "Os catálogos limitaram as consultas. Tente mais tarde.",
     sem_descricao_off: "O Open Food Facts encontrou o código, mas o produto está sem descrição.",
+    sem_descricao_catalogos: "Um catálogo encontrou o código, mas o produto está sem descrição.",
     gtin_divergente_off: "O código retornado está diferente do informado. Confira a embalagem.",
+    gtin_divergente_catalogos: "O código retornado está diferente do informado. Confira a embalagem.",
     indisponivel_off: "Não foi possível consultar o Open Food Facts neste momento.",
+    indisponivel_catalogos: "Não foi possível consultar os catálogos neste momento.",
     sessao: "Entre novamente no PDV para consultar a GS1.",
     acesso: "Este usuário não tem permissão para consultar o catálogo.",
     sem_resposta: "Sem resposta da consulta. Confira a conexão e a publicação da função no Supabase."
@@ -3134,10 +3156,11 @@ async function consultarProdutoEan() {
     document.getElementById("btnCopiarProdutoEan").hidden = false;
   };
 
-  if (!ean13ValidoProduto(ean)) {
-    status.textContent = "Confira os 13 dígitos do EAN. Para código interno, preencha o cadastro manualmente.";
+  if (!gtinValidoProduto(ean)) {
+    status.textContent = "Confira os dígitos do código GTIN/EAN. Para código interno, preencha o cadastro manualmente.";
     return;
   }
+  codigoConsultadoEan = ean;
 
   const empresaId = obterEmpresaId();
   const itemLocal = produtos.find(item => item.empresa_id === empresaId
@@ -3176,7 +3199,13 @@ async function consultarProdutoEan() {
     });
     const codigoErro = error ? await crvEstadoErroEdge(error) : null;
     if (consultaProdutoEan !== controle || obterEmpresaId() !== empresaId) return;
-    if (!recente && ["encontrado", "nao_encontrado_off", "sem_descricao_off"].includes(data?.codigo)) {
+    if (!recente && [
+      "encontrado",
+      "nao_encontrado_off",
+      "nao_encontrado_catalogos",
+      "sem_descricao_off",
+      "sem_descricao_catalogos",
+    ].includes(data?.codigo)) {
       ultimaRespostaEan = { chave: chaveConsulta, data, expiraEm: Date.now() + 60000 };
     }
 
@@ -3189,11 +3218,11 @@ async function consultarProdutoEan() {
       return;
     }
 
-    const { nome, marca, conteudo, fonte } = data.produto;
-    if (fonte === "Open Food Facts") {
-      document.getElementById("produtoEanFonte").href = `https://world.openfoodfacts.org/product/${ean}`;
-      document.getElementById("produtoEanCreditos").hidden = false;
-    }
+    const { nome, marca, conteudo, fonte, link } = data.produto;
+    const creditoFonte = document.getElementById("produtoEanFonte");
+    creditoFonte.textContent = fonte;
+    creditoFonte.href = link || "#";
+    document.getElementById("produtoEanCreditos").hidden = false;
     const inputNome = document.getElementById("produtoNome");
     if (!inputNome.value.trim()) inputNome.value = nome;
     else if (inputNome.value !== nome) {

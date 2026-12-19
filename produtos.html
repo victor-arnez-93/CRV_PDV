@@ -291,12 +291,12 @@
         </label>
         <div class="produto-ean-controles">
           <input class="input" type="text" inputmode="numeric" autocomplete="off" id="produtoCodigo"
-            placeholder="EAN-13 ou código interno" aria-describedby="produtoEanStatus" />
+            placeholder="GTIN/EAN-8, 12, 13 ou 14" aria-describedby="produtoEanStatus" />
           <button class="btn-ghost" id="btnConsultarProdutoEan" type="button" hidden>Consultar EAN</button>
         </div>
         <small id="produtoEanStatus" class="produto-ean-status" role="status" hidden></small>
         <small id="produtoEanCreditos" class="produto-ean-status produto-ean-acao" hidden>
-          Dados de <a id="produtoEanFonte" target="_blank" rel="noopener noreferrer">Open Food Facts</a>
+          Dados de <a id="produtoEanFonte" target="_blank" rel="noopener noreferrer">catálogo aberto</a>
           · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>
         </small>
         <div class="produto-ean-controles">
@@ -676,7 +676,7 @@
 
 <!-- JS DA PÁGINA -->
 <script src="js/core/edge-functions.js"></script>
-<script src="js/produtos.js?v=openfoodfacts-ean"></script>
+<script src="js/produtos.js?v=gtin-ean8"></script>
 
 </body>
 </html>
