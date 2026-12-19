@@ -77,15 +77,45 @@ servir(async ({ sb, empresa, body }) => {
         },
       });
       if (retorno.status === 429) return { catalogo, status: "limite" };
-      if (retorno.status === 404) return { catalogo, status: "vazio" };
-      if (!retorno.ok) return { catalogo, status: "indisponivel" };
+      if (!retorno.ok && retorno.status !== 404) return { catalogo, status: "indisponivel" };
 
-      const dados = await retorno.json();
+      let dados = retorno.ok ? await retorno.json() : null;
+      let item = dados?.product;
+
+      if (!item || dados?.status === "product_not_found" || dados?.status === 0) {
+        const busca = new URL(`/api/v2/search`, catalogo.api);
+        busca.searchParams.set("code", ean);
+        busca.searchParams.set(
+          "fields",
+          "code,product_name,product_name_pt,generic_name,generic_name_pt,brands,quantity,size,model_name",
+        );
+        busca.searchParams.set("page_size", "5");
+        const retornoBusca = await fetch(busca, {
+          redirect: "error",
+          signal: AbortSignal.timeout(5000),
+          headers: {
+            Accept: "application/json",
+            "User-Agent": "CRV-PDV/1.0 (https://crvsolucoesti.com)",
+          },
+        });
+        if (retornoBusca.ok) {
+          const dadosBusca = await retornoBusca.json();
+          item = Array.isArray(dadosBusca?.products)
+            ? dadosBusca.products.find((produto: { code?: unknown }) =>
+              String(produto.code ?? "").padStart(14, "0") === ean.padStart(14, "0"))
+            : null;
+        } else if (retornoBusca.status === 429) {
+          return { catalogo, status: "limite" };
+        }
+      }
+
       if (dados?.status === "product_not_found" || dados?.status === 0) {
+        dados = item ? { status: 1 } : dados;
+      }
+      if (!item) {
         return { catalogo, status: "vazio" };
       }
 
-      const item = dados?.product;
       const gtin = String(item?.code ?? dados?.code ?? "");
       if (!/^\d{8,14}$/.test(gtin) || gtin.padStart(14, "0") !== ean.padStart(14, "0")) {
         return { catalogo, status: "divergente" };

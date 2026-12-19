@@ -3130,6 +3130,9 @@ async function consultarProdutoEan() {
   limparConsultaProdutoEan();
 
   const ean = document.getElementById("produtoCodigo").value;
+  if (codigoConsultadoEan && codigoConsultadoEan !== ean) {
+    document.getElementById("produtoNome").value = "";
+  }
   const status = document.getElementById("produtoEanStatus");
   const botao = document.getElementById("btnConsultarProdutoEan");
   const acao = document.getElementById("btnAcaoProdutoEan");
