@@ -2494,3 +2494,31 @@
     flex-wrap: wrap;
   }
 }
+
+.produto-ean-controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.produto-ean-controles .input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.produto-ean-controles button,
+.produto-ean-acao {
+  align-self: flex-start;
+}
+
+.produto-ean-controles [hidden],
+.produto-ean-acao[hidden],
+.produto-ean-status[hidden] {
+  display: none;
+}
+
+.produto-ean-status {
+  color: var(--text-muted);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

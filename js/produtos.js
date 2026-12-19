@@ -1004,6 +1004,7 @@ function atualizarFormularioPorTipoItem({
   preencherCategoriasModalProduto(tipo, categoriaAnterior);
   toggleComboProdutos();
   atualizarMotivoAjusteProduto();
+  limparConsultaProdutoEan();
 }
 
 function atualizarMotivoAjusteProduto() {
@@ -1776,7 +1777,7 @@ function renderProdutos() {
           ${!produto.ativo ? `<span class="badge badge-danger">Inativo</span>` : ""}
         </div>
 
-        <div class="produto-nome">${produto.nome}</div>
+        <div class="produto-nome">${escaparHTMLProduto(produto.nome)}</div>
 
         ${
           produto.codigo
@@ -1903,9 +1904,8 @@ function abrirModalNovo() {
     modal.style.display = "flex";
   }
 
-  setTimeout(() => {
-    document.getElementById("produtoNome")?.focus();
-  }, 80);
+  const focoInicial = tipoInicial === "produto" ? "produtoCodigo" : "produtoNome";
+  document.getElementById(focoInicial)?.focus();
 
   if (window.lucide) {
     lucide.createIcons();
@@ -1949,7 +1949,7 @@ async function abrirModalEditar(id) {
   document.getElementById("produtoControlaEstoque").checked =
     itemControlaEstoque(produto);
   atualizarPreviewMargemProduto();
-  document.getElementById("produtoCodigo").value = produto.codigo || "";
+  document.getElementById("produtoCodigo").value = produto.codigo_barras || produto.codigo || "";
   atualizarFormularioPorTipoItem({ categoriaAtual: produto.categoria || "" });
   document.getElementById("produtoAtivo").checked = produto.ativo === true;
 
@@ -2122,7 +2122,7 @@ function renderComboProdutos() {
 
           ${produtosDisponiveis.map(produto => `
             <option value="${produto.id}" ${String(item.produto_id) === String(produto.id) ? "selected" : ""}>
-              ${produto.nome} · ${fmt(produto.preco)}
+              ${escaparHTMLProduto(produto.nome)} · ${fmt(produto.preco)}
             </option>
           `).join("")}
         </select>
@@ -2248,7 +2248,7 @@ async function validarProdutoDuplicadoBanco({ id, nome, codigo }) {
   if (nomeDuplicado) {
     await abrirAlertaProduto({
       titulo: "Item duplicado",
-      mensagem: `Já existe um item com este nome: <strong>${nome}</strong>.`
+      mensagem: `Já existe um item com este nome: <strong>${escaparHTMLProduto(nome)}</strong>.`
     });
 
     return false;
@@ -2284,6 +2284,17 @@ async function validarProdutoDuplicadoBanco({ id, nome, codigo }) {
 // SALVAR
 // ======================================================
 async function salvarProduto() {
+  const botao = document.getElementById("btnSalvarProduto");
+  if (botao.disabled) return;
+  botao.disabled = true;
+  try {
+    await persistirProduto();
+  } finally {
+    botao.disabled = Boolean(consultaProdutoEan);
+  }
+}
+
+async function persistirProduto() {
   const id = String(document.getElementById("produtoId")?.value || "").trim();
   const acao = id ? "editar" : "criar";
   if (typeof crvOperadorPodeModulo !== "function"
@@ -2477,10 +2488,11 @@ async function salvarProduto() {
     await abrirAlertaProduto({
       titulo: "Erro ao salvar item",
       mensagem:
+        err.code === "23505" ||
         err.message?.includes("duplicate") ||
         err.message?.includes("unique")
           ? "Já existe um item com este nome ou código cadastrado."
-          : err.message || "Não foi possível salvar o item."
+          : escaparHTMLProduto(err.message || "Não foi possível salvar o item.")
     });
   }
 }
@@ -2906,6 +2918,7 @@ function fecharModal() {
 
   if (modalProduto) {
     modalProduto.style.display = "none";
+    limparConsultaProdutoEan();
   }
 
   if (modalExcluir) {
@@ -3010,6 +3023,130 @@ document.addEventListener("input", event => {
 // ======================================================
 // MÁSCARAS DO FORMULÁRIO DE PRODUTOS
 // ======================================================
+let consultaProdutoEan = null;
+
+function podeConsultarProdutoEan() {
+  return document.getElementById("produtoTipoItem").value === "produto"
+    && !document.getElementById("produtoId").value;
+}
+
+function limparConsultaProdutoEan() {
+  if (consultaProdutoEan) {
+    consultaProdutoEan.abort();
+    consultaProdutoEan = null;
+    document.getElementById("btnSalvarProduto").disabled = false;
+  }
+
+  const disponivel = podeConsultarProdutoEan();
+  const botao = document.getElementById("btnConsultarProdutoEan");
+  botao.hidden = !disponivel;
+  botao.disabled = false;
+  const acao = document.getElementById("btnAcaoProdutoEan");
+  acao.hidden = true;
+  acao.onclick = null;
+  const status = document.getElementById("produtoEanStatus");
+  status.hidden = !disponivel;
+  status.textContent = disponivel ? "Leia o EAN-13 ou digite e pressione Enter para consultar." : "";
+}
+
+function configurarConsultaProdutoEan() {
+  const input = document.getElementById("produtoCodigo");
+  input.addEventListener("input", limparConsultaProdutoEan);
+  input.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || !podeConsultarProdutoEan()) return;
+    event.preventDefault();
+    consultarProdutoEan();
+  });
+  document.getElementById("btnConsultarProdutoEan").onclick = consultarProdutoEan;
+}
+
+async function consultarProdutoEan() {
+  const salvar = document.getElementById("btnSalvarProduto");
+  if (!podeConsultarProdutoEan() || salvar.disabled) return;
+  limparConsultaProdutoEan();
+
+  const ean = document.getElementById("produtoCodigo").value;
+  const status = document.getElementById("produtoEanStatus");
+  const validacao = /^\d{13}$/.test(ean) && !/^0+$/.test(ean)
+    && [...ean].reduce((total, digito, indice) => total + Number(digito) * (indice % 2 ? 3 : 1), 0) % 10 === 0;
+  if (!validacao) {
+    status.textContent = "Informe um EAN-13 válido para consultar. Para código interno, siga com o cadastro manual.";
+    return;
+  }
+  if (!sistemaOnline()) {
+    status.textContent = "Conecte-se para consultar a GS1. Você pode revisar o formulário enquanto isso.";
+    return;
+  }
+
+  const empresaId = obterEmpresaId();
+  const controle = new AbortController();
+  const timeout = setTimeout(() => controle.abort(), 23000);
+  consultaProdutoEan = controle;
+  const botao = document.getElementById("btnConsultarProdutoEan");
+  const acao = document.getElementById("btnAcaoProdutoEan");
+  salvar.disabled = true;
+  botao.disabled = true;
+  status.textContent = "Consultando GS1 Brasil…";
+
+  try {
+    const { data, error } = await sb.functions.invoke("consultar-ean13", {
+      body: { ean, empresaId, operadorId: sessionStorage.getItem("CRV_OPERADOR_ID") || null },
+      signal: controle.signal,
+    });
+    if (consultaProdutoEan !== controle || obterEmpresaId() !== empresaId) return;
+    if (error) throw error;
+
+    if (data.codigo === "duplicado") {
+      status.textContent = `Este código já está cadastrado para ${data.produto.nome || "outro item"}.`;
+      if (produtos.some(item => item.id === data.produto.id) && crvOperadorPodeModulo("produtos", "editar")) {
+        acao.hidden = false;
+        acao.textContent = "Abrir produto existente";
+        acao.onclick = () => abrirModalEditar(data.produto.id);
+      }
+      return;
+    }
+
+    if (data.codigo !== "encontrado") {
+      status.textContent = ({
+        nao_configurado: "A consulta GS1 ainda não foi habilitada para a empresa. Continue com o cadastro manual.",
+        nao_encontrado: "Código sem resultado na GS1. Confira o rótulo e complete o cadastro manualmente.",
+        dados_nao_compartilhados: "A GS1 não retornou a descrição deste produto. Complete o cadastro manualmente.",
+        limite_gs1: "Limite de consultas da GS1 atingido. Continue com o cadastro manual.",
+      })[data.codigo] || "Consulta indisponível. Você pode continuar com o cadastro manual.";
+      return;
+    }
+
+    const { nome, marca, conteudo, fonte } = data.produto;
+    const inputNome = document.getElementById("produtoNome");
+    const tinhaNome = Boolean(inputNome.value.trim());
+    if (!tinhaNome) inputNome.value = nome;
+    else if (inputNome.value !== nome) {
+      acao.hidden = false;
+      acao.textContent = "Usar nome da GS1";
+      acao.onclick = () => {
+        inputNome.value = nome;
+        acao.hidden = true;
+        inputNome.focus();
+      };
+    }
+
+    const detalhes = [fonte, nome, marca && `Marca ${marca}`, conteudo].filter(Boolean).join(" · ");
+    status.textContent = `${detalhes}. Revise os campos, informe o preço e clique em Salvar.`;
+  } catch {
+    if (consultaProdutoEan === controle) {
+      status.textContent = "Consulta GS1 indisponível no momento. Você pode continuar com o cadastro manual.";
+    }
+  } finally {
+    clearTimeout(timeout);
+    if (consultaProdutoEan === controle) {
+      consultaProdutoEan = null;
+      salvar.disabled = false;
+      botao.disabled = false;
+    }
+  }
+}
+
+
 function setupMascarasProdutos() {
   aplicarMascaraMoedaInput(document.getElementById("produtoPreco"));
   aplicarMascaraMoedaInput(document.getElementById("produtoPrecoCusto"));
@@ -3018,6 +3155,7 @@ function setupMascarasProdutos() {
   aplicarMascaraEstoqueInput(document.getElementById("movEstoqueQuantidade"));
   aplicarMascaraEstoqueInput(document.getElementById("movEstoqueNovoTotal"));
   aplicarMascaraCodigoBarrasInput(document.getElementById("produtoCodigo"));
+  configurarConsultaProdutoEan();
 
 const produtoNome = document.getElementById("produtoNome");
 

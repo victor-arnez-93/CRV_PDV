@@ -7,7 +7,7 @@
   <title>CRV PDV — Produtos e Serviços</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
-  <link rel="stylesheet" href="css/produtos.css" />
+  <link rel="stylesheet" href="css/produtos.css?v=ean13" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -285,6 +285,20 @@
       </div>
 
       <div class="input-group">
+        <label class="input-label" for="produtoCodigo">
+          <i data-lucide="scan-line" width="14" height="14" aria-hidden="true"></i>
+          Código de barras
+        </label>
+        <div class="produto-ean-controles">
+          <input class="input" type="text" inputmode="numeric" autocomplete="off" id="produtoCodigo"
+            placeholder="EAN-13 ou código interno" aria-describedby="produtoEanStatus" />
+          <button class="btn-ghost" id="btnConsultarProdutoEan" type="button" hidden>Consultar GS1</button>
+        </div>
+        <small id="produtoEanStatus" class="produto-ean-status" role="status" hidden></small>
+        <button class="btn-ghost produto-ean-acao" id="btnAcaoProdutoEan" type="button" hidden></button>
+      </div>
+
+      <div class="input-group">
         <label class="input-label" id="produtoNomeLabel" for="produtoNome">Nome do produto *</label>
         <input class="input" type="text" id="produtoNome" placeholder="Ex: Água Mineral 500ml" />
       </div>
@@ -363,14 +377,6 @@
         <small>Obrigatório somente quando o estoque de um item existente for alterado.</small>
       </div>
 
-      <div class="input-group">
-        <label class="input-label" for="produtoCodigo">
-          <i data-lucide="scan-line" width="11" height="11"></i>
-          Código de barras
-        </label>
-        <input class="input" type="text" id="produtoCodigo" placeholder="EAN-13 ou código interno" />
-      </div>
-
 <div class="input-group">
   <label class="input-label" for="produtoCategoria">Categoria do item</label>
   <select class="input" id="produtoCategoria" onchange="toggleCategoriaOutros(); toggleComboProdutos();">
@@ -436,7 +442,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="fecharModal()">Cancelar</button>
-      <button class="btn-secondary" onclick="salvarProduto()">
+      <button class="btn-secondary" id="btnSalvarProduto" type="button" onclick="salvarProduto()">
         <i data-lucide="save" width="15" height="15"></i>
         <span>Salvar</span>
       </button>
@@ -659,7 +665,7 @@
 <script src="js/app.js"></script>
 
 <!-- JS DA PÁGINA -->
-<script src="js/produtos.js"></script>
+<script src="js/produtos.js?v=ean13"></script>
 
 </body>
 </html>

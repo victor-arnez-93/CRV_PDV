@@ -7,6 +7,8 @@
 let clientes = [];
 let filtroAtivo = "todos";
 let idExcluirCliente = null;
+let clientesCarregados = false;
+let clienteTelefoneOriginalMarketing = "";
 
 // ======================================================
 // HELPERS
@@ -21,7 +23,7 @@ function logClientes(mensagem, tipo = "info") {
 }
 
 function obterEmpresaIdClientes() {
-  return window.APP_EMPRESA_ID || APP_EMPRESA_ID || null;
+  return window.APP_EMPRESA_ID || null;
 }
 
 function sistemaOnlineClientes() {
@@ -65,6 +67,18 @@ function normalizarTelefone(valor) {
   return String(valor || "").trim();
 }
 
+function normalizarWhatsAppCliente(telefone) {
+  const numero = String(telefone || "").replace(/\D/g, "");
+  const completo = numero.length <= 11 ? `55${numero}` : numero;
+  return /^55[1-9][0-9](?:[2-5][0-9]{7}|9[0-9]{8})$/.test(completo) ? completo : "";
+}
+
+function escaparHtmlCliente(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[caractere]);
+}
+
 function formatarNomeCliente(nome, finalizar = false) {
   const excecoes = ["da", "das", "de", "do", "dos", "e"];
 
@@ -96,6 +110,15 @@ function formatarNomeCliente(nome, finalizar = false) {
 // ======================================================
 
 document.addEventListener("DOMContentLoaded", async () => {
+  const campoTelefone = document.getElementById("clienteTelefone");
+  campoTelefone.addEventListener("input", () => {
+    const numero = normalizarWhatsAppCliente(campoTelefone.value);
+    if (numero !== clienteTelefoneOriginalMarketing) {
+      document.getElementById("clienteWhatsAppMarketing").checked = false;
+      clienteTelefoneOriginalMarketing = numero;
+    }
+  });
+
   logClientes("Inicializando...");
 
   const pronto = await aguardarContextoClientes();
@@ -138,33 +161,40 @@ async function carregarClientes() {
 
     logClientes("Buscando clientes do Supabase...");
 
-    const { data, error } = await sb
-      .from("clientes")
-      .select("*")
-      .eq("empresa_id", empresaId)
-      .order("created_at", { ascending: false });
+    const registros = [];
+    const tamanhoPagina = 500;
+    for (let inicio = 0; ; inicio += tamanhoPagina) {
+      const { data, error } = await sb
+        .from("clientes")
+        .select("*")
+        .eq("empresa_id", empresaId)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(inicio, inicio + tamanhoPagina - 1);
+      if (error) throw error;
+      registros.push(...(data || []));
+      if (!data || data.length < tamanhoPagina) break;
+    }
 
-    if (error) throw error;
-
-    clientes = Array.isArray(data)
-      ? data.map(cliente => ({
+    clientes = registros.map(cliente => ({
           id: cliente.id,
           empresa_id: cliente.empresa_id,
           nome: cliente.nome || "",
           telefone: cliente.telefone || "",
           obs: cliente.obs || "",
+          whatsapp_marketing_em: cliente.whatsapp_marketing_em || null,
           created_at: cliente.created_at || null,
           data: cliente.created_at
             ? String(cliente.created_at).slice(0, 10)
             : ""
-        }))
-      : [];
+        }));
+    clientesCarregados = true;
 
     logClientes(`${clientes.length} cliente(s) carregado(s).`, "success");
 
   } catch (err) {
     clientes = [];
-
+    clientesCarregados = false;
     logClientes("Erro ao carregar clientes: " + err.message, "error");
   }
 }
@@ -216,7 +246,7 @@ function getClientesFiltrados() {
 
       return (
         nome.includes(texto) ||
-        telefone.includes(textoNumerico)
+        (textoNumerico && telefone.includes(textoNumerico))
       );
     });
   }
@@ -276,18 +306,18 @@ function renderClientes() {
       <div class="cliente-card">
 
         <div class="cliente-avatar">
-          ${iniciais || "CL"}
+          ${escaparHtmlCliente(iniciais || "CL")}
         </div>
 
         <div class="cliente-info">
-          <span class="cliente-nome">${nome}</span>
+          <span class="cliente-nome">${escaparHtmlCliente(nome)}</span>
 
           ${
             cliente.telefone
               ? `
                 <span class="cliente-telefone">
                   <i data-lucide="phone" width="11" height="11"></i>
-                  ${cliente.telefone}
+                  ${escaparHtmlCliente(cliente.telefone)}
                 </span>
               `
               : ""
@@ -295,7 +325,7 @@ function renderClientes() {
 
           ${
             cliente.obs
-              ? `<span class="cliente-obs">${cliente.obs}</span>`
+              ? `<span class="cliente-obs">${escaparHtmlCliente(cliente.obs)}</span>`
               : ""
           }
 
@@ -310,7 +340,8 @@ function renderClientes() {
               ? `
                 <button
                   class="cliente-btn whatsapp"
-                  onclick="abrirWhatsApp('${cliente.telefone}')"
+                  data-telefone="${escaparHtmlCliente(cliente.telefone)}"
+                  onclick="abrirWhatsApp(this.dataset.telefone)"
                   title="WhatsApp"
                 >
                   <i data-lucide="message-circle" width="13" height="13"></i>
@@ -359,6 +390,8 @@ function abrirModalNovo() {
   document.getElementById("clienteId").value = "";
   document.getElementById("clienteNome").value = "";
   document.getElementById("clienteTelefone").value = "";
+  document.getElementById("clienteWhatsAppMarketing").checked = false;
+  clienteTelefoneOriginalMarketing = "";
   document.getElementById("clienteObs").value = "";
 
   const modal = document.getElementById("modalCliente");
@@ -413,6 +446,8 @@ function abrirModalEditar(id) {
   document.getElementById("clienteId").value = cliente.id;
   document.getElementById("clienteNome").value = cliente.nome || "";
   document.getElementById("clienteTelefone").value = cliente.telefone || "";
+  document.getElementById("clienteWhatsAppMarketing").checked = Boolean(cliente.whatsapp_marketing_em);
+  clienteTelefoneOriginalMarketing = normalizarWhatsAppCliente(cliente.telefone);
   document.getElementById("clienteObs").value = cliente.obs || "";
 
   const modal = document.getElementById("modalCliente");
@@ -448,6 +483,14 @@ async function salvarCliente() {
     document.getElementById("clienteId")?.value || ""
   ).trim();
 
+  const marketing = document.getElementById("clienteWhatsAppMarketing").checked;
+  const whatsapp = normalizarWhatsAppCliente(telefone);
+  if (marketing && !whatsapp) {
+    alert("Informe um telefone brasileiro válido com DDD para autorizar mensagens.");
+    document.getElementById("clienteTelefone").focus();
+    return;
+  }
+
   if (!nome) {
     alert("Informe o nome do cliente.");
     return;
@@ -467,6 +510,13 @@ async function salvarCliente() {
       telefone: telefone || null,
       obs: obs || null
     };
+
+    const original = clientes.find(cliente => cliente.id === id);
+    if (marketing && (!original?.whatsapp_marketing_em || whatsapp !== normalizarWhatsAppCliente(original.telefone))) {
+      payload.whatsapp_marketing_em = new Date().toISOString();
+    } else if (!marketing && original?.whatsapp_marketing_em) {
+      payload.whatsapp_marketing_em = null;
+    }
 
     if (id) {
       const { error } = await sb
@@ -578,11 +628,10 @@ function abrirWhatsApp(telefone) {
 
   if (!numero) return;
 
-  const completo = numero.startsWith("55")
-    ? numero
-    : "55" + numero;
+  const completo = normalizarWhatsAppCliente(telefone)
+    || (numero.startsWith("55") ? numero : "55" + numero);
 
-  window.open(`https://wa.me/${completo}`, "_blank");
+  window.open(`https://wa.me/${completo}`, "_blank", "noopener");
 }
 
 // ======================================================
@@ -590,9 +639,9 @@ function abrirWhatsApp(telefone) {
 // ======================================================
 
 function mascaraTelefone(input) {
-  let valor = String(input.value || "")
-    .replace(/\D/g, "")
-    .slice(0, 11);
+  let valor = String(input.value || "").replace(/\D/g, "");
+  if (valor.length >= 12 && valor.startsWith("55")) valor = valor.slice(2);
+  valor = valor.slice(0, 11);
 
   if (valor.length > 10) {
     valor = valor.replace(
