@@ -32,11 +32,25 @@ function configuracao(empresa: string) {
   const versao = Deno.env.get("CRV_WHATSAPP_GRAPH_VERSION");
   const contas = JSON.parse(Deno.env.get("CRV_WHATSAPP_EMPRESAS") || "{}");
   const conta = contas[empresa];
+  if (conta?.provider === "evolution") {
+    if (typeof conta.base_url !== "string" || !/^https?:\/\//.test(conta.base_url)
+      || typeof conta.api_key !== "string" || !conta.api_key.trim()
+      || typeof conta.instance !== "string" || !conta.instance.trim()) return null;
+    return {
+      provider: "evolution" as const,
+      baseUrl: conta.base_url.replace(/\/+$/, ""),
+      apiKey: conta.api_key,
+      instance: conta.instance,
+      delay: Number.isInteger(conta.delay_ms) ? Math.min(Math.max(conta.delay_ms, 0), 10000) : 1200,
+      outroHabilitado: false,
+    };
+  }
   if (!versao || !/^v\d+\.\d+$/.test(versao) || !conta
     || !/^\d+$/.test(conta.phone_number_id) || typeof conta.token !== "string" || !conta.token.trim()) {
     return null;
   }
   return {
+    provider: "meta" as const,
     url: `https://graph.facebook.com/${versao}/${conta.phone_number_id}/messages`,
     token: conta.token as string,
     outroHabilitado: conta.outro_habilitado === true,
@@ -48,8 +62,32 @@ async function enviarMensagem(
   modelo: string,
   numero: string,
   parametros: string[],
+  textoLivre?: string,
 ): Promise<Omit<Resultado, "id">> {
   try {
+    if (config.provider === "evolution") {
+      const retorno = await fetch(`${config.baseUrl}/message/sendText/${encodeURIComponent(config.instance)}`, {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(6500),
+        headers: { apikey: config.apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          number: numero,
+          text: textoLivre || "",
+          delay: config.delay,
+        }),
+      });
+      if (retorno.ok) {
+        const dados = await retorno.json().catch(() => null);
+        if (dados?.key?.id || dados?.message || dados?.status) return { status: "aceita" };
+        return { status: "incerta", motivo: "A Evolution API respondeu, mas não confirmou o envio." };
+      }
+      if (retorno.status >= 400 && retorno.status < 500) {
+        return { status: "recusada", motivo: "A Evolution API recusou a solicitação." };
+      }
+      return { status: "incerta", motivo: "A Evolution API não confirmou a solicitação." };
+    }
+
     const retorno = await fetch(config.url, {
       method: "POST",
       redirect: "error",
@@ -92,6 +130,7 @@ servir(async ({ sb, usuario, empresa, body }) => {
     return resposta({
       codigo: error ? "migracao_pendente" : config ? "habilitado" : "nao_configurado",
       outroHabilitado: config?.outroHabilitado === true,
+      provider: config?.provider || null,
     });
   }
 
@@ -102,7 +141,7 @@ servir(async ({ sb, usuario, empresa, body }) => {
   const senha = body.senha;
   if (body.acao !== "enviar" || !uuid(id) || typeof tipo !== "string" || !Object.hasOwn(modelos, tipo)
     || !titulo || !detalhes || typeof senha !== "string" || !senha || senha.length > 512
-    || !Array.isArray(body.contatos) || body.contatos.length < 1 || body.contatos.length > 50) {
+    || !Array.isArray(body.contatos) || body.contatos.length < 1 || body.contatos.length > 500) {
     return resposta({ codigo: "dados" }, 400);
   }
 
@@ -163,7 +202,27 @@ servir(async ({ sb, usuario, empresa, body }) => {
     await atualizarCampanha();
 
     await Promise.all(envios.map(async ({ contato, posicao, nome }) => {
-      const resultado = await enviarMensagem(config, modelos[tipo], contato.telefone, [nome, titulo, detalhes]);
+      let textoLivre: string | undefined;
+      if (config.provider === "evolution") {
+        const mensagens = {
+          promocao: "Temos uma promoção para você.",
+          campeonato: "As inscrições para o nosso campeonato estão abertas.",
+          evento: "Você é nosso convidado para o próximo evento.",
+          show: "Tem show na nossa programação.",
+          outro: "Temos uma novidade para compartilhar.",
+        };
+        const personalizado = typeof body.textoPersonalizado === "string"
+          ? body.textoPersonalizado
+          : `Olá, {nome}! ${mensagens[tipo]}\n\nAssunto: ${titulo}\nDetalhes: ${detalhes}\n\nResponda SAIR se não quiser mais receber nossas novidades.`;
+        textoLivre = personalizado.replace(/\{nome\}/gi, nome);
+      }
+      const resultado = await enviarMensagem(
+        config,
+        modelos[tipo],
+        contato.telefone,
+        [nome, titulo, detalhes],
+        textoLivre,
+      );
       resultados[posicao] = { id: contato.id, ...resultado };
     }));
     await atualizarCampanha(inicio + lote.length === contatos.length);

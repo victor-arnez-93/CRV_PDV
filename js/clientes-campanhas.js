@@ -2,7 +2,8 @@
   const campo = id => document.getElementById(id);
   const dialogo = campo("campanhasWhatsApp");
   const botaoAbrir = campo("btnCampanhasWhatsApp");
-  const limiteAutomatico = 50;
+  const limiteAutomaticoMeta = 50;
+  const limiteAutomaticoEvolution = 500;
   const tipos = {
     promocao: { chamada: "Temos uma promoção para você.", assunto: "Oferta", detalhes: "Condições" },
     campeonato: { chamada: "As inscrições para o nosso campeonato estão abertas.", assunto: "Campeonato", detalhes: "Data e inscrição" },
@@ -221,7 +222,8 @@
   }
 
   function indisponibilidadeAutomatica() {
-    if (rascunho.clientes.length > limiteAutomatico) return "O envio automático aceita até 50 contatos por disparo.";
+    const limite = integracao.provider === "evolution" ? limiteAutomaticoEvolution : limiteAutomaticoMeta;
+    if (rascunho.clientes.length > limite) return `O envio automático aceita até ${limite} contatos por disparo.`;
     if (integracao.codigo !== "habilitado") return motivoIntegracao();
     if (rascunho.tipo === "outro" && !integracao.outroHabilitado) {
       return "Para envio em lote de Outro, habilite o modelo personalizado na Meta.";
@@ -264,13 +266,21 @@
   function atualizarCanal() {
     const motivo = indisponibilidadeAutomatica();
     const canal = campo("campanhasCanal");
+    const opcaoAutomatica = canal.querySelector('[value="automatico"]');
+    if (opcaoAutomatica) {
+      opcaoAutomatica.textContent = integracao.provider === "evolution"
+        ? "Enviar em massa no PDV pela Evolution API"
+        : "Enviar em massa no PDV pela API da Meta";
+    }
     canal.querySelector('[value="automatico"]').disabled = Boolean(motivo);
     if (motivo && canal.value === "automatico") canal.value = "guiado";
     const automatico = canal.value === "automatico";
     campo("campanhasGrupoSenha").hidden = !automatico;
     if (!automatico) campo("campanhasSenha").value = "";
     campo("campanhasModoAjuda").textContent = automatico
-      ? "O PDV envia pelo número comercial da empresa. A Meta cobra pelas mensagens de campanha entregues."
+      ? (integracao.provider === "evolution"
+        ? "O PDV envia pela instância Evolution conectada ao WhatsApp. Disparos não autorizados podem bloquear o número."
+        : "O PDV envia pelo número comercial da empresa. A Meta cobra pelas mensagens de campanha entregues.")
       : "Confirme a campanha para preparar os textos e enviar nas conversas do WhatsApp.";
     campo("campanhasEnviar").textContent = automatico ? "Confirmar disparo" : "Confirmar campanha";
     atualizarEditor();
@@ -456,6 +466,7 @@
         body: {
           acao: "enviar", id: rascunho.id, empresaId: empresa, senha, tipo: rascunho.tipo,
           titulo: rascunho.titulo, detalhes: textoNormalizado(rascunho.detalhes),
+          textoPersonalizado: rascunho.textoPersonalizado ?? null,
           contatos: rascunho.clientes.map(cliente => ({ id: cliente.id, telefone: cliente.numero }))
         },
         signal: AbortSignal.timeout(90000)
