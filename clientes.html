@@ -7,7 +7,7 @@
   <title>CRV PDV — Clientes</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
-  <link rel="stylesheet" href="css/clientes.css?v=campanhas-whatsapp" />
+  <link rel="stylesheet" href="css/clientes.css?v=campanhas-revisao" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -242,44 +242,75 @@
     <p id="campanhasAviso" class="campanhas-ajuda" role="status"></p>
     <button class="btn-ghost" id="campanhasUltimo" type="button" hidden>Consultar último disparo</button>
 
-    <div class="campanhas-etapa" id="campanhasEdicao">
-      <div class="input-group">
-        <label class="input-label" for="campanhasTipo">Tipo de campanha</label>
-        <select class="input" id="campanhasTipo">
-          <option value="promocao">Promoção</option>
-          <option value="campeonato">Campeonato</option>
-          <option value="evento">Evento</option>
-          <option value="show">Show</option>
-        </select>
-      </div>
-      <div class="input-group">
-        <label class="input-label" id="campanhasRotuloAssunto" for="campanhasAssunto">Oferta</label>
-        <input class="input" id="campanhasAssunto" type="text" maxlength="100" />
-      </div>
-      <div class="input-group">
-        <label class="input-label" id="campanhasRotuloDetalhes" for="campanhasDetalhes">Condições</label>
-        <textarea class="input" id="campanhasDetalhes" rows="2" maxlength="300"></textarea>
-      </div>
-      <div class="input-group">
-        <label class="input-label" for="campanhasBusca">Buscar destinatários autorizados</label>
-        <input class="input" type="search" id="campanhasBusca" placeholder="Nome ou telefone" />
-      </div>
-      <div class="campanhas-selecao">
-        <button class="btn-ghost" id="campanhasSelecionar" type="button">Selecionar visíveis</button>
-        <button class="btn-ghost" id="campanhasLimpar" type="button">Limpar seleção</button>
-        <p class="campanhas-ajuda" id="campanhasContagem" role="status"></p>
-      </div>
-      <div class="campanhas-lista" id="campanhasDestinatarios" aria-label="Destinatários"></div>
+    <div class="campanhas-etapa campanhas-edicao" id="campanhasEdicao">
+      <section class="campanhas-etapa" aria-labelledby="campanhasMensagemTitulo">
+        <h4 id="campanhasMensagemTitulo">Mensagem</h4>
+        <div class="input-group">
+          <label class="input-label" for="campanhasTipo">Tipo de campanha</label>
+          <select class="input" id="campanhasTipo">
+            <option value="promocao">Promoção</option>
+            <option value="campeonato">Campeonato</option>
+            <option value="evento">Evento</option>
+            <option value="show">Show</option>
+            <option value="outro">Outro</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label class="input-label" id="campanhasRotuloAssunto" for="campanhasAssunto">Oferta</label>
+          <input class="input" id="campanhasAssunto" type="text" maxlength="100" />
+        </div>
+        <div class="input-group">
+          <label class="input-label" id="campanhasRotuloDetalhes" for="campanhasDetalhes">Condições</label>
+          <textarea class="input" id="campanhasDetalhes" rows="4" maxlength="300"></textarea>
+        </div>
+      </section>
+      <section class="campanhas-etapa" aria-labelledby="campanhasContatosTitulo">
+        <h4 id="campanhasContatosTitulo">Destinatários</h4>
+        <div class="input-group">
+          <label class="input-label" for="campanhasBusca">Buscar clientes</label>
+          <input class="input" type="search" id="campanhasBusca" placeholder="Nome, telefone ou observação" />
+        </div>
+        <div class="input-group">
+          <label class="input-label" for="campanhasFiltro">Mostrar</label>
+          <select id="campanhasFiltro" class="input">
+            <option value="todos">Todos os clientes</option>
+            <option value="autorizado">Autorizados</option>
+            <option value="pendente">A confirmar</option>
+            <option value="revogado">Descadastrados</option>
+            <option value="sem_whatsapp">Sem WhatsApp válido</option>
+            <option value="selecionados">Selecionados</option>
+          </select>
+        </div>
+        <div class="campanhas-selecao">
+          <button class="btn-ghost" id="campanhasSelecionar" type="button">Selecionar filtrados</button>
+          <button class="btn-ghost" id="campanhasLimpar" type="button">Limpar seleção</button>
+          <p class="campanhas-ajuda" id="campanhasContagem" role="status"></p>
+        </div>
+        <div class="campanhas-lista" id="campanhasDestinatarios" aria-label="Destinatários"></div>
+      </section>
     </div>
 
     <div class="campanhas-etapa" id="campanhasRevisao" hidden>
       <h4 id="campanhasResumo"></h4>
       <div class="input-group">
-        <label class="input-label" for="campanhasClientePrevia">Mensagem para</label>
+        <label class="input-label" for="campanhasClientePrevia">Prévia para</label>
         <select class="input" id="campanhasClientePrevia"></select>
       </div>
       <p id="campanhasMensagem" class="campanhas-mensagem"></p>
+      <label class="cliente-marketing" id="campanhasGrupoAutorizacao" hidden>
+        <input type="checkbox" id="campanhasAutorizar" aria-describedby="campanhasPendentes" />
+        <span>Confirmo que os contatos abaixo já autorizaram mensagens desta empresa pelo WhatsApp.</span>
+      </label>
+      <p class="campanhas-ajuda" id="campanhasPendentes" hidden></p>
       <div class="input-group">
+        <label class="input-label" for="campanhasCanal">Forma de envio</label>
+        <select class="input" id="campanhasCanal" aria-describedby="campanhasModoAjuda">
+          <option value="guiado">Abrir conversas no WhatsApp</option>
+          <option value="automatico">Enviar em lote pelo WhatsApp Business</option>
+        </select>
+        <small class="campanhas-ajuda" id="campanhasModoAjuda"></small>
+      </div>
+      <div class="input-group" id="campanhasGrupoSenha" hidden>
         <label class="input-label" for="campanhasSenha">Senha da conta principal</label>
         <input class="input" type="password" id="campanhasSenha" autocomplete="current-password" />
       </div>
@@ -294,7 +325,7 @@
     <button class="btn-ghost" type="button" data-campanhas-fechar>Fechar</button>
     <button class="btn-ghost" type="button" id="campanhasVoltar" hidden>Voltar à edição</button>
     <button class="btn-secondary" type="button" id="campanhasRevisar">Revisar campanha</button>
-    <button class="btn-secondary" type="button" id="campanhasEnviar" hidden>Confirmar disparo</button>
+    <button class="btn-secondary" type="button" id="campanhasEnviar" hidden>Confirmar campanha</button>
   </div>
 </dialog>
 
@@ -391,8 +422,9 @@
 <script src="js/app.js"></script>
 
 <!-- JS DA PÁGINA -->
-<script src="js/clientes.js?v=campanhas-whatsapp"></script>
-<script src="js/clientes-campanhas.js"></script>
+<script src="js/clientes.js?v=campanhas-revisao"></script>
+<script src="js/core/edge-functions.js"></script>
+<script src="js/clientes-campanhas.js?v=campanhas-revisao"></script>
 
 </body>
 </html>

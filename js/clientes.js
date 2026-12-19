@@ -183,6 +183,7 @@ async function carregarClientes() {
           telefone: cliente.telefone || "",
           obs: cliente.obs || "",
           whatsapp_marketing_em: cliente.whatsapp_marketing_em || null,
+          whatsapp_marketing_revogado_em: cliente.whatsapp_marketing_revogado_em || null,
           created_at: cliente.created_at || null,
           data: cliente.created_at
             ? String(cliente.created_at).slice(0, 10)

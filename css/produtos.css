@@ -2522,3 +2522,7 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+
+#produtoPrecoCusto[aria-invalid="true"] {
+  border-color: #e06262;
+}

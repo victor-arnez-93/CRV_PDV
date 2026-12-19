@@ -1045,3 +1045,49 @@
     flex-basis: 100%;
   }
 }
+
+.campanhas-dialog {
+  width: min(820px, calc(100% - 24px));
+}
+
+.campanhas-edicao {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.campanhas-edicao .campanhas-lista {
+  max-height: 230px;
+}
+
+.campanhas-destinatario {
+  align-items: center;
+}
+
+.campanhas-destinatario > div {
+  display: grid;
+  gap: 3px;
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.campanhas-destinatario small {
+  color: var(--text-muted);
+}
+
+.campanhas-destinatario .btn-ghost {
+  flex: 0 0 auto;
+}
+
+#campanhasPendentes {
+  max-height: 145px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 660px) {
+  .campanhas-edicao {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}

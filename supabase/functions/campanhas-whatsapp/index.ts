@@ -5,6 +5,7 @@ const modelos = {
   campeonato: "crv_campeonato_v1",
   evento: "crv_evento_v1",
   show: "crv_show_v1",
+  outro: "crv_outro_v1",
 } as const;
 
 type Tipo = keyof typeof modelos;
@@ -38,6 +39,7 @@ function configuracao(empresa: string) {
   return {
     url: `https://graph.facebook.com/${versao}/${conta.phone_number_id}/messages`,
     token: conta.token as string,
+    outroHabilitado: conta.outro_habilitado === true,
   };
 }
 
@@ -87,7 +89,10 @@ servir(async ({ sb, usuario, empresa, body }) => {
   const config = configuracao(empresa);
   if (body.acao === "config") {
     const { error } = await sb.from("clientes_campanhas_whatsapp").select("id").limit(1);
-    return resposta({ codigo: error ? "migracao_pendente" : config ? "habilitado" : "nao_configurado" });
+    return resposta({
+      codigo: error ? "migracao_pendente" : config ? "habilitado" : "nao_configurado",
+      outroHabilitado: config?.outroHabilitado === true,
+    });
   }
 
   const tipo = body.tipo as Tipo;
@@ -112,6 +117,7 @@ servir(async ({ sb, usuario, empresa, body }) => {
     return resposta({ codigo: "dados" }, 400);
   }
   if (!config) return resposta({ codigo: "nao_configurado" });
+  if (tipo === "outro" && !config.outroHabilitado) return resposta({ codigo: "modelo_nao_configurado" });
   if (!usuario.email) return resposta({ codigo: "confirmacao_invalida" });
 
   const confirmacao = clienteSupabase(chavePublica());

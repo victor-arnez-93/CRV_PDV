@@ -31,7 +31,9 @@ async function tokenGs1() {
         password: Deno.env.get("GS1_PASSWORD"),
       }),
     });
-    if (!retorno.ok) throw new Error("Autenticação GS1");
+    if ([400, 401, 403].includes(retorno.status)) throw new Error("credenciais_gs1");
+    if (retorno.status === 429) throw new Error("limite_gs1");
+    if (!retorno.ok) throw new Error("indisponivel");
     const dados = await retorno.json();
     if (typeof dados.access_token !== "string" || !dados.access_token) throw new Error("Token GS1");
     tokenEmCache = {
@@ -89,7 +91,14 @@ servir(async ({ sb, empresa, body }) => {
     return resposta({ codigo: "nao_configurado" });
   }
 
-  const token = await tokenGs1();
+  let token: string;
+  try {
+    token = await tokenGs1();
+  } catch (error) {
+    const codigo = error instanceof Error && ["credenciais_gs1", "limite_gs1"].includes(error.message)
+      ? error.message : "indisponivel";
+    return resposta({ codigo });
+  }
   const retorno = await fetch(`${api}/provider/v2/verified?gtin=${ean}`, {
     redirect: "error",
     signal: AbortSignal.timeout(8000),
@@ -98,7 +107,10 @@ servir(async ({ sb, empresa, body }) => {
   if (retorno.status === 404) return resposta({ codigo: "nao_encontrado" });
   if (retorno.status === 429) return resposta({ codigo: "limite_gs1" });
   if (!retorno.ok) {
-    if ([401, 403].includes(retorno.status) && tokenEmCache?.valor === token) tokenEmCache = null;
+    if ([401, 403].includes(retorno.status)) {
+      if (tokenEmCache?.valor === token) tokenEmCache = null;
+      return resposta({ codigo: "credenciais_gs1" });
+    }
     return resposta({ codigo: "indisponivel" }, 502);
   }
 

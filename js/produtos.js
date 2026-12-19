@@ -290,6 +290,17 @@ async function abrirEdicaoMassaProdutos() {
       campo("#edicaoMassaValor").focus();
       return;
     }
+    const precosInvalidos = itens.filter(item =>
+      (tipo === "preco" && valor < item.preco_custo) ||
+      (tipo === "preco_custo" && valor > item.preco)
+    );
+    if (precosInvalidos.length) {
+      const exemplos = precosInvalidos.slice(0, 3).map(item => item.nome).join(", ");
+      campo("#edicaoMassaResumo").textContent =
+        `O custo ficaria acima da venda em ${precosInvalidos.length} item(ns). Confira ${exemplos}.`;
+      campo("#edicaoMassaValor").focus();
+      return;
+    }
     if (motivo.length < 3) {
       campo("#edicaoMassaMotivo").focus();
       return;
@@ -2365,6 +2376,15 @@ async function persistirProduto() {
     return;
   }
 
+  if (precoCusto > preco) {
+    await abrirAlertaProduto({
+      titulo: "Preço de custo inválido",
+      mensagem: "O preço de custo deve ser menor ou igual ao preço de venda."
+    });
+    document.getElementById("produtoPrecoCusto").focus();
+    return;
+  }
+
   if (categoriaSelecionada === "outros" && (!categoria || categoria === "outros")) {
     await abrirAlertaProduto({
       titulo: "Informe a categoria",
@@ -2980,6 +3000,9 @@ function atualizarPreviewMargemProduto() {
   const preview = document.getElementById("produtoMargemPreview");
 
   if (!preview) return;
+  document.getElementById("produtoPrecoCusto").setAttribute(
+    "aria-invalid", String(precoVenda > 0 && precoCusto > precoVenda)
+  );
 
   if (precoVenda <= 0) {
     preview.textContent = "Informe venda e custo";
@@ -2988,20 +3011,12 @@ function atualizarPreviewMargemProduto() {
   }
 
   const lucro = precoVenda - precoCusto;
-  const margem = precoVenda > 0
-    ? (lucro / precoVenda) * 100
-    : 0;
-
-  preview.textContent =
-    `Lucro un.: ${fmt(lucro)} · Margem: ${margem.toFixed(1)}%`;
-
-  preview.classList.remove("lucro-negativo", "lucro-positivo");
-
-  if (lucro < 0) {
-    preview.classList.add("lucro-negativo");
-  } else {
-    preview.classList.add("lucro-positivo");
-  }
+  const margem = (lucro / precoVenda) * 100;
+  preview.textContent = lucro < 0
+    ? "O preço de custo está acima do preço de venda."
+    : `Lucro un.: ${fmt(lucro)} · Margem: ${margem.toFixed(1)}%`;
+  preview.classList.toggle("lucro-negativo", lucro < 0);
+  preview.classList.toggle("lucro-positivo", lucro >= 0);
 }
 
 document.addEventListener("input", event => {
@@ -3024,13 +3039,20 @@ document.addEventListener("input", event => {
 // MÁSCARAS DO FORMULÁRIO DE PRODUTOS
 // ======================================================
 let consultaProdutoEan = null;
+let inicioAutomaticoEan = null;
 
 function podeConsultarProdutoEan() {
   return document.getElementById("produtoTipoItem").value === "produto"
     && !document.getElementById("produtoId").value;
 }
 
+function ean13ValidoProduto(ean) {
+  return /^\d{13}$/.test(ean) && !/^0+$/.test(ean)
+    && [...ean].reduce((total, digito, indice) => total + Number(digito) * (indice % 2 ? 3 : 1), 0) % 10 === 0;
+}
+
 function limparConsultaProdutoEan() {
+  clearTimeout(inicioAutomaticoEan);
   if (consultaProdutoEan) {
     consultaProdutoEan.abort();
     consultaProdutoEan = null;
@@ -3044,14 +3066,20 @@ function limparConsultaProdutoEan() {
   const acao = document.getElementById("btnAcaoProdutoEan");
   acao.hidden = true;
   acao.onclick = null;
+  document.getElementById("linkConsultaSiteGs1").hidden = true;
   const status = document.getElementById("produtoEanStatus");
   status.hidden = !disponivel;
-  status.textContent = disponivel ? "Leia o EAN-13 ou digite e pressione Enter para consultar." : "";
+  status.textContent = disponivel ? "Leia o código ou digite os 13 números para consultar." : "";
 }
 
 function configurarConsultaProdutoEan() {
   const input = document.getElementById("produtoCodigo");
-  input.addEventListener("input", limparConsultaProdutoEan);
+  input.addEventListener("input", () => {
+    limparConsultaProdutoEan();
+    if (podeConsultarProdutoEan() && ean13ValidoProduto(input.value)) {
+      inicioAutomaticoEan = setTimeout(consultarProdutoEan, 450);
+    }
+  });
   input.addEventListener("keydown", event => {
     if (event.key !== "Enter" || !podeConsultarProdutoEan()) return;
     event.preventDefault();
@@ -3067,10 +3095,43 @@ async function consultarProdutoEan() {
 
   const ean = document.getElementById("produtoCodigo").value;
   const status = document.getElementById("produtoEanStatus");
-  const validacao = /^\d{13}$/.test(ean) && !/^0+$/.test(ean)
-    && [...ean].reduce((total, digito, indice) => total + Number(digito) * (indice % 2 ? 3 : 1), 0) % 10 === 0;
-  if (!validacao) {
-    status.textContent = "Informe um EAN-13 válido para consultar. Para código interno, siga com o cadastro manual.";
+  const botao = document.getElementById("btnConsultarProdutoEan");
+  const acao = document.getElementById("btnAcaoProdutoEan");
+  const siteGs1 = document.getElementById("linkConsultaSiteGs1");
+  const mensagens = {
+    funcao_nao_publicada: "A função consultar-ean13 ainda não foi publicada no Supabase.",
+    nao_configurado: "O acesso à GS1 ainda não foi configurado para esta empresa.",
+    credenciais_gs1: "A GS1 recusou as credenciais. Confira a conta e o plano de consulta.",
+    nao_encontrado: "A GS1 não encontrou este código. Confira os números impressos na embalagem.",
+    dados_nao_compartilhados: "A GS1 encontrou a identificação, mas não disponibilizou a descrição.",
+    limite_gs1: "O limite de consultas da GS1 foi atingido.",
+    sessao: "Entre novamente no PDV para consultar a GS1.",
+    acesso: "Este usuário não tem permissão para consultar o catálogo.",
+    sem_resposta: "Sem resposta da consulta. Confira a conexão e a publicação da função no Supabase."
+  };
+  const exibirAlternativa = codigo => {
+    status.textContent = `${mensagens[codigo] || "A consulta à GS1 está indisponível."} Você pode completar o cadastro manualmente.`;
+    siteGs1.hidden = false;
+  };
+
+  if (!ean13ValidoProduto(ean)) {
+    status.textContent = "Confira os 13 dígitos do EAN. Para código interno, preencha o cadastro manualmente.";
+    return;
+  }
+
+  const empresaId = obterEmpresaId();
+  const itemLocal = produtos.find(item => item.empresa_id === empresaId
+    && (String(item.codigo_barras || "") === ean || String(item.codigo || "") === ean));
+  const exibirDuplicado = item => {
+    status.textContent = `Código já cadastrado para ${item.nome || "outro item"}.`;
+    if (produtos.some(produto => produto.id === item.id) && crvOperadorPodeModulo("produtos", "editar")) {
+      acao.hidden = false;
+      acao.textContent = "Abrir produto existente";
+      acao.onclick = () => abrirModalEditar(item.id);
+    }
+  };
+  if (itemLocal) {
+    exibirDuplicado(itemLocal);
     return;
   }
   if (!sistemaOnline()) {
@@ -3078,12 +3139,9 @@ async function consultarProdutoEan() {
     return;
   }
 
-  const empresaId = obterEmpresaId();
   const controle = new AbortController();
   const timeout = setTimeout(() => controle.abort(), 23000);
   consultaProdutoEan = controle;
-  const botao = document.getElementById("btnConsultarProdutoEan");
-  const acao = document.getElementById("btnAcaoProdutoEan");
   salvar.disabled = true;
   botao.disabled = true;
   status.textContent = "Consultando GS1 Brasil…";
@@ -3091,35 +3149,23 @@ async function consultarProdutoEan() {
   try {
     const { data, error } = await sb.functions.invoke("consultar-ean13", {
       body: { ean, empresaId, operadorId: sessionStorage.getItem("CRV_OPERADOR_ID") || null },
-      signal: controle.signal,
+      signal: controle.signal
     });
+    const codigoErro = error ? await crvEstadoErroEdge(error) : null;
     if (consultaProdutoEan !== controle || obterEmpresaId() !== empresaId) return;
-    if (error) throw error;
 
-    if (data.codigo === "duplicado") {
-      status.textContent = `Este código já está cadastrado para ${data.produto.nome || "outro item"}.`;
-      if (produtos.some(item => item.id === data.produto.id) && crvOperadorPodeModulo("produtos", "editar")) {
-        acao.hidden = false;
-        acao.textContent = "Abrir produto existente";
-        acao.onclick = () => abrirModalEditar(data.produto.id);
-      }
+    if (data?.codigo === "duplicado") {
+      exibirDuplicado(data.produto);
       return;
     }
-
-    if (data.codigo !== "encontrado") {
-      status.textContent = ({
-        nao_configurado: "A consulta GS1 ainda não foi habilitada para a empresa. Continue com o cadastro manual.",
-        nao_encontrado: "Código sem resultado na GS1. Confira o rótulo e complete o cadastro manualmente.",
-        dados_nao_compartilhados: "A GS1 não retornou a descrição deste produto. Complete o cadastro manualmente.",
-        limite_gs1: "Limite de consultas da GS1 atingido. Continue com o cadastro manual.",
-      })[data.codigo] || "Consulta indisponível. Você pode continuar com o cadastro manual.";
+    if (data?.codigo !== "encontrado") {
+      exibirAlternativa(codigoErro || data?.codigo);
       return;
     }
 
     const { nome, marca, conteudo, fonte } = data.produto;
     const inputNome = document.getElementById("produtoNome");
-    const tinhaNome = Boolean(inputNome.value.trim());
-    if (!tinhaNome) inputNome.value = nome;
+    if (!inputNome.value.trim()) inputNome.value = nome;
     else if (inputNome.value !== nome) {
       acao.hidden = false;
       acao.textContent = "Usar nome da GS1";
@@ -3133,9 +3179,7 @@ async function consultarProdutoEan() {
     const detalhes = [fonte, nome, marca && `Marca ${marca}`, conteudo].filter(Boolean).join(" · ");
     status.textContent = `${detalhes}. Revise os campos, informe o preço e clique em Salvar.`;
   } catch {
-    if (consultaProdutoEan === controle) {
-      status.textContent = "Consulta GS1 indisponível no momento. Você pode continuar com o cadastro manual.";
-    }
+    if (consultaProdutoEan === controle && obterEmpresaId() === empresaId) exibirAlternativa("sem_resposta");
   } finally {
     clearTimeout(timeout);
     if (consultaProdutoEan === controle) {
