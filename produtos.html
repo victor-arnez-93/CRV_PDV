@@ -292,14 +292,19 @@
         <div class="produto-ean-controles">
           <input class="input" type="text" inputmode="numeric" autocomplete="off" id="produtoCodigo"
             placeholder="EAN-13 ou código interno" aria-describedby="produtoEanStatus" />
-          <button class="btn-ghost" id="btnConsultarProdutoEan" type="button" hidden>Consultar GS1</button>
+          <button class="btn-ghost" id="btnConsultarProdutoEan" type="button" hidden>Consultar EAN</button>
         </div>
         <small id="produtoEanStatus" class="produto-ean-status" role="status" hidden></small>
+        <small id="produtoEanCreditos" class="produto-ean-status produto-ean-acao" hidden>
+          Dados de <a id="produtoEanFonte" target="_blank" rel="noopener noreferrer">Open Food Facts</a>
+          · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>
+        </small>
         <div class="produto-ean-controles">
           <button class="btn-ghost produto-ean-acao" id="btnAcaoProdutoEan" type="button" hidden></button>
           <a class="btn-ghost produto-ean-acao" id="linkConsultaSiteGs1"
             href="https://www.gs1br.org/consultar-dados-de-produtos"
             target="_blank" rel="noopener noreferrer" hidden>Consultar no site da GS1</a>
+          <button class="btn-ghost produto-ean-acao" id="btnCopiarProdutoEan" type="button" hidden>Copiar EAN</button>
         </div>
       </div>
 
@@ -671,7 +676,7 @@
 
 <!-- JS DA PÁGINA -->
 <script src="js/core/edge-functions.js"></script>
-<script src="js/produtos.js?v=ean13-revisao"></script>
+<script src="js/produtos.js?v=openfoodfacts-ean"></script>
 
 </body>
 </html>

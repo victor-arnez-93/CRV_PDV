@@ -1091,3 +1091,19 @@
     gap: 14px;
   }
 }
+
+.campanhas-editar-acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.campanhas-editor {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.campanhas-editor .btn-ghost {
+  justify-self: start;
+}
