@@ -7,7 +7,7 @@
   <title>CRV PDV — Produtos e Serviços</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
-  <link rel="stylesheet" href="css/produtos.css?v=ean13-revisao" />
+  <link rel="stylesheet" href="css/produtos.css?v=cadastro-catalogo" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -264,194 +264,198 @@
 
 <!-- MODAL: Novo / Editar item do catálogo -->
 <div class="modal-overlay" id="modalProduto" style="display:none;">
-  <div class="modal card modal-item-catalogo">
+  <div class="modal card modal-item-catalogo" role="dialog" aria-labelledby="modalProdutoTitulo">
     <div class="modal-header">
-      <h3 id="modalProdutoTitulo">Novo Produto</h3>
-      <button class="btn-ghost" style="padding:6px;" onclick="fecharModal()">
+      <div>
+        <h3 id="modalProdutoTitulo">Novo Produto</h3>
+        <small class="produto-cadastro-ajuda">* Campos obrigatórios</small>
+      </div>
+      <button class="btn-ghost" type="button" style="padding:6px;" onclick="fecharModal()" aria-label="Fechar cadastro">
         <i data-lucide="x" width="16" height="16"></i>
       </button>
     </div>
-    <div class="modal-body">
+
+    <div class="modal-body produto-cadastro-corpo">
       <input type="hidden" id="produtoId" />
 
-      <div class="input-group">
-        <label class="input-label" for="produtoTipoItem">Tipo do item *</label>
-        <select class="input" id="produtoTipoItem" onchange="atualizarFormularioPorTipoItem({ aplicarPadraoEstoque: true })">
-          <option value="produto">Produto</option>
-          <option value="servico">Serviço</option>
-          <option value="taxa">Taxa</option>
-          <option value="outro">Outro item</option>
-        </select>
-      </div>
+      <section class="produto-cadastro-secao" aria-labelledby="produtoIdentificacaoTitulo">
+        <h4 id="produtoIdentificacaoTitulo">Identificação</h4>
 
-      <div class="input-group">
-        <label class="input-label" for="produtoCodigo">
-          <i data-lucide="scan-line" width="14" height="14" aria-hidden="true"></i>
-          Código de barras
-        </label>
-        <div class="produto-ean-controles">
-          <input class="input" type="text" inputmode="numeric" autocomplete="off" id="produtoCodigo"
-            placeholder="GTIN/EAN-8, 12, 13 ou 14" aria-describedby="produtoEanStatus" />
-          <button class="btn-ghost" id="btnConsultarProdutoEan" type="button" hidden>Consultar EAN</button>
+        <div class="form-row">
+          <div class="input-group">
+            <label class="input-label" for="produtoTipoItem">Tipo do item *</label>
+            <select class="input" id="produtoTipoItem" aria-required="true" onchange="atualizarFormularioPorTipoItem({ aplicarPadraoEstoque: true })">
+              <option value="produto">Produto</option>
+              <option value="servico">Serviço</option>
+              <option value="taxa">Taxa</option>
+              <option value="outro">Outro item</option>
+            </select>
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="produtoCategoria">Categoria do item</label>
+            <select class="input" id="produtoCategoria" onchange="toggleCategoriaOutros(); toggleComboProdutos();">
+              <option value="">Sem categoria</option>
+              <option value="bebidas">Bebidas</option>
+              <option value="alimentos">Alimentos</option>
+              <option value="combos">Combos</option>
+              <option value="outros">Outros</option>
+            </select>
+          </div>
         </div>
-        <small id="produtoEanStatus" class="produto-ean-status" role="status" hidden></small>
-        <small id="produtoEanCreditos" class="produto-ean-status produto-ean-acao" hidden>
-          Dados de <a id="produtoEanFonte" target="_blank" rel="noopener noreferrer">catálogo aberto</a>
-          · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>
-        </small>
-        <div class="produto-ean-controles">
-          <button class="btn-ghost produto-ean-acao" id="btnAcaoProdutoEan" type="button" hidden></button>
-          <a class="btn-ghost produto-ean-acao" id="linkConsultaSiteGs1"
-            href="https://www.gs1br.org/consultar-dados-de-produtos"
-            target="_blank" rel="noopener noreferrer" hidden>Consultar no site da GS1</a>
-          <button class="btn-ghost produto-ean-acao" id="btnCopiarProdutoEan" type="button" hidden>Copiar EAN</button>
-        </div>
-      </div>
 
-      <div class="input-group">
-        <label class="input-label" id="produtoNomeLabel" for="produtoNome">Nome do produto *</label>
-        <input class="input" type="text" id="produtoNome" placeholder="Ex: Água Mineral 500ml" />
-      </div>
-
-      <div class="form-row">
-        <div class="input-group">
-          <label class="input-label" for="produtoPreco">Preço de venda *</label>
-          <input class="input input-money" type="text" id="produtoPreco" placeholder="0,00" inputmode="decimal" autocomplete="off" />
+        <div class="input-group categoria-outros-wrap" id="categoriaOutrosWrap" style="display:none;">
+          <label class="input-label" for="produtoCategoriaOutros">Nome da categoria</label>
+          <input class="input" type="text" id="produtoCategoriaOutros"
+            placeholder="Ex.: Limpeza ou Acessórios" maxlength="40" autocomplete="off" />
         </div>
 
         <div class="input-group">
-          <label class="input-label" for="produtoPrecoCusto">Preço de custo</label>
-          <input class="input input-money" type="text" id="produtoPrecoCusto" aria-describedby="produtoMargemPreview" placeholder="0,00" inputmode="decimal" autocomplete="off" />
-        </div>
-      </div>
-
-      <div class="toggle-row toggle-row-info">
-        <div>
-          <span class="input-label" style="margin:0;">Controlar estoque</span>
-          <small>Ative para registrar a quantidade e baixar uma unidade a cada venda.</small>
-        </div>
-
-        <label class="toggle">
-          <input type="checkbox" id="produtoControlaEstoque" checked />
-          <span class="toggle-slider"></span>
-        </label>
-      </div>
-
-      <div class="form-row form-row-estoque-margem">
-        <div class="input-group" id="produtoEstoqueGrupo">
-          <label class="input-label" for="produtoEstoque">Quantidade em estoque</label>
-          <input class="input" type="number" id="produtoEstoque" placeholder="0" min="0" step="1" />
+          <label class="input-label" for="produtoCodigo">
+            <i data-lucide="scan-line" width="14" height="14" aria-hidden="true"></i>
+            Código de barras
+          </label>
+          <div class="produto-ean-controles">
+            <input class="input" type="text" inputmode="numeric" autocomplete="off" id="produtoCodigo"
+              placeholder="Digite ou use o leitor" aria-describedby="produtoEanStatus" />
+            <button class="btn-ghost" id="btnConsultarProdutoEan" type="button" hidden>Consultar EAN</button>
+          </div>
+          <small id="produtoEanStatus" class="produto-ean-status produto-cadastro-ajuda" role="status" hidden></small>
+          <small id="produtoEanCreditos" class="produto-ean-status produto-cadastro-ajuda produto-ean-acao" hidden>
+            Dados de <a id="produtoEanFonte" target="_blank" rel="noopener noreferrer">catálogo aberto</a>
+            · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>
+          </small>
+          <div class="produto-ean-controles produto-ean-acoes">
+            <button class="btn-ghost produto-ean-acao" id="btnAcaoProdutoEan" type="button" hidden></button>
+            <a class="btn-ghost produto-ean-acao" id="linkConsultaSiteGs1"
+              href="https://www.gs1br.org/consultar-dados-de-produtos"
+              target="_blank" rel="noopener noreferrer" hidden>Consultar no site da GS1</a>
+            <button class="btn-ghost produto-ean-acao" id="btnCopiarProdutoEan" type="button" hidden>Copiar EAN</button>
+          </div>
         </div>
 
         <div class="input-group">
-          <label class="input-label">Margem estimada</label>
-          <div class="produto-margem-preview" id="produtoMargemPreview" aria-live="polite">
+          <label class="input-label" id="produtoNomeLabel" for="produtoNome">Nome do produto *</label>
+          <input class="input" type="text" id="produtoNome" aria-required="true" placeholder="Ex.: Água mineral 500 ml" />
+        </div>
+
+        <div class="combo-produtos-wrap" id="comboProdutosWrap" style="display:none;">
+          <div class="combo-produtos-header">
+            <div>
+              <strong>Itens do combo</strong>
+              <small>Selecione produtos já cadastrados.</small>
+            </div>
+            <button class="btn-ghost" type="button" onclick="adicionarLinhaComboProduto()">
+              <i data-lucide="plus" width="14" height="14"></i>
+              Adicionar item
+            </button>
+          </div>
+          <div class="combo-produtos-lista" id="comboProdutosLista"></div>
+        </div>
+      </section>
+
+      <section class="produto-cadastro-secao" aria-labelledby="produtoPrecosTitulo">
+        <h4 id="produtoPrecosTitulo">Preços</h4>
+        <div class="form-row">
+          <div class="input-group">
+            <label class="input-label" for="produtoPreco">Preço de venda (R$) *</label>
+            <input class="input input-money" type="text" id="produtoPreco" aria-required="true" placeholder="Ex.: 6,00"
+              inputmode="decimal" autocomplete="off" aria-describedby="produtoPrecoAjuda" />
+            <small class="produto-cadastro-ajuda" id="produtoPrecoAjuda">Valor cobrado do cliente.</small>
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="produtoPrecoCusto">Preço de custo (R$)</label>
+            <input class="input input-money" type="text" id="produtoPrecoCusto" placeholder="Ex.: 3,50"
+              inputmode="decimal" autocomplete="off" aria-describedby="produtoCustoAjuda produtoMargemPreview" />
+            <small class="produto-cadastro-ajuda" id="produtoCustoAjuda">Custo unitário. Opcional.</small>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <span class="input-label" id="produtoMargemLabel">Margem estimada</span>
+          <div class="produto-margem-preview" id="produtoMargemPreview" aria-labelledby="produtoMargemLabel" aria-live="polite">
             Informe venda e custo
           </div>
         </div>
-      </div>
+      </section>
 
-      <div class="form-row produto-controle-estoque-detalhes" id="produtoControleEstoqueDetalhes">
-        <div class="input-group">
-          <label class="input-label" for="produtoEstoqueMinimo">Estoque mínimo</label>
-          <input class="input" type="number" id="produtoEstoqueMinimo" placeholder="5" min="0" step="1" />
-          <small>O alerta passa a considerar este limite.</small>
+      <section class="produto-cadastro-secao" aria-labelledby="produtoEstoqueTitulo">
+        <h4 id="produtoEstoqueTitulo">Estoque</h4>
+        <div class="toggle-row toggle-row-info">
+          <div>
+            <label class="input-label" for="produtoControlaEstoque">Controlar estoque</label>
+            <small id="produtoControleEstoqueAjuda">O saldo baixa conforme a quantidade vendida.</small>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="produtoControlaEstoque" aria-describedby="produtoControleEstoqueAjuda" checked />
+            <span class="toggle-slider"></span>
+          </label>
         </div>
 
-        <div class="input-group">
-          <label class="input-label" for="produtoUnidadeVenda">Unidade de venda</label>
-          <select class="input" id="produtoUnidadeVenda">
-            <option value="un">Unidade</option>
-            <option value="garrafa">Garrafa</option>
-            <option value="lata">Lata</option>
-            <option value="pacote">Pacote</option>
-            <option value="caixa">Caixa</option>
-            <option value="fardo">Fardo</option>
-            <option value="kit">Kit</option>
-            <option value="porcao">Porção</option>
-          </select>
-          <small>Venda por quantidade inteira, sem balança.</small>
+        <div class="form-row produto-controle-estoque-detalhes" id="produtoControleEstoqueDetalhes">
+          <div class="input-group" id="produtoEstoqueGrupo">
+            <label class="input-label" for="produtoEstoque">Quantidade</label>
+            <input class="input" type="number" id="produtoEstoque" placeholder="Ex.: 24" min="0" step="1" />
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="produtoEstoqueMinimo">Estoque mínimo</label>
+            <input class="input" type="number" id="produtoEstoqueMinimo" placeholder="Ex.: 5" min="0" step="1"
+              aria-describedby="produtoEstoqueMinimoAjuda" />
+            <small class="produto-cadastro-ajuda" id="produtoEstoqueMinimoAjuda">Limite do alerta de estoque baixo.</small>
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="produtoUnidadeVenda">Unidade de venda</label>
+            <select class="input" id="produtoUnidadeVenda" aria-describedby="produtoUnidadeAjuda">
+              <option value="un">Unidade</option>
+              <option value="garrafa">Garrafa</option>
+              <option value="lata">Lata</option>
+              <option value="pacote">Pacote</option>
+              <option value="caixa">Caixa</option>
+              <option value="fardo">Fardo</option>
+              <option value="kit">Kit</option>
+              <option value="porcao">Porção</option>
+            </select>
+            <small class="produto-cadastro-ajuda" id="produtoUnidadeAjuda">Ex.: lata, garrafa ou pacote.</small>
+          </div>
         </div>
-      </div>
 
-      <div class="input-group produto-motivo-ajuste" id="produtoMotivoAjusteGrupo" style="display:none;">
-        <label class="input-label" for="produtoMotivoAjuste">Motivo da alteração do estoque *</label>
-        <input
-          class="input"
-          type="text"
-          id="produtoMotivoAjuste"
-          placeholder="Ex: conferência de inventário"
-          maxlength="160"
-          autocomplete="off"
-        />
-        <small>Obrigatório somente quando o estoque de um item existente for alterado.</small>
-      </div>
+        <div class="input-group produto-motivo-ajuste" id="produtoMotivoAjusteGrupo" style="display:none;">
+          <label class="input-label" for="produtoMotivoAjuste">Motivo da alteração do estoque *</label>
+          <input class="input" type="text" id="produtoMotivoAjuste" aria-required="true" placeholder="Ex.: conferência de inventário"
+            maxlength="160" autocomplete="off" aria-describedby="produtoMotivoAjusteAjuda" />
+          <small class="produto-cadastro-ajuda" id="produtoMotivoAjusteAjuda">O motivo fica registrado no histórico de movimentações.</small>
+        </div>
+      </section>
 
-<div class="input-group">
-  <label class="input-label" for="produtoCategoria">Categoria do item</label>
-  <select class="input" id="produtoCategoria" onchange="toggleCategoriaOutros(); toggleComboProdutos();">
-    <option value="">Sem categoria</option>
-    <option value="bebidas">Bebidas</option>
-    <option value="alimentos">Alimentos</option>
-    <option value="combos">Combos</option>
-    <option value="outros">Outros</option>
-  </select>
-</div>
+      <section class="produto-cadastro-secao" aria-labelledby="produtoDisponibilidadeTitulo">
+        <h4 id="produtoDisponibilidadeTitulo">Disponibilidade no caixa</h4>
+        <div class="toggle-row toggle-row-info">
+          <div>
+            <label class="input-label" for="produtoAtivo">Item ativo</label>
+            <small id="produtoAtivoAjuda">Disponível para busca e venda no caixa.</small>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="produtoAtivo" aria-describedby="produtoAtivoAjuda" checked />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
 
-      <div class="combo-produtos-wrap" id="comboProdutosWrap" style="display:none;">
-  <div class="combo-produtos-header">
-    <div>
-      <strong>Itens do combo</strong>
-      <small>Selecione apenas produtos já cadastrados.</small>
+        <div class="toggle-row toggle-row-info">
+          <div>
+            <label class="input-label" for="produtoRapido">Mostrar nos produtos rápidos</label>
+            <small id="produtoRapidoAjuda">Adiciona um atalho para este item no caixa.</small>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="produtoRapido" aria-describedby="produtoRapidoAjuda" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </section>
     </div>
 
-    <button class="btn-ghost" type="button" onclick="adicionarLinhaComboProduto()">
-      <i data-lucide="plus" width="14" height="14"></i>
-      Adicionar item
-    </button>
-  </div>
-
-  <div class="combo-produtos-lista" id="comboProdutosLista"></div>
-</div>
-
-<div class="input-group categoria-outros-wrap" id="categoriaOutrosWrap" style="display:none;">
-  <label class="input-label" for="produtoCategoriaOutros">Nome da categoria</label>
-  <input
-    class="input"
-    type="text"
-    id="produtoCategoriaOutros"
-    placeholder="Ex: Limpeza, Acessórios, Brindes..."
-    maxlength="40"
-    autocomplete="off"
-  />
-</div>
-
-<div class="toggle-row toggle-row-info">
-  <div>
-    <span class="input-label" style="margin:0;">Item ativo</span>
-    <small>Permite utilizar este cadastro no sistema.</small>
-  </div>
-
-  <label class="toggle">
-    <input type="checkbox" id="produtoAtivo" checked />
-    <span class="toggle-slider"></span>
-  </label>
-</div>
-
-    <div class="toggle-row toggle-row-info">
-      <div>
-        <span class="input-label" style="margin:0;">Item rápido</span>
-        <small>Define apenas se o item aparece nos atalhos. Todo item ativo continua pesquisável no Caixa.</small>
-      </div>
-
-      <label class="toggle">
-        <input type="checkbox" id="produtoRapido" />
-        <span class="toggle-slider"></span>
-      </label>
-    </div>
-    </div>
     <div class="modal-footer">
-      <button class="btn-ghost" onclick="fecharModal()">Cancelar</button>
+      <button class="btn-ghost" type="button" onclick="fecharModal()">Cancelar</button>
       <button class="btn-secondary" id="btnSalvarProduto" type="button" onclick="salvarProduto()">
         <i data-lucide="save" width="15" height="15"></i>
         <span>Salvar</span>
@@ -676,7 +680,7 @@
 
 <!-- JS DA PÁGINA -->
 <script src="js/core/edge-functions.js"></script>
-<script src="js/produtos.js?v=gtin-ean8"></script>
+<script src="js/produtos.js?v=cadastro-catalogo"></script>
 
 </body>
 </html>

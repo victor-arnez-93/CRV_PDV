@@ -1092,18 +1092,38 @@
   }
 }
 
-.campanhas-editar-acoes {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+#campanhasEditarMensagem,
+#campanhasUsarSugestao {
+  justify-self: start;
 }
 
-.campanhas-editor {
+#campanhasAviso:empty {
+  display: none;
+}
+
+#campanhasTextoPersonalizado {
+  resize: vertical;
+}
+
+.campanhas-erro {
+  color: var(--btn-danger-color);
+  font-size: .85rem;
+}
+
+#campanhasTextoPersonalizado[aria-invalid="true"] {
+  border-color: var(--btn-danger-color);
+}
+
+.campanhas-saudacao {
+  display: grid;
+  gap: 4px;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  overflow-wrap: anywhere;
 }
 
-.campanhas-editor .btn-ghost {
-  justify-self: start;
+.campanhas-saudacao .input-label {
+  margin: 0;
 }

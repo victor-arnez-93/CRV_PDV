@@ -4,12 +4,43 @@
   const botaoAbrir = campo("btnCampanhasWhatsApp");
   const limiteAutomaticoMeta = 50;
   const limiteAutomaticoEvolution = 500;
+  const saudacao = "Olá, {nome}!";
   const tipos = {
-    promocao: { chamada: "Temos uma promoção para você.", assunto: "Oferta", detalhes: "Condições" },
-    campeonato: { chamada: "As inscrições para o nosso campeonato estão abertas.", assunto: "Campeonato", detalhes: "Data e inscrição" },
-    evento: { chamada: "Você é nosso convidado para o próximo evento.", assunto: "Evento", detalhes: "Data e local" },
-    show: { chamada: "Tem show na nossa programação.", assunto: "Atração", detalhes: "Data e local" },
-    outro: { chamada: "Temos uma novidade para compartilhar.", assunto: "Assunto", detalhes: "Mensagem personalizada" }
+    promocao: {
+      chamada: "Temos uma promoção para você.",
+      assunto: "Oferta",
+      detalhes: "Condições",
+      exemploAssunto: "Cerveja 300 ml",
+      exemploDetalhes: "De R$ 8,00 por R$ 6,00, até domingo."
+    },
+    campeonato: {
+      chamada: "As inscrições para o nosso campeonato estão abertas.",
+      assunto: "Campeonato",
+      detalhes: "Data e inscrição",
+      exemploAssunto: "Copa Society",
+      exemploDetalhes: "Jogos em 24/01. Inscrições até 20/01 pelo WhatsApp."
+    },
+    evento: {
+      chamada: "Você é nosso convidado para o próximo evento.",
+      assunto: "Evento",
+      detalhes: "Data e local",
+      exemploAssunto: "Inauguração da nova unidade",
+      exemploDetalhes: "24/01, às 10h, na loja do Centro. Entrada gratuita."
+    },
+    show: {
+      chamada: "Tem show na nossa programação.",
+      assunto: "Atração",
+      detalhes: "Data e local",
+      exemploAssunto: "Noite de rock ao vivo",
+      exemploDetalhes: "24/01, às 20h, na Arena. Reserve pelo WhatsApp."
+    },
+    outro: {
+      chamada: "Temos uma novidade para compartilhar.",
+      assunto: "Assunto",
+      detalhes: "Mensagem personalizada",
+      exemploAssunto: "Novo horário de atendimento",
+      exemploDetalhes: "A partir de segunda, abrimos das 9h às 19h."
+    }
   };
   const situacoes = {
     pendente: "Aguarda processamento",
@@ -69,6 +100,7 @@
     campo("campanhasRevisar").hidden = destino !== "edicao";
     campo("campanhasVoltar").hidden = !["revisao", "guiado"].includes(destino);
     campo("campanhasEnviar").hidden = destino !== "revisao";
+    campo("campanhasFecharResultado").hidden = !["resultado", "guiado"].includes(destino);
     if (destino === "guiado") campo("campanhasResultado").hidden = false;
     dialogo.querySelector(".campanhas-corpo").scrollTop = 0;
     atualizarUltimo();
@@ -151,8 +183,8 @@
     const tipo = tipos[campo("campanhasTipo").value];
     campo("campanhasRotuloAssunto").textContent = tipo.assunto;
     campo("campanhasRotuloDetalhes").textContent = tipo.detalhes;
-    campo("campanhasDetalhes").placeholder = campo("campanhasTipo").value === "outro"
-      ? "Escreva a mensagem que deseja enviar." : "";
+    campo("campanhasExemploAssunto").textContent = `Ex.: ${tipo.exemploAssunto}`;
+    campo("campanhasExemploDetalhes").textContent = `Ex.: ${tipo.exemploDetalhes}`;
   }
 
   function motivoIntegracao() {
@@ -202,6 +234,7 @@
     campo("campanhasFiltro").value = "todos";
     for (const id of ["campanhasAssunto", "campanhasDetalhes", "campanhasBusca", "campanhasSenha"]) campo(id).value = "";
     atualizarTipo();
+    mostrarEditor(false, false);
     mudarEtapa("edicao");
     campo("campanhasDestinatarios").replaceChildren();
     atualizarSelecao();
@@ -231,36 +264,79 @@
     return "";
   }
 
-  function mensagemSugerida(automatico = false) {
+  function corpoSugerido(automatico = false) {
     const tipo = tipos[rascunho.tipo];
     const detalhes = automatico ? textoNormalizado(rascunho.detalhes) : rascunho.detalhes.trim();
-    return `Olá, {nome}! ${tipo.chamada}\n\n${tipo.assunto}: ${rascunho.titulo}\n${tipo.detalhes}: ${detalhes}\n\nResponda SAIR se não quiser mais receber nossas novidades.`;
+    return `${tipo.chamada}\n\n${tipo.assunto}: ${rascunho.titulo}\n${tipo.detalhes}: ${detalhes}\n\nResponda SAIR se não quiser mais receber nossas novidades.`;
+  }
+
+  function nomeParaMensagem(cliente, automatico) {
+    const nome = String(cliente?.nome || "").trim() || "cliente";
+    return automatico ? nome.split(/\s+/)[0].slice(0, 60) : nome;
   }
 
   function mensagemPara(cliente, automatico = false) {
-    const nomeCompleto = String(cliente?.nome || "").trim() || "cliente";
-    // A prévia da API acompanha o parâmetro usado pela função já instalada.
-    const nome = automatico ? nomeCompleto.split(/\s+/)[0].slice(0, 60) : nomeCompleto;
-    const texto = automatico ? mensagemSugerida(true) : rascunho.textoPersonalizado ?? mensagemSugerida();
-    return texto.replace(/\{nome\}/gi, () => nome);
+    const nome = nomeParaMensagem(cliente, automatico);
+    return textoDaCampanha(automatico).replace(/\{nome\}/gi, () => nome);
   }
 
   function atualizarPrevia() {
     const cliente = rascunho.clientes.find(item => item.id === campo("campanhasClientePrevia").value);
-    campo("campanhasMensagem").textContent = mensagemPara(cliente, campo("campanhasCanal").value === "automatico");
+    const automatico = campo("campanhasCanal").value === "automatico";
+    campo("campanhasMensagem").textContent = mensagemPara(cliente, automatico);
+    campo("campanhasSaudacaoFixa").textContent = saudacao.replace("{nome}", () => nomeParaMensagem(cliente, automatico));
   }
 
-  function atualizarEditor() {
-    const automatico = campo("campanhasCanal").value === "automatico";
-    const editor = campo("campanhasEditorMensagem");
-    const botao = campo("campanhasEditarMensagem");
-    botao.hidden = automatico;
-    if (automatico) editor.hidden = true;
-    botao.setAttribute("aria-expanded", String(!editor.hidden));
-    botao.textContent = editor.hidden ? "Editar mensagem" : "Fechar edição";
-    if (!editor.hidden) {
-      campo("campanhasTextoPersonalizado").value = rascunho.textoPersonalizado ?? mensagemSugerida();
+  function textoDaCampanha(automatico) {
+    const usaModeloMeta = automatico && integracao.provider !== "evolution";
+    const corpo = (usaModeloMeta ? null : rascunho.corpoPersonalizado) ?? corpoSugerido(automatico);
+    const separador = usaModeloMeta ? " " : "\n\n";
+    return saudacao + separador + corpo;
+  }
+
+  function sugestaoDoCanal() {
+    return corpoSugerido(campo("campanhasCanal").value === "automatico");
+  }
+
+  function mostrarErroEdicao(mensagem = "") {
+    const erro = campo("campanhasTextoErro");
+    erro.textContent = mensagem;
+    erro.hidden = !mensagem;
+    const input = campo("campanhasTextoPersonalizado");
+    if (mensagem) input.setAttribute("aria-invalid", "true");
+    else input.removeAttribute("aria-invalid");
+  }
+
+  function atualizarSugestaoEdicao() {
+    campo("campanhasUsarSugestao").hidden = campo("campanhasTextoPersonalizado").value === sugestaoDoCanal();
+  }
+
+  function mostrarEditor(aberto, focar = true) {
+    campo("campanhasEditorMensagem").hidden = !aberto;
+    campo("campanhasPrevia").hidden = aberto;
+    campo("campanhasCancelarEdicao").hidden = !aberto;
+    campo("campanhasSalvarEdicao").hidden = !aberto;
+    campo("campanhasVoltar").hidden = aberto || etapa !== "revisao";
+    campo("campanhasEnviar").hidden = aberto || etapa !== "revisao";
+    mostrarErroEdicao();
+
+    const input = campo("campanhasTextoPersonalizado");
+    input.value = aberto ? rascunho.corpoPersonalizado ?? sugestaoDoCanal() : "";
+    if (aberto) atualizarSugestaoEdicao();
+    if (focar) (aberto ? input : campo("campanhasEditarMensagem")).focus();
+  }
+
+  function salvarEdicao() {
+    const input = campo("campanhasTextoPersonalizado");
+    const texto = input.value.trim();
+    if (!texto) {
+      mostrarErroEdicao("Escreva o texto que acompanha a saudação.");
+      input.focus();
+      return;
     }
+    rascunho.corpoPersonalizado = texto === sugestaoDoCanal() ? null : texto;
+    atualizarPrevia();
+    mostrarEditor(false);
   }
 
   function atualizarCanal() {
@@ -277,13 +353,14 @@
     const automatico = canal.value === "automatico";
     campo("campanhasGrupoSenha").hidden = !automatico;
     if (!automatico) campo("campanhasSenha").value = "";
+    const usaModeloMeta = automatico && integracao.provider !== "evolution";
+    campo("campanhasEditarMensagem").hidden = usaModeloMeta;
     campo("campanhasModoAjuda").textContent = automatico
       ? (integracao.provider === "evolution"
         ? "O PDV envia pela instância Evolution conectada ao WhatsApp. Disparos não autorizados podem bloquear o número."
-        : "O PDV envia pelo número comercial da empresa. A Meta cobra pelas mensagens de campanha entregues.")
-      : "Confirme a campanha para preparar os textos e enviar nas conversas do WhatsApp.";
-    campo("campanhasEnviar").textContent = automatico ? "Confirmar disparo" : "Confirmar campanha";
-    atualizarEditor();
+        : "O disparo usa o modelo aprovado na Meta. A Meta cobra pelas mensagens de campanha entregues.")
+      : "O PDV prepara os textos para você enviar nas conversas do WhatsApp.";
+    campo("campanhasEnviar").textContent = automatico ? "Confirmar disparo" : "Preparar conversas";
     atualizarPrevia();
   }
 
@@ -291,17 +368,18 @@
     if (!contextoAtual() || !selecionados.size) return;
     const titulo = textoNormalizado(campo("campanhasAssunto").value);
     const detalhes = campo("campanhasDetalhes").value.trim();
+    const tipo = campo("campanhasTipo").value;
     if (!titulo || !detalhes) {
-      aviso("Preencha o assunto e a mensagem para revisar.");
+      const rotulo = !titulo ? tipos[tipo].assunto : tipos[tipo].detalhes;
+      aviso(`Preencha o campo “${rotulo}” para revisar a campanha.`);
       campo(!titulo ? "campanhasAssunto" : "campanhasDetalhes").focus();
       return;
     }
 
     const contatos = [...selecionados.values()];
-    const tipo = campo("campanhasTipo").value;
     const mesmoConteudo = rascunho?.tipo === tipo && rascunho.titulo === titulo && rascunho.detalhes === detalhes;
-    const textoPersonalizado = mesmoConteudo ? rascunho.textoPersonalizado : null;
-    rascunho = { id: crypto.randomUUID(), tipo, titulo, detalhes, clientes: contatos, textoPersonalizado };
+    const corpoPersonalizado = mesmoConteudo ? rascunho.corpoPersonalizado : null;
+    rascunho = { id: crypto.randomUUID(), tipo, titulo, detalhes, clientes: contatos, corpoPersonalizado };
     campo("campanhasClientePrevia").replaceChildren(...contatos.map(cliente =>
       new Option(`${cliente.nome} · ${cliente.telefone}`, cliente.id)));
     campo("campanhasResumo").textContent = `${contatos.length} destinatário(s) selecionado(s)`;
@@ -313,7 +391,7 @@
     campo("campanhasPendentes").textContent = pendentes.map(cliente => `${cliente.nome} · ${cliente.telefone}`).join(" | ");
     campo("campanhasCanal").value = "guiado";
     campo("campanhasSenha").value = "";
-    campo("campanhasEditorMensagem").hidden = true;
+    mostrarEditor(false, false);
     atualizarCanal();
     aviso("");
     mudarEtapa("revisao");
@@ -329,7 +407,7 @@
       if (error) {
         aviso(error.code === "PGRST202"
           ? "Execute o SQL da revisão para registrar autorizações pela campanha."
-          : "Algum contato mudou ou foi descadastrado. Volte à edição e atualize a seleção.");
+          : "Algum contato mudou ou foi descadastrado. Volte aos dados e atualize a seleção.");
         return false;
       }
     }
@@ -355,7 +433,7 @@
     }
     renderizarDestinatarios();
     if (mudou) {
-      aviso("Um contato mudou durante a revisão. Volte à edição e confira a lista atualizada.");
+      aviso("Um contato mudou durante a revisão. Volte aos dados e confira a lista atualizada.");
       return false;
     }
     rascunho.clientes = atualizados;
@@ -466,7 +544,7 @@
         body: {
           acao: "enviar", id: rascunho.id, empresaId: empresa, senha, tipo: rascunho.tipo,
           titulo: rascunho.titulo, detalhes: textoNormalizado(rascunho.detalhes),
-          textoPersonalizado: rascunho.textoPersonalizado ?? null,
+          textoPersonalizado: integracao.provider === "evolution" ? textoDaCampanha(true) : null,
           contatos: rascunho.clientes.map(cliente => ({ id: cliente.id, telefone: cliente.numero }))
         },
         signal: AbortSignal.timeout(90000)
@@ -494,9 +572,9 @@
   }
 
   async function confirmar() {
-    if (!contextoAtual() || etapa !== "revisao" || processando) return;
+    if (!contextoAtual() || etapa !== "revisao" || processando || !campo("campanhasEditorMensagem").hidden) return;
     if (rascunho.clientes.some(cliente => cliente.estado === "pendente") && !campo("campanhasAutorizar").checked) {
-      aviso("Confirme a autorização dos contatos indicados ou volte e retire esses clientes da seleção.");
+      aviso("Confirme a autorização dos contatos indicados ou volte aos dados para retirar esses clientes da seleção.");
       campo("campanhasAutorizar").focus();
       return;
     }
@@ -504,13 +582,6 @@
     const versao = abertura;
     const automatico = campo("campanhasCanal").value === "automatico";
     const senha = campo("campanhasSenha").value;
-    if (!automatico && rascunho.textoPersonalizado !== null && !/\{nome\}/i.test(rascunho.textoPersonalizado)) {
-      aviso("Inclua {nome} no texto editado para personalizar a mensagem de cada cliente.");
-      campo("campanhasEditorMensagem").hidden = false;
-      atualizarEditor();
-      campo("campanhasTextoPersonalizado").focus();
-      return;
-    }
     if (automatico && (!senha || indisponibilidadeAutomatica())) {
       aviso("Confira a forma de envio e confirme a senha da conta principal.");
       campo("campanhasSenha").focus();
@@ -518,8 +589,8 @@
     }
 
     const travar = [campo("campanhasEnviar"), campo("campanhasVoltar"), campo("campanhasCanal"),
-      campo("campanhasAutorizar"), campo("campanhasEditarMensagem"), campo("campanhasRestaurarMensagem"),
-      campo("campanhasTextoPersonalizado"), ...dialogo.querySelectorAll("[data-campanhas-fechar]")];
+      campo("campanhasAutorizar"), campo("campanhasEditarMensagem"),
+      ...dialogo.querySelectorAll("[data-campanhas-fechar]")];
     processando = true;
     campo("campanhasSenha").value = "";
     travar.forEach(item => { item.disabled = true; });
@@ -571,19 +642,21 @@
   campo("campanhasClientePrevia").addEventListener("change", atualizarPrevia);
   campo("campanhasCanal").addEventListener("change", atualizarCanal);
   campo("campanhasEditarMensagem").addEventListener("click", () => {
-    const editor = campo("campanhasEditorMensagem");
-    editor.hidden = !editor.hidden;
-    atualizarEditor();
-    if (!editor.hidden) campo("campanhasTextoPersonalizado").focus();
+    aviso("");
+    mostrarEditor(true);
   });
-  campo("campanhasTextoPersonalizado").addEventListener("input", evento => {
-    rascunho.textoPersonalizado = evento.target.value;
-    atualizarPrevia();
+  campo("campanhasCancelarEdicao").addEventListener("click", () => mostrarEditor(false));
+  campo("campanhasSalvarEdicao").addEventListener("click", salvarEdicao);
+  campo("campanhasTextoPersonalizado").addEventListener("input", () => {
+    mostrarErroEdicao();
+    atualizarSugestaoEdicao();
   });
-  campo("campanhasRestaurarMensagem").addEventListener("click", () => {
-    rascunho.textoPersonalizado = null;
-    atualizarEditor();
-    atualizarPrevia();
+  campo("campanhasUsarSugestao").addEventListener("click", () => {
+    const input = campo("campanhasTextoPersonalizado");
+    input.value = sugestaoDoCanal();
+    mostrarErroEdicao();
+    atualizarSugestaoEdicao();
+    input.focus();
   });
   campo("campanhasEnviar").addEventListener("click", confirmar);
   campo("campanhasUltimo").addEventListener("click", consultarUltimo);
@@ -591,11 +664,18 @@
     campo("campanhasSenha").value = "";
     aviso("");
     mudarEtapa("edicao");
+    campo("campanhasTipo").focus();
   });
   dialogo.querySelectorAll("[data-campanhas-fechar]").forEach(botao => {
     botao.addEventListener("click", () => { if (!processando) dialogo.close(); });
   });
-  dialogo.addEventListener("cancel", event => { if (processando) event.preventDefault(); });
+  dialogo.addEventListener("cancel", event => {
+    if (processando) event.preventDefault();
+    else if (etapa === "revisao" && !campo("campanhasEditorMensagem").hidden) {
+      event.preventDefault();
+      mostrarEditor(false);
+    }
+  });
   dialogo.addEventListener("close", () => { campo("campanhasSenha").value = ""; });
   document.addEventListener("crv:operador-alterado", atualizarAcesso);
   document.addEventListener("crv:supabase-status", atualizarAcesso);

@@ -506,7 +506,7 @@ const tiposItemCatalogo = {
     tituloEditar: "Editar Produto",
     tituloDuplicar: "Duplicar Produto",
     icone: "package",
-    placeholder: "Ex: Água Mineral 500ml"
+    placeholder: "Ex.: Água mineral 500 ml"
   },
   servico: {
     singular: "serviço",
@@ -515,7 +515,7 @@ const tiposItemCatalogo = {
     tituloEditar: "Editar Serviço",
     tituloDuplicar: "Duplicar Serviço",
     icone: "wrench",
-    placeholder: "Ex: Bilhar por ficha"
+    placeholder: "Ex.: Bilhar por ficha"
   },
   taxa: {
     singular: "taxa",
@@ -524,7 +524,7 @@ const tiposItemCatalogo = {
     tituloEditar: "Editar Taxa",
     tituloDuplicar: "Duplicar Taxa",
     icone: "badge-dollar-sign",
-    placeholder: "Ex: Taxa de locação"
+    placeholder: "Ex.: Taxa de locação"
   },
   outro: {
     singular: "item",
@@ -533,7 +533,7 @@ const tiposItemCatalogo = {
     tituloEditar: "Editar Item",
     tituloDuplicar: "Duplicar Item",
     icone: "shapes",
-    placeholder: "Ex: Item comercial"
+    placeholder: "Ex.: Vale-presente"
   }
 };
 
@@ -980,8 +980,6 @@ function atualizarFormularioPorTipoItem({
   const nomeLabel = document.getElementById("produtoNomeLabel");
   const nomeInput = document.getElementById("produtoNome");
   const controlaEstoqueInput = document.getElementById("produtoControlaEstoque");
-  const estoqueGrupo = document.getElementById("produtoEstoqueGrupo");
-  const formRow = document.querySelector(".form-row-estoque-margem");
   const detalhesEstoque = document.getElementById("produtoControleEstoqueDetalhes");
 
   if (aplicarPadraoEstoque && controlaEstoqueInput) {
@@ -996,17 +994,7 @@ function atualizarFormularioPorTipoItem({
   if (nomeLabel) nomeLabel.textContent = `Nome do ${configuracao.singular} *`;
   if (nomeInput) nomeInput.placeholder = configuracao.placeholder;
 
-  if (estoqueGrupo) {
-    estoqueGrupo.style.display = controlaEstoque ? "flex" : "none";
-  }
-
-  if (formRow) {
-    formRow.classList.toggle("sem-controle-estoque", !controlaEstoque);
-  }
-
-  if (detalhesEstoque) {
-    detalhesEstoque.style.display = controlaEstoque ? "grid" : "none";
-  }
+  if (detalhesEstoque) detalhesEstoque.hidden = !controlaEstoque;
 
   const categoriaAnterior = categoriaAtual === null
     ? document.getElementById("produtoCategoria")?.value || ""
@@ -3085,7 +3073,7 @@ function limparConsultaProdutoEan() {
   botaoCopiar.textContent = "Copiar EAN";
   const status = document.getElementById("produtoEanStatus");
   status.hidden = !disponivel;
-  status.textContent = disponivel ? "Leia o código ou digite o GTIN/EAN para consultar." : "";
+  status.textContent = disponivel ? "GTIN/EAN de 8, 12, 13 ou 14 dígitos." : "";
 }
 
 function configurarConsultaProdutoEan() {

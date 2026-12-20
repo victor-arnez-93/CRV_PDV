@@ -7,7 +7,7 @@
   <title>CRV PDV — Clientes</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
-  <link rel="stylesheet" href="css/clientes.css?v=campanhas-edicao" />
+  <link rel="stylesheet" href="css/clientes.css?v=campanhas-salvar-edicao" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -257,11 +257,15 @@
         </div>
         <div class="input-group">
           <label class="input-label" id="campanhasRotuloAssunto" for="campanhasAssunto">Oferta</label>
-          <input class="input" id="campanhasAssunto" type="text" maxlength="100" />
+          <input class="input" id="campanhasAssunto" type="text" maxlength="100"
+            aria-describedby="campanhasExemploAssunto" />
+          <small class="campanhas-ajuda" id="campanhasExemploAssunto"></small>
         </div>
         <div class="input-group">
           <label class="input-label" id="campanhasRotuloDetalhes" for="campanhasDetalhes">Condições</label>
-          <textarea class="input" id="campanhasDetalhes" rows="4" maxlength="300"></textarea>
+          <textarea class="input" id="campanhasDetalhes" rows="4" maxlength="300"
+            aria-describedby="campanhasExemploDetalhes"></textarea>
+          <small class="campanhas-ajuda" id="campanhasExemploDetalhes"></small>
         </div>
       </section>
       <section class="campanhas-etapa" aria-labelledby="campanhasContatosTitulo">
@@ -291,41 +295,47 @@
     </div>
 
     <div class="campanhas-etapa" id="campanhasRevisao" hidden>
-      <h4 id="campanhasResumo"></h4>
-      <div class="input-group">
-        <label class="input-label" for="campanhasClientePrevia">Prévia para</label>
-        <select class="input" id="campanhasClientePrevia"></select>
-      </div>
-      <p id="campanhasMensagem" class="campanhas-mensagem"></p>
-      <div class="campanhas-editar-acoes">
-        <button class="btn-ghost" id="campanhasEditarMensagem" type="button"
-          aria-expanded="false" aria-controls="campanhasEditorMensagem">Editar mensagem</button>
-      </div>
-      <div class="campanhas-etapa campanhas-editor" id="campanhasEditorMensagem" hidden>
+      <div class="campanhas-etapa" id="campanhasPrevia">
+        <h4 id="campanhasResumo"></h4>
         <div class="input-group">
-          <label class="input-label" for="campanhasTextoPersonalizado">Texto da mensagem</label>
-          <textarea class="input" id="campanhasTextoPersonalizado" rows="6" maxlength="1000"
-            aria-describedby="campanhasTextoAjuda" spellcheck="true"></textarea>
-          <small id="campanhasTextoAjuda" class="campanhas-ajuda">Use <code>{nome}</code> para inserir o nome completo. Este texto é usado no envio guiado.</small>
+          <label class="input-label" for="campanhasCanal">Forma de envio</label>
+          <select class="input" id="campanhasCanal" aria-describedby="campanhasModoAjuda">
+            <option value="guiado">Abrir conversas no WhatsApp</option>
+            <option value="automatico">Enviar em massa no PDV por API</option>
+          </select>
+          <small class="campanhas-ajuda" id="campanhasModoAjuda"></small>
         </div>
-        <button class="btn-ghost" id="campanhasRestaurarMensagem" type="button">Restaurar sugestão</button>
+        <div class="input-group">
+          <label class="input-label" for="campanhasClientePrevia">Prévia para</label>
+          <select class="input" id="campanhasClientePrevia"></select>
+        </div>
+        <p id="campanhasMensagem" class="campanhas-mensagem"></p>
+        <button class="btn-ghost" id="campanhasEditarMensagem" type="button"
+          aria-controls="campanhasEditorMensagem">Editar mensagem</button>
+        <label class="cliente-marketing" id="campanhasGrupoAutorizacao" hidden>
+          <input type="checkbox" id="campanhasAutorizar" aria-describedby="campanhasPendentes" />
+          <span>Confirmo que os contatos abaixo já autorizaram mensagens desta empresa pelo WhatsApp.</span>
+        </label>
+        <p class="campanhas-ajuda" id="campanhasPendentes" hidden></p>
+        <div class="input-group" id="campanhasGrupoSenha" hidden>
+          <label class="input-label" for="campanhasSenha">Senha da conta principal</label>
+          <input class="input" type="password" id="campanhasSenha" autocomplete="current-password" />
+        </div>
       </div>
-      <label class="cliente-marketing" id="campanhasGrupoAutorizacao" hidden>
-        <input type="checkbox" id="campanhasAutorizar" aria-describedby="campanhasPendentes" />
-        <span>Confirmo que os contatos abaixo já autorizaram mensagens desta empresa pelo WhatsApp.</span>
-      </label>
-      <p class="campanhas-ajuda" id="campanhasPendentes" hidden></p>
-      <div class="input-group">
-        <label class="input-label" for="campanhasCanal">Forma de envio</label>
-        <select class="input" id="campanhasCanal" aria-describedby="campanhasModoAjuda">
-          <option value="guiado">Abrir conversas no WhatsApp</option>
-          <option value="automatico">Enviar em massa no PDV por API</option>
-        </select>
-        <small class="campanhas-ajuda" id="campanhasModoAjuda"></small>
-      </div>
-      <div class="input-group" id="campanhasGrupoSenha" hidden>
-        <label class="input-label" for="campanhasSenha">Senha da conta principal</label>
-        <input class="input" type="password" id="campanhasSenha" autocomplete="current-password" />
+
+      <div class="campanhas-etapa" id="campanhasEditorMensagem" hidden>
+        <div class="campanhas-saudacao">
+          <span class="input-label">Saudação automática</span>
+          <strong id="campanhasSaudacaoFixa"></strong>
+          <small class="campanhas-ajuda">O PDV preenche o nome de cada destinatário.</small>
+        </div>
+        <div class="input-group">
+          <label class="input-label" for="campanhasTextoPersonalizado">Corpo da mensagem</label>
+          <textarea class="input" id="campanhasTextoPersonalizado" rows="7" maxlength="986"
+            aria-describedby="campanhasTextoErro" spellcheck="true"></textarea>
+          <small id="campanhasTextoErro" class="campanhas-erro" role="alert" hidden></small>
+        </div>
+        <button class="btn-ghost" id="campanhasUsarSugestao" type="button" hidden>Usar texto sugerido</button>
       </div>
     </div>
 
@@ -335,10 +345,12 @@
     </div>
   </div>
   <div class="campanhas-rodape">
-    <button class="btn-ghost" type="button" data-campanhas-fechar>Fechar</button>
-    <button class="btn-ghost" type="button" id="campanhasVoltar" hidden>Voltar à edição</button>
+    <button class="btn-ghost" type="button" id="campanhasFecharResultado" data-campanhas-fechar hidden>Fechar</button>
+    <button class="btn-ghost" type="button" id="campanhasVoltar" hidden>Voltar aos dados</button>
     <button class="btn-secondary" type="button" id="campanhasRevisar">Revisar campanha</button>
-    <button class="btn-secondary" type="button" id="campanhasEnviar" hidden>Confirmar campanha</button>
+    <button class="btn-secondary" type="button" id="campanhasEnviar" hidden>Preparar conversas</button>
+    <button class="btn-ghost" type="button" id="campanhasCancelarEdicao" hidden>Cancelar edição</button>
+    <button class="btn-secondary" type="button" id="campanhasSalvarEdicao" hidden>Salvar edição</button>
   </div>
 </dialog>
 
@@ -437,7 +449,7 @@
 <!-- JS DA PÁGINA -->
 <script src="js/clientes.js?v=campanhas-revisao"></script>
 <script src="js/core/edge-functions.js"></script>
-<script src="js/clientes-campanhas.js?v=campanhas-edicao"></script>
+<script src="js/clientes-campanhas.js?v=campanhas-salvar-edicao"></script>
 
 </body>
 </html>

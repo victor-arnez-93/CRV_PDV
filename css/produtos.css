@@ -1385,10 +1385,6 @@
   box-shadow: inset 0 -2px 0 var(--crv-blue);
 }
 
-.modal-item-catalogo {
-  max-width: 520px;
-}
-
 .produto-tipo-badge,
 .produto-sem-estoque {
   display: inline-flex;
@@ -1424,10 +1420,6 @@
 [data-theme="dark"] .catalogo-tabs,
 [data-theme="dark"] .produtos-filtros {
   background: #111111;
-}
-
-.form-row-estoque-margem.sem-controle-estoque {
-  grid-template-columns: 1fr;
 }
 
 /* ======================================================
@@ -2525,4 +2517,100 @@
 
 #produtoPrecoCusto[aria-invalid="true"] {
   border-color: #e06262;
+}
+
+.produto-cadastro-corpo {
+  gap: 12px;
+}
+
+.produto-cadastro-secao {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.produto-cadastro-secao h4 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.produto-cadastro-secao .input-group {
+  min-width: 0;
+  margin: 0;
+}
+
+.produto-cadastro-secao .input-label {
+  margin: 0;
+}
+
+.produto-cadastro-secao .toggle-row-info {
+  border-color: var(--border);
+  padding: 8px 0 0;
+}
+
+.produto-cadastro-secao h4 + .toggle-row-info {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.produto-cadastro-ajuda {
+  display: block;
+  color: var(--text-muted);
+  font-size: .78rem;
+  line-height: 1.35;
+}
+
+.produto-cadastro-secao [hidden],
+.produto-ean-acoes:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.modal-item-catalogo .toggle:focus-within .toggle-slider {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+@media (min-width: 769px) {
+  .modal-item-catalogo {
+    max-width: 940px;
+    max-height: min(90dvh, 830px);
+  }
+
+  .modal-item-catalogo .modal-header {
+    flex-shrink: 0;
+    margin-bottom: 14px;
+  }
+
+  .produto-cadastro-corpo {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    align-items: start;
+    min-height: 0;
+    padding: 0 8px 2px 0;
+  }
+
+  .produto-cadastro-secao {
+    padding: 14px;
+  }
+
+  .produto-cadastro-secao .input {
+    min-width: 0;
+    padding: 9px 12px;
+  }
+
+  .produto-cadastro-corpo .produto-ean-controles .input {
+    flex-basis: 165px;
+  }
+}
+
+@media (min-width: 1040px) {
+  .produto-cadastro-corpo .produto-controle-estoque-detalhes {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 8px;
+  }
 }
