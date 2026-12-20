@@ -1837,7 +1837,7 @@ crvInicializarModalUsuario();
 
   if (document.querySelector(".topbar") && typeof window.HTMLDialogElement !== "undefined") {
     const assistente = document.createElement("script");
-    assistente.src = "js/core/assistente.js?v=1";
+    assistente.src = "js/core/assistente.js?v=2";
     document.head.append(assistente);
   }
 

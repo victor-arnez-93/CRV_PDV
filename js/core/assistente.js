@@ -3,7 +3,7 @@
 
   // Preencha com a URL HTTPS do Web Service criado para o Assistente CRV PDV.
   const webService = "https://assistente-crv-pdv.onrender.com";
-  const version = "1";
+  const version = "2";
   const awakeImage = "assets/pdv_assistente.png";
   const restingImage = "assets/pdv_assistente_repouso.png";
   const supportUrl = "https://wa.me/5515997021387";
@@ -31,20 +31,35 @@
     const root = document.createElement("div");
     root.id = "crvAssistente";
     root.innerHTML = [
-      '<button type="button" class="crv-assistente-launcher" aria-label="Abrir Assistente CRV PDV" title="Assistente CRV PDV" aria-haspopup="dialog" aria-controls="crvAssistenteDialog" aria-expanded="false">',
+      '<button type="button" class="crv-assistente-launcher" aria-label="Abrir Assistente CRV PDV" aria-haspopup="dialog" aria-controls="crvAssistenteDialog" aria-expanded="false">',
       '<img class="crv-assistente-rest" src="' + restingImage + '" alt="" width="52" height="52">',
       '<img class="crv-assistente-awake" src="' + awakeImage + '" alt="" width="52" height="52">',
+      '<span class="crv-assistente-tooltip" aria-hidden="true">Assistente CRV PDV</span>',
       '</button>',
       '<dialog id="crvAssistenteDialog" class="crv-assistente-dialog" aria-labelledby="crvAssistenteTitle">',
       '<header class="crv-assistente-header">',
       '<img src="' + awakeImage + '" alt="" width="48" height="48">',
       '<h2 id="crvAssistenteTitle">Assistente CRV PDV</h2>',
-      '<button type="button" class="crv-assistente-close" aria-label="Fechar assistente" autofocus>×</button>',
-      '</header>',
+      '<div class="crv-assistente-toolbar" role="group" aria-label="Controles da conversa">',
+      '<button type="button" data-search-toggle aria-label="Buscar na conversa" aria-controls="crvAssistenteBusca" aria-expanded="false"><span class="crv-assistente-search-icon" aria-hidden="true"></span></button>',
+      '<button type="button" data-clear-toggle aria-label="Limpar conversa" aria-controls="crvAssistenteLimpar" aria-expanded="false"><span aria-hidden="true">↺</span></button>',
+      '<button type="button" class="crv-assistente-close" aria-label="Minimizar assistente" autofocus><span aria-hidden="true">−</span></button>',
+      '</div></header>',
+      '<div id="crvAssistenteBusca" class="crv-assistente-search" role="search" aria-label="Buscar na conversa" hidden>',
+      '<input type="search" aria-label="Texto para buscar" placeholder="Buscar na conversa…" maxlength="100" autocomplete="off">',
+      '<span data-search-status role="status"></span>',
+      '<button type="button" data-search-prev aria-label="Correspondência anterior">‹</button>',
+      '<button type="button" data-search-next aria-label="Próxima correspondência">›</button>',
+      '</div>',
+      '<div id="crvAssistenteLimpar" class="crv-assistente-clear" role="group" aria-labelledby="crvAssistenteLimparTitulo" hidden>',
+      '<p id="crvAssistenteLimparTitulo">Limpar esta conversa?</p>',
+      '<div><button type="button" data-clear-back>Voltar</button><button type="button" data-clear-confirm>Limpar conversa</button></div>',
+      '</div>',
       '<div class="crv-assistente-messages" role="log" aria-live="polite" aria-label="Conversa"></div>',
       '<section class="crv-assistente-review" aria-labelledby="crvAssistenteSupportLabel" hidden>',
-      '<label id="crvAssistenteSupportLabel" for="crvAssistenteResumo">Revise o resumo para o suporte</label>',
-      '<textarea id="crvAssistenteResumo" rows="6" maxlength="1800"></textarea>',
+      '<label id="crvAssistenteSupportLabel" for="crvAssistenteResumo" tabindex="-1">Revise a mensagem para o suporte</label>',
+      '<p class="crv-assistente-review-hint" id="crvAssistenteSupportHint">A tela já foi preenchida. Se precisar, altere o nome e troque os exemplos entre colchetes pelo que aconteceu no seu caso.</p>',
+      '<textarea id="crvAssistenteResumo" rows="8" maxlength="1800" autocapitalize="sentences" spellcheck="true" aria-describedby="crvAssistenteSupportHint"></textarea>',
       '<div class="crv-assistente-review-actions">',
       '<button type="button" data-back>Voltar à conversa</button>',
       '<a href="' + supportUrl + '" target="_blank" rel="noopener noreferrer" data-whatsapp>Abrir WhatsApp</a>',
@@ -56,7 +71,7 @@
       '</div>',
       '<form class="crv-assistente-form">',
       '<label class="crv-assistente-visually-hidden" for="crvAssistentePergunta">Pergunta</label>',
-      '<textarea id="crvAssistentePergunta" rows="2" maxlength="1500" placeholder="Digite sua pergunta…" aria-describedby="crvAssistentePrivacy" required></textarea>',
+      '<textarea id="crvAssistentePergunta" rows="2" maxlength="1500" autocapitalize="sentences" spellcheck="true" placeholder="Digite sua pergunta…" aria-describedby="crvAssistentePrivacy" required></textarea>',
       '<button type="submit">Enviar</button>',
       '</form>',
       '<p class="crv-assistente-privacy" id="crvAssistentePrivacy">Descreva a dúvida sem senhas ou dados de clientes.</p>',
@@ -66,6 +81,14 @@
     const launcher = root.querySelector(".crv-assistente-launcher");
     const dialog = root.querySelector("dialog");
     const log = root.querySelector(".crv-assistente-messages");
+    const searchToggle = root.querySelector("[data-search-toggle]");
+    const searchPanel = root.querySelector(".crv-assistente-search");
+    const searchInput = searchPanel.querySelector("input");
+    const searchStatus = searchPanel.querySelector("[data-search-status]");
+    const previousMatch = searchPanel.querySelector("[data-search-prev]");
+    const nextMatch = searchPanel.querySelector("[data-search-next]");
+    const clearToggle = root.querySelector("[data-clear-toggle]");
+    const clearPanel = root.querySelector(".crv-assistente-clear");
     const status = root.querySelector(".crv-assistente-status");
     const review = root.querySelector(".crv-assistente-review");
     const reviewText = review.querySelector("textarea");
@@ -86,15 +109,132 @@
     }
 
     let history = [];
+    let transcript = [];
+    let matches = [];
+    let matchIndex = -1;
+    let storageKey = "";
     let pending = null;
     let failed = null;
     let lastQuestion = "";
-    let lastDetail = "";
+    let lastNotice = "";
     let previousFocus = null;
     let warmth = null;
     let readyUntil = 0;
+    let closeTimer = 0;
+    let outsidePointerDown = false;
 
-    function addMessage(kind, text) {
+    const courtesyReplies = [
+      [/^(bom dia|boa tarde|boa noite)(?: (?:robo|assistente))?(?: tudo (?:bem|certo))?$/, phrase => {
+        const greeting = phrase.match(/^(bom dia|boa tarde|boa noite)/)[0];
+        return greeting[0].toUpperCase() + greeting.slice(1) + "! Em que posso ajudar no PDV?";
+      }],
+      [/^(?:(?:o+i+|ola+|opa|e ai|fala)(?: (?:robo|assistente|crv pdv))?(?: tudo (?:bem|certo))?|tudo (?:bem|certo))(?: por ai)?$/, () => "Oi! Tudo certo por aqui. Em que posso ajudar no PDV?"],
+      [/^(?:(?:muito |muitissimo )?obrigad[oa]|valeu(?: mesmo)?|agradeco|brigad[oa])(?: pela ajuda| assistente| robo)?$/, () => "De nada! Se precisar de mais alguma coisa no PDV, é só chamar."],
+      [/^(?:tchau|ate (?:logo|mais|amanha|depois))(?: assistente| robo)?$/, () => "Até mais! Se precisar, estou por aqui."],
+      [/^(?:quem (?:e|eh) (?:voce|vc)|(?:o )?que (?:voce|vc) (?:faz|pode fazer)|(?:como|em que) (?:voce|vc) pode me ajudar)$/, () => "Sou o Assistente CRV PDV. Ajudo você a encontrar funções e a usar Caixa, Comandas, Agenda, Produtos, Clientes, Vendas e Relatórios."]
+    ];
+
+    function replyToCourtesy(text) {
+      const phrase = text.toLocaleLowerCase("pt-BR").normalize("NFD")
+        .replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}\s]/gu, " ").trim().replace(/\s+/g, " ");
+      const reply = courtesyReplies.find(([pattern]) => pattern.test(phrase));
+      return reply?.[1](phrase);
+    }
+
+    function capitalizeSentence(event) {
+      if (event.isComposing || event.inputType !== "insertText" || !/^\p{Ll}$/u.test(event.data || "")) return;
+      const end = input.selectionStart;
+      if (end !== input.selectionEnd) return;
+      const start = end - event.data.length;
+      if (start < 0 || input.value.slice(start, end) !== event.data) return;
+      const before = input.value.slice(0, start);
+      const sentenceStart = /^\s*$/.test(before) || /[.!?…]\s+$/.test(before) || /\n[\t ]*$/.test(before);
+      const abbreviation = /(?:^|\s)(?:sr|sra|dr|dra|ex|aprox|etc|av|p\.?ex)\.\s+$/i.test(before);
+      if (sentenceStart && !abbreviation) input.setRangeText(event.data.toLocaleUpperCase("pt-BR"), start, end, "end");
+    }
+
+    function closeWithAnimation() {
+      if (!dialog.open || closeTimer) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        dialog.close();
+        return;
+      }
+      dialog.classList.add("is-closing");
+      closeTimer = window.setTimeout(() => {
+        closeTimer = 0;
+        dialog.close();
+      }, 145);
+    }
+
+    function clickedBackdrop(event) {
+      if (event.target !== dialog) return false;
+      const bounds = dialog.getBoundingClientRect();
+      return event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom;
+    }
+
+    function plainAnswer(text) {
+      const entities = { amp: "&", nbsp: " ", quot: '"', apos: "'", lt: "<", gt: ">" };
+      return text.replace(/&(?:amp;)?(#(?:x[0-9a-f]{1,6}|[0-9]{1,7})|amp|nbsp|quot|apos|lt|gt);/gi, (entity, code) => {
+        const value = code.toLowerCase();
+        if (Object.hasOwn(entities, value)) return entities[value];
+        const point = value.startsWith("#x") ? Number.parseInt(value.slice(2), 16) : Number(value.slice(1));
+        return point >= 32 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)
+          ? String.fromCodePoint(point)
+          : entity;
+      }).replace(/[ \t]+$/gm, "").trim();
+    }
+
+    function scopePrefix() {
+      const userId = window.USER?.id || window.APP_USER?.id;
+      return userId && window.APP_EMPRESA_ID ? "crv-assistente:" + window.APP_EMPRESA_ID + ":" + userId + ":" : "";
+    }
+
+    function currentStorageKey() {
+      const prefix = scopePrefix();
+      if (!prefix) return "";
+      try {
+        return prefix + (sessionStorage.getItem("CRV_OPERADOR_ID") || "principal");
+      } catch {
+        return "";
+      }
+    }
+
+    function storeConversation() {
+      if (!storageKey) return;
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify({
+          transcript, history, lastQuestion, lastNotice,
+          unfinished: pending ? lastQuestion : failed
+        }));
+      } catch {
+        // A conversa continua em memória se o navegador bloquear o armazenamento.
+      }
+    }
+
+    function removeSavedConversations() {
+      if (!storageKey) return;
+      const prefix = storageKey.slice(0, storageKey.lastIndexOf(":") + 1);
+      try {
+        for (let index = sessionStorage.length - 1; index >= 0; index--) {
+          const key = sessionStorage.key(index);
+          if (key?.startsWith(prefix)) sessionStorage.removeItem(key);
+        }
+      } catch {
+        // A limpeza em memória já foi aplicada.
+      }
+    }
+
+    function getSavedConversation() {
+      if (!storageKey) return null;
+      try {
+        return JSON.parse(sessionStorage.getItem(storageKey));
+      } catch {
+        return null;
+      }
+    }
+
+    function appendMessage(kind, text) {
       const item = document.createElement("p");
       item.className = "crv-assistente-message";
       item.dataset.role = kind;
@@ -108,7 +248,74 @@
         }
       }
       log.append(item);
-      log.scrollTop = log.scrollHeight;
+    }
+
+    function addMessage(kind, text) {
+      const content = text.slice(0, 4000);
+      transcript.push({ role: kind, content });
+      appendMessage(kind, content);
+      if (transcript.length > 100) {
+        transcript.shift();
+        log.firstElementChild?.remove();
+      }
+      if (!searchPanel.hidden && searchInput.value.trim()) renderSearch();
+      else log.scrollTop = log.scrollHeight;
+    }
+
+    function normalizeSearch(text) {
+      return text.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "");
+    }
+
+    function highlightMatch(scroll) {
+      for (const [index, item] of matches.entries()) item.classList.toggle("is-current", index === matchIndex);
+      const current = matches[matchIndex];
+      if (scroll && current) current.scrollIntoView({ block: "nearest" });
+      searchStatus.textContent = current ? (matchIndex + 1) + " de " + matches.length
+        : searchInput.value.trim() ? "Sem resultados" : "";
+      previousMatch.disabled = matches.length < 2;
+      nextMatch.disabled = matches.length < 2;
+    }
+
+    function renderSearch(scroll = false) {
+      const query = normalizeSearch(searchInput.value.trim());
+      const current = matches[matchIndex];
+      matches = Array.from(log.children).filter(item => {
+        const match = Boolean(query) && normalizeSearch(item.textContent).includes(query);
+        item.classList.toggle("is-match", match);
+        item.classList.remove("is-current");
+        return match;
+      });
+      const previous = matches.indexOf(current);
+      matchIndex = previous < 0 ? matches.length - 1 : previous;
+      highlightMatch(scroll);
+    }
+
+    function moveSearch(step) {
+      if (!matches.length) return;
+      matchIndex = (matchIndex + step + matches.length) % matches.length;
+      highlightMatch(true);
+    }
+
+    function showSearch(open) {
+      searchPanel.hidden = !open;
+      searchToggle.setAttribute("aria-expanded", String(open));
+      if (open) {
+        showClear(false);
+        renderSearch(true);
+        searchInput.focus();
+      } else {
+        searchInput.value = "";
+        renderSearch();
+      }
+    }
+
+    function showClear(open) {
+      clearPanel.hidden = !open;
+      clearToggle.setAttribute("aria-expanded", String(open));
+      if (open) {
+        showSearch(false);
+        clearPanel.querySelector("[data-clear-back]").focus();
+      }
     }
 
     function updateStatus(text = "", busy = false) {
@@ -131,11 +338,20 @@
     }
 
     function visibleControls() {
-      const controls = {
-        balcaoCliente: "Vincular cliente", balcaoEspera: "Em espera", balcaoUltimaVenda: "Última venda",
-        balcaoAtalhos: "Atalhos", balcaoDividir: "Dividir pagamento"
+      const controlsByPage = {
+        caixa: {
+          balcaoCliente: "Vincular cliente", balcaoEspera: "Em espera", balcaoUltimaVenda: "Última venda",
+          balcaoAtalhos: "Atalhos", balcaoDividir: "Dividir pagamento",
+          btnFecharCaixa: "Fechar Caixa", btnMovimentacoesCaixa: "Sangria / Suprimento"
+        },
+        clientes: { btnCampanhasWhatsApp: "Campanhas WhatsApp" },
+        agenda: { btnNovaReserva: "Novo Horário", btnConfigGradeInline: "Configurar grade" },
+        relatorios: { btnExportPDF: "Exportar PDF", btnExportExcel: "Exportar Excel" },
+        comandas: { btnNovaComanda: "Nova Comanda", btnGerarLote: "Gerar Lote" },
+        produtos: { btnEdicaoMassa: "Edição em massa", btnGerenciarCategoriasProduto: "Categorias" },
+        configuracoes: { tabOperadores: "Operadores", tabAparencia: "Aparência" }
       };
-      if (page === "clientes") controls.btnCampanhasWhatsApp = "Campanhas WhatsApp";
+      const controls = controlsByPage[page] || {};
       return Object.entries(controls).filter(([id]) => {
         const element = document.getElementById(id);
         return element?.getClientRects().length && getComputedStyle(element).visibility === "visible";
@@ -151,24 +367,33 @@
       warmth = task;
       task.promise = (async () => {
         const deadline = Date.now() + 75_000;
-        while (Date.now() < deadline && online()) {
+        let pause = 1500;
+        while (online()) {
           controller.signal.throwIfAborted();
+          const remaining = deadline - Date.now();
+          if (remaining <= 0) break;
+
+          let data;
           try {
-            const remaining = deadline - Date.now();
-            if (remaining <= 0) break;
             const response = await fetch(baseUrl + "/ping", {
               cache: "no-store",
               signal: AbortSignal.any([controller.signal, AbortSignal.timeout(Math.min(9000, remaining))])
             });
-            const data = response.ok ? await response.json().catch(() => null) : null;
-            if (data?.status === "ok") {
-              readyUntil = Date.now() + 120_000;
-              return;
-            }
+            if (response.ok) data = await response.json();
           } catch {
             controller.signal.throwIfAborted();
           }
-          await new Promise(resolve => setTimeout(resolve, 2500));
+
+          if (data?.origemPermitida === false) throw new Error("origem");
+          if (data?.status === "ok") {
+            readyUntil = Date.now() + 120_000;
+            return;
+          }
+
+          const wait = Math.min(pause, deadline - Date.now());
+          if (wait <= 0) break;
+          await new Promise(resolve => setTimeout(resolve, wait));
+          pause = Math.min(pause * 2, 8000);
         }
         throw new Error(online() ? "inicializacao" : "offline");
       })().finally(() => {
@@ -181,7 +406,8 @@
       const messages = {
         offline: "Conecte-se à internet para enviar sua pergunta.",
         configuracao: "O serviço do assistente ainda está em configuração.",
-        inicializacao: "O assistente ainda está iniciando. Você pode tentar de novo com a mesma pergunta.",
+        inicializacao: "O serviço do assistente demorou para responder. Sua pergunta ficou aqui para tentar de novo.",
+        origem: "Este endereço do PDV ainda precisa ser autorizado no assistente. Fale com o suporte CRV.",
         sessao: "Sua sessão precisa ser renovada. Entre novamente no PDV para enviar a pergunta.",
         acesso: "A sessão atual não tem acesso ao assistente nesta empresa. Fale com o suporte CRV.",
         limite: "O assistente recebeu muitas perguntas. Aguarde um minuto e tente de novo.",
@@ -194,20 +420,33 @@
 
     async function ask(question, reuse = false) {
       if (pending || !question) return;
+      const courtesy = !reuse && replyToCourtesy(question);
+      if (courtesy) {
+        addMessage("user", question);
+        addMessage("assistant", courtesy);
+        input.value = "";
+        storeConversation();
+        return;
+      }
+
       const controller = new AbortController();
       pending = controller;
       failed = null;
       retry.hidden = true;
       lastQuestion = question;
-      lastDetail = "";
+      lastNotice = "";
       if (!reuse) addMessage("user", question);
       input.value = "";
+      storeConversation();
       setBusy(true);
       updateStatus("Preparando o assistente…", true);
       let slowShown = false;
+      let consulting = false;
       const slow = setTimeout(() => {
         slowShown = true;
-        if (pending === controller) updateStatus("Isso pode levar alguns instantes. Sua pergunta continua aqui.", true);
+        if (pending === controller) updateStatus(consulting
+          ? "Ainda estou consultando a base do CRV PDV. Sua pergunta continua aqui."
+          : "Isso pode levar alguns instantes. Sua pergunta continua aqui.", true);
       }, 12_000);
       const mode = describeMode();
       const controls = visibleControls();
@@ -223,8 +462,9 @@
         const token = data?.session?.access_token;
         const empresaId = window.APP_EMPRESA_ID;
         if (error || !token || !empresaId) throw new Error("sessao");
+        consulting = true;
         updateStatus(slowShown
-          ? "Consultando a base do CRV PDV… Isso pode levar alguns instantes. Sua pergunta continua aqui."
+          ? "Consultando a base do CRV PDV… Sua pergunta continua aqui."
           : "Consultando a base do CRV PDV…", true);
         const response = await fetch(baseUrl + "/api/chat", {
           method: "POST",
@@ -239,9 +479,10 @@
           throw new Error(dataReply?.codigo || "indisponivel");
         }
         controller.signal.throwIfAborted();
-        lastDetail = dataReply.resposta;
-        addMessage("assistant", lastDetail);
-        history = [...history, { role: "user", content: question }, { role: "assistant", content: lastDetail.slice(0, 1500) }].slice(-6);
+        const answer = plainAnswer(dataReply.resposta);
+        if (!answer) throw new Error("indisponivel");
+        addMessage("assistant", answer);
+        history = [...history, { role: "user", content: question }, { role: "assistant", content: answer.slice(0, 1500) }].slice(-6);
         support.classList.toggle("is-recommended", dataReply.suporte === true);
         updateStatus();
       } catch (error) {
@@ -249,20 +490,27 @@
         const code = online() ? error.message : "offline";
         if (code === "indisponivel" || code === "inicializacao" || !online()) readyUntil = 0;
         failed = question;
-        lastDetail = failureText(code);
-        retry.hidden = ["configuracao", "acesso", "sessao"].includes(code);
+        lastNotice = failureText(code);
+        retry.hidden = ["configuracao", "origem", "acesso", "sessao"].includes(code);
         support.classList.add("is-recommended");
-        updateStatus(lastDetail);
+        updateStatus(lastNotice);
       } finally {
         clearTimeout(slow);
         if (pending === controller) {
           pending = null;
+          storeConversation();
           setBusy(false);
         }
       }
     }
 
     function showReview(show) {
+      if (show) {
+        showSearch(false);
+        showClear(false);
+      }
+      searchToggle.disabled = show;
+      clearToggle.disabled = show;
       review.hidden = !show;
       form.hidden = show;
       actions.hidden = show;
@@ -270,25 +518,52 @@
       root.querySelector(".crv-assistente-privacy").hidden = show;
     }
 
-    function resetConversation() {
+    function resetConversation({ restore = false, save = false } = {}) {
       pending?.abort();
       pending = null;
       history = [];
+      transcript = [];
       failed = null;
-      retry.hidden = true;
       lastQuestion = "";
-      lastDetail = "";
+      lastNotice = "";
       input.value = "";
       reviewText.value = "";
-      log.replaceChildren();
-      addMessage("assistant", "Olá! Como posso ajudar você a usar o CRV PDV?");
-      updateStatus();
-      setBusy(false);
-      support.classList.remove("is-recommended");
+      showSearch(false);
+      showClear(false);
       showReview(false);
+      log.replaceChildren();
+
+      const saved = restore ? getSavedConversation() : null;
+      if (saved) {
+        const validMessages = (items, limit, maxLength) => Array.isArray(items) ? items.filter(item =>
+          ["user", "assistant"].includes(item?.role) && typeof item.content === "string"
+        ).slice(-limit).map(item => ({ role: item.role, content: item.content.slice(0, maxLength) })) : [];
+        history = validMessages(saved.history, 6, 1500);
+        transcript = validMessages(saved.transcript, 100, 4000);
+        const savedText = (value, limit) => typeof value === "string" ? value.slice(0, limit) : "";
+        lastQuestion = savedText(saved.lastQuestion, 1500);
+        lastNotice = savedText(saved.lastNotice, 700);
+        failed = savedText(saved.unfinished, 1500) || null;
+        for (const item of transcript) appendMessage(item.role, item.content);
+        log.scrollTop = log.scrollHeight;
+      }
+      if (!transcript.length) {
+        const openings = {
+          caixa: "Oi! Posso ajudar com vendas, comandas e rotinas do caixa. O que você precisa fazer?",
+          clientes: "Oi! Posso ajudar com cadastros, consentimento e campanhas. O que você precisa fazer?",
+          comandas: "Oi! Quer ajuda para encontrar uma comanda, lançar itens ou receber um pagamento?"
+        };
+        addMessage("assistant", openings[page] || "Oi! Como posso ajudar você no CRV PDV hoje?");
+      }
+      retry.hidden = !failed;
+      updateStatus(failed ? lastNotice || "Uma pergunta ficou sem resposta. Você pode tentar de novo." : "");
+      setBusy(false);
+      support.classList.toggle("is-recommended", Boolean(failed));
+      if (save) storeConversation();
     }
 
-    resetConversation();
+    storageKey = currentStorageKey();
+    resetConversation({ restore: true });
 
     launcher.addEventListener("pointerdown", () => {
       previousFocus = document.activeElement;
@@ -297,13 +572,19 @@
       if (existingModal()) return;
       previousFocus ||= document.activeElement;
       dialog.showModal();
+      log.scrollTop = log.scrollHeight;
       launcher.setAttribute("aria-expanded", "true");
       if (configured && online()) prepareService().catch(() => {});
       if (!configured && !pending) updateStatus(failureText("configuracao"));
     });
     dialog.addEventListener("close", () => {
+      window.clearTimeout(closeTimer);
+      closeTimer = 0;
+      dialog.classList.remove("is-closing");
       launcher.setAttribute("aria-expanded", "false");
       if (review.hidden === false) showReview(false);
+      showSearch(false);
+      showClear(false);
       if (!pending && warmth) {
         const task = warmth;
         warmth = null;
@@ -316,7 +597,49 @@
       event.stopPropagation();
       if (/^F([2-9]|10)$/.test(event.key)) event.preventDefault();
     });
-    root.querySelector(".crv-assistente-close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("cancel", event => {
+      event.preventDefault();
+      if (!review.hidden) {
+        showReview(false);
+        support.focus();
+      } else if (!clearPanel.hidden) {
+        showClear(false);
+        clearToggle.focus();
+      } else if (!searchPanel.hidden) {
+        showSearch(false);
+        searchToggle.focus();
+      } else {
+        closeWithAnimation();
+      }
+    });
+    dialog.addEventListener("pointerdown", event => {
+      outsidePointerDown = clickedBackdrop(event);
+    });
+    dialog.addEventListener("click", event => {
+      if (outsidePointerDown && clickedBackdrop(event)) closeWithAnimation();
+      outsidePointerDown = false;
+    });
+    root.querySelector(".crv-assistente-close").addEventListener("click", closeWithAnimation);
+    searchToggle.addEventListener("click", () => showSearch(searchPanel.hidden));
+    searchInput.addEventListener("input", () => renderSearch(true));
+    searchInput.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        moveSearch(event.shiftKey ? -1 : 1);
+      }
+    });
+    previousMatch.addEventListener("click", () => moveSearch(-1));
+    nextMatch.addEventListener("click", () => moveSearch(1));
+    clearToggle.addEventListener("click", () => showClear(clearPanel.hidden));
+    clearPanel.querySelector("[data-clear-back]").addEventListener("click", () => {
+      showClear(false);
+      clearToggle.focus();
+    });
+    clearPanel.querySelector("[data-clear-confirm]").addEventListener("click", () => {
+      resetConversation({ save: true });
+      input.focus();
+    });
+    input.addEventListener("input", capitalizeSentence);
     input.addEventListener("keydown", event => {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
@@ -331,14 +654,24 @@
     retry.addEventListener("click", () => ask(failed, true));
     support.addEventListener("click", () => {
       const mode = { balcao: "Modo Balcão", comanda: "Comandas", venda: "Venda rápida", jogos: "Jogos" }[describeMode()];
+      const examples = {
+        caixa: ["Abri Venda rápida e tentei ler o código do produto", "Ver o produto na lista da venda"],
+        comandas: ["Abri a comanda e selecionei Pagamento parcial", "Registrar o valor sem encerrar a comanda"],
+        clientes: ["Abri Campanhas WhatsApp e revisei a campanha", "Encontrar a opção Envio em massa"],
+        relatorios: ["Selecionei Mensal e cliquei em Exportar PDF", "Baixar o PDF do período"]
+      };
+      const [attempt, expected] = examples[page] || ["Abri a função e cliquei no botão que preciso usar", "Concluir a ação que eu estava tentando"];
       reviewText.value = [
-        "Olá, suporte CRV! Preciso de ajuda com o CRV PDV.",
+        "Olá, suporte CRV! Preciso de ajuda com o PDV.",
         "Tela: " + pages[page] + (mode ? " / " + mode : ""),
-        "Dúvida ou ação tentada: " + (lastQuestion || input.value.trim() || "[descreva o que tentou]").slice(0, 850),
-        "Aviso ou orientação recebida: " + (lastDetail || "[informe o aviso, se houver]").slice(0, 700)
+        "Minha dúvida: " + (lastQuestion || input.value.trim() || "[Qual função você quer usar?]").slice(0, 400),
+        "O que tentei: [Ex.: " + attempt + ".]",
+        "O que aconteceu: " + (lastNotice || "[Descreva o resultado ou copie o aviso exibido.]"),
+        "O que eu esperava: [Ex.: " + expected + ".]"
       ].join("\n");
       showReview(true);
-      reviewText.focus();
+      if (window.matchMedia("(pointer: coarse)").matches) review.querySelector("label").focus();
+      else reviewText.focus();
     });
     review.querySelector("[data-back]").addEventListener("click", () => {
       showReview(false);
@@ -349,12 +682,17 @@
     });
 
     document.addEventListener("crv:operador-alterado", () => {
+      const nextKey = currentStorageKey();
+      if (nextKey === storageKey) return;
       if (dialog.open) dialog.close();
-      resetConversation();
+      storageKey = nextKey;
+      resetConversation({ restore: true });
     });
     window.sb.auth.onAuthStateChange(event => {
       if (event !== "SIGNED_OUT") return;
       if (dialog.open) dialog.close();
+      removeSavedConversations();
+      storageKey = "";
       resetConversation();
       launcher.hidden = true;
     });
