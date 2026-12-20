@@ -886,10 +886,9 @@ function renderGraficoPagamentos(vendas) {
   };
 
   vendas.forEach(venda => {
-    const forma = normalizarFormaPagamentoRelatorio(venda.forma_pagamento);
-
-    if (totais[forma] !== undefined) {
-      totais[forma] += Number(venda.total || 0);
+    for (const parcela of window.crvPagamentosVenda.parcelas(venda)) {
+      const forma = normalizarFormaPagamentoRelatorio(parcela.forma);
+      if (Object.hasOwn(totais, forma)) totais[forma] += Number(parcela.valor || 0);
     }
   });
 
@@ -1576,8 +1575,10 @@ function obterResumoFinanceiroRelatorio() {
   const quantidade = vendas.filter(v => v.comanda_evento !== "parcial").length;
   const ticket = quantidade ? totalConcluidoComandas(vendas) / quantidade : 0;
   const pagamentos = vendas.reduce((acc, venda) => {
-    const forma = labelFormaPagamentoRelatorio(venda.forma_pagamento);
-    acc[forma] = (acc[forma] || 0) + Number(venda.total || 0);
+    for (const parcela of window.crvPagamentosVenda.parcelas(venda)) {
+      const forma = labelFormaPagamentoRelatorio(parcela.forma);
+      acc[forma] = (acc[forma] || 0) + Number(parcela.valor || 0);
+    }
     return acc;
   }, {});
 

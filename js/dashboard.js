@@ -337,11 +337,10 @@ function renderizarPeriodoDashboard(dados, periodo) {
   };
 
   vendasPeriodo.forEach(v => {
-    const tipo = normalizarFormaPagamento(v.forma_pagamento || v.pagamento);
-
-    if (tipo === "dinheiro") pagamentos.dinheiro += Number(v.total || 0);
-    if (tipo === "cartao") pagamentos.cartao += Number(v.total || 0);
-    if (tipo === "pix") pagamentos.pix += Number(v.total || 0);
+    for (const parcela of window.crvPagamentosVenda.parcelas(v)) {
+      const tipo = normalizarFormaPagamento(parcela.forma);
+      if (Object.hasOwn(pagamentos, tipo)) pagamentos[tipo] += Number(parcela.valor || 0);
+    }
   });
 
   const ultimas = registros.slice(0, 5).map(({ venda: v, dia }) => ({

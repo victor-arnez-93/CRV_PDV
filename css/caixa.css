@@ -5844,3 +5844,170 @@ body.caixa-modo-balcao .caixa-saldo-conteudo {
     height: 42px;
   }
 }
+.balcao-topo-pagamento {
+  display: none;
+}
+
+body.caixa-modo-balcao .balcao-topo-pagamento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.balcao-ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.balcao-ferramentas[hidden],
+.balcao-dividir[hidden] {
+  display: none;
+}
+
+.balcao-ferramentas .btn-ghost,
+.balcao-dividir {
+  padding: 5px 9px;
+  min-height: 30px;
+  height: 30px;
+  font-size: .75rem;
+}
+
+#balcaoCliente {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.balcao-dividir {
+  margin-top: 6px;
+}
+
+.balcao-dividir.active {
+  color: var(--text-accent);
+  border-color: var(--border-focus);
+}
+
+.balcao-ferramentas-modal {
+  position: fixed;
+  inset: 0;
+  width: min(490px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.balcao-ferramentas-modal::backdrop {
+  background: rgba(0, 0, 0, .66);
+}
+
+.balcao-ferramentas-modal header,
+#balcaoModalCorpo {
+  padding: 12px 16px;
+}
+
+.balcao-ferramentas-modal header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+#balcaoModalCorpo,
+.balcao-form,
+.balcao-modal-lista {
+  display: grid;
+  gap: 8px;
+}
+
+.balcao-modal-lista {
+  max-height: 230px;
+  overflow: auto;
+}
+
+.balcao-form-linha,
+.balcao-espera-linha,
+.balcao-comprovante-acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.balcao-form-linha > .input-group {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.balcao-form-linha > .input {
+  min-width: 0;
+}
+
+.balcao-espera-linha,
+.balcao-comprovante li {
+  justify-content: space-between;
+}
+
+.balcao-modal-opcao,
+.balcao-espera-linha > span,
+.balcao-comprovante p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.balcao-modal-ajuda,
+.balcao-modal-aviso {
+  color: var(--text-muted);
+  font-size: .85rem;
+}
+
+.balcao-modal-aviso:empty {
+  display: none;
+}
+
+.balcao-comprovante {
+  display: grid;
+  gap: 5px;
+  font-size: .85rem;
+}
+
+.balcao-comprovante ul {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.balcao-comprovante li {
+  display: flex;
+  gap: 8px;
+}
+
+.balcao-atalhos-lista {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+}
+
+.balcao-atalhos-lista dt {
+  font-weight: 700;
+}
+
+.balcao-comprovante-sucesso {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.balcao-comprovante-sucesso[hidden] {
+  display: none;
+}

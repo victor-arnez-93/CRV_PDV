@@ -166,6 +166,12 @@ function aplicarModoBalcaoCaixa(ativo, { persistir = true } = {}) {
     if (modoBalcaoCaixa) {
       pagamentoEscolhidoBalcao = false;
       fecharSubopcoesCartaoCaixa();
+    } else {
+      const usavaMisto = metodoPagamento === "misto";
+      ferramentasBalcao.limparVenda();
+      if (usavaMisto) {
+        aplicarMetodoPagamentoCaixa(document.querySelector('.pay-btn[data-method="dinheiro"]'), "dinheiro");
+      }
     }
   }
 document.getElementById("caixaTituloTopo").textContent =
@@ -299,6 +305,7 @@ function setupVistasModaisBalcao() {
 }
 
 function sairModoBalcaoCaixa() {
+  if (ferramentasBalcao.protegida()) return;
   if (telaCheiaBalcao) {
     telaCheiaBalcao = false;
     if (document.fullscreenElement === document.documentElement) {
@@ -2019,6 +2026,10 @@ async function abrirCaixa() {
 // FECHAR CAIXA
 // ======================================================
 async function confirmarFechamento() {
+  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) {
+    await alertaCaixa("Venda em confirmação", "Finalize a venda atual antes de fechar o caixa.");
+    return;
+  }
   if (!operadorPodeEspecialCaixa("fechar_caixa")) {
     await alertaCaixa("Sem permissão", "Este operador não pode fechar o caixa.");
     return;
@@ -2861,6 +2872,7 @@ item.onclick = async () => {
 // CARRINHO
 // ======================================================
 async function adicionarCarrinho(produto) {
+  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
   if (modoPDV === "comanda") {
     if (comandaAtiva?.id) return adicionarProdutoNaComanda(produto);
     await alertaCaixa("Selecione uma comanda", "Clique na comanda que receberá os produtos antes de adicionar itens.");
@@ -3230,6 +3242,7 @@ if (btnPlus) {
 }
 
 async function limparCarrinho() {
+  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
   if (modoPDV === "comanda") {
     if (comandaAtiva) await limparComandaAtiva();
     return;
@@ -3246,6 +3259,11 @@ async function limparCarrinho() {
   if (!confirmar) return;
 
   carrinho = [];
+  if (modoBalcaoCaixa) {
+    ferramentasBalcao.limparVenda();
+    document.getElementById("inputDesconto").value = "";
+    document.getElementById("valorRecebido").value = "";
+  }
   renderCarrinho();
 }
 
@@ -3312,13 +3330,9 @@ function calcularTotalVendido() {
 
 function calcularTotalVendidoDinheiro() {
   return vendasAtivasCaixa().reduce((acc, venda) => {
-    const forma = String(venda.forma_pagamento || "").toLowerCase();
-
-    if (forma !== "dinheiro") {
-      return acc;
-    }
-
-    return acc + Number(venda.total || 0);
+    return window.crvPagamentosVenda.parcelas(venda).reduce((soma, pagamento) => (
+      pagamento.forma === "dinheiro" ? soma + Number(pagamento.valor || 0) : soma
+    ), acc);
   }, 0);
 }
 
@@ -3427,6 +3441,7 @@ function atualizarInfobar() {
 // ======================================================
 function atualizarAcoesPagamentoBalcao() {
   const vendaBalcao = modoBalcaoCaixa && modoPDV === "venda";
+  ferramentasBalcao.atualizar();
   document.body.classList.toggle("caixa-balcao-sem-pagamento", vendaBalcao && !pagamentoEscolhidoBalcao);
   const finalizar = document.getElementById("btnFinalizar");
   if (!finalizar || (!vendaBalcao && !finalizar.hasAttribute("data-bloqueio-balcao"))) return;
@@ -3442,7 +3457,7 @@ function atualizarAcoesPagamentoBalcao() {
 }
 
 function selecionarPagamento(botao) {
-  if (modoBalcaoCaixa && vendaEmProcessamento) return;
+  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
 
   const metodo = botao.dataset.method || "dinheiro";
 
@@ -3475,6 +3490,7 @@ function aplicarMetodoPagamentoCaixa(botao, metodo) {
   botao.classList.add("active");
 
   metodoPagamento = metodo;
+  ferramentasBalcao.atualizarMetodo(metodo);
   if (modoBalcaoCaixa && modoPDV === "venda") pagamentoEscolhidoBalcao = true;
   atualizarAcoesPagamentoBalcao();
 
@@ -3515,7 +3531,7 @@ function fecharSubopcoesCartaoCaixa() {
 }
 
 function selecionarTipoCartaoRapido(botao) {
-  if (modoBalcaoCaixa && vendaEmProcessamento) return;
+  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
 
   const tipo = botao.dataset.cardType || "debito";
   const botaoCartao = document.querySelector('.pay-btn[data-method="cartao"]');
@@ -4197,6 +4213,7 @@ if (!sistemaOnline()) {
   try {
     vendaEmProcessamento = true;
     bloquearBotaoFinalizar(true);
+    if (!await ferramentasBalcao.verificarVenda()) return;
 
     const escopo = obterEscopoOfflineCaixa();
 
@@ -4279,14 +4296,16 @@ if (!sistemaOnline()) {
       empresa_id: escopo.empresa_id,
       ...vendaServidor,
       _offline: true,
-      _operacao_id: operacao.operacao_id
+      _operacao_id: operacao.operacao_id,
+      _itens_balcao: itensServidor
     };
 
     vendas.unshift(vendaLocal);
     await salvarCacheCaixa("caixa_vendas", vendas);
 
-    exibirModalSucesso(total, troco);
+    exibirModalSucesso(total, troco, vendaLocal);
     carrinho = [];
+    if (modoBalcaoCaixa) ferramentasBalcao.limparVenda();
 
     const descontoInput = document.getElementById("inputDesconto");
     const valorRecebidoInput = document.getElementById("valorRecebido");
@@ -4380,7 +4399,9 @@ if (!sistemaOnline()) {
     vendaEmProcessamento = true;
     bloquearBotaoFinalizar(true);
 
-    await validarCarrinhoComEstoque();
+    if (!await ferramentasBalcao.verificarVenda()) return;
+    const dadosBalcao = ferramentasBalcao.dados();
+    if (!dadosBalcao.parcelas) await validarCarrinhoComEstoque();
 
 const empresaId = obterEmpresaId();
 
@@ -4523,7 +4544,7 @@ if (itemAgenda) {
 const vendaPayload = {
   empresa_id: empresaId,
   caixa_id: caixa.id,
-  cliente_id: null,
+  cliente_id: dadosBalcao.cliente?.id || null,
   subtotal: subtotal,
   desconto: desconto,
   total: total,
@@ -4540,16 +4561,6 @@ const vendaPayload = {
   venda_manual: carrinho.some(item => item.produto_manual === true)
 };
 
-    const { data: vendaData, error: vendaError } = await sb
-      .from("vendas")
-      .insert([vendaPayload])
-      .select("*")
-      .single();
-
-    if (vendaError) throw vendaError;
-
-    vendaCriadaId = vendaData.id;
-
     const itensPayload = carrinho.map(item => {
 
       const precoVenda = Number(item.preco || 0);
@@ -4564,7 +4575,6 @@ const vendaPayload = {
 
 return {
   empresa_id: empresaId,
-  venda_id: vendaData.id,
   produto_id: item.produto_manual ? null : item.id,
   nome: item.nome,
   preco: precoVenda,
@@ -4580,21 +4590,34 @@ return {
 };
     });
 
-    const { error: itensError } = await sb
-      .from("vendas_itens")
-      .insert(itensPayload);
+    let vendaData;
+    if (dadosBalcao.parcelas) {
+      vendaData = await ferramentasBalcao.registrarMisto({
+        ...vendaPayload, pagamentos_balcao: dadosBalcao.parcelas
+      }, itensPayload);
+    } else {
+      const { data, error } = await sb.from("vendas").insert([vendaPayload]).select("*").single();
+      if (error) throw error;
+      vendaData = data;
+      vendaCriadaId = vendaData.id;
+      const { error: erroItens } = await sb.from("vendas_itens").insert(
+        itensPayload.map(item => ({ ...item, venda_id: vendaData.id }))
+      );
+      if (erroItens) throw erroItens;
+      await baixarEstoqueProdutos(vendaData.id);
+      vendaCriadaId = null;
+    }
 
-    if (itensError) throw itensError;
-
-    await baixarEstoqueProdutos(vendaData.id);
-
+    vendaData._itens_balcao = itensPayload;
+    vendaData._cliente_balcao = dadosBalcao.cliente?.nome;
     vendas.unshift(vendaData);
 
     await salvarCacheCaixa("caixa_vendas", vendas);
 
-    exibirModalSucesso(total, troco);
+    exibirModalSucesso(total, troco, vendaData);
 
     carrinho = [];
+    if (modoBalcaoCaixa) ferramentasBalcao.limparVenda();
 
     const descontoInput = document.getElementById("inputDesconto");
     const valorRecebidoInput = document.getElementById("valorRecebido");
@@ -4726,10 +4749,16 @@ async function baixarEstoqueProdutos(vendaId = null) {
   }
 }
 
-function exibirModalSucesso(total, troco) {
+function exibirModalSucesso(total, troco, venda = null) {
   const modal = document.getElementById("modalSucesso");
   const msg = document.getElementById("sucessoMsg");
   const trocoBox = document.getElementById("sucessoTroco");
+  const comprovante = document.getElementById("balcaoComprovanteSucesso");
+  comprovante.hidden = !modoBalcaoCaixa || !venda;
+  comprovante.onclick = () => {
+    novaVenda();
+    ferramentasBalcao.ultimaVenda(venda);
+  };
 
   if (msg) {
     msg.textContent = `Total recebido: ${fmt(total)}`;
@@ -4808,6 +4837,21 @@ function limparTituloJogoHistoricoCaixa(descricao) {
 // ======================================================
 // HISTÓRICO
 // ======================================================
+async function aplicarResultadoEstornoCaixa(venda, resultado) {
+  // O servidor já concluiu o estorno. Atualiza o estado local antes de recarregar.
+  for (const alterada of resultado.vendas || [resultado.venda]) {
+    if (!alterada?.id) continue;
+    const atual = vendas.find(v => String(v.id) === String(alterada.id));
+    if (atual) Object.assign(atual, alterada);
+  }
+  await salvarCacheCaixa("caixa_vendas", vendas);
+  if (venda.comanda_id && venda.comanda_id === comandaAtiva?.id) atualizarResumoComandaCaixa();
+  atualizarInfobar();
+  renderHistorico();
+  await carregarProdutos();
+  renderProdutosRapidos();
+}
+
 function renderHistorico() {
   const box = document.getElementById("historicoList");
   const badge = document.getElementById("badgeVendas");
@@ -4920,19 +4964,7 @@ return Number(venda.total || 0) > 0;
       botao.className = "btn-ghost btn-estorno-caixa";
       botao.textContent = "Estornar";
       botao.setAttribute("aria-label", `Estornar ${titulo}, ${fmt(Number(venda.total || 0))}`);
-      botao.onclick = () => window.crvEstornos.abrir(venda, caixa.id, async resultado => {
-        // Atualiza o estado local antes do reload: um erro de rede posterior não desfaz o estorno.
-        for (const alterada of resultado.vendas || [resultado.venda]) {
-          const atual = vendas.find(v => String(v.id) === String(alterada.id));
-          if (atual) Object.assign(atual, alterada);
-        }
-        await salvarCacheCaixa("caixa_vendas", vendas);
-        if (venda.comanda_id && venda.comanda_id === comandaAtiva?.id) atualizarResumoComandaCaixa();
-        atualizarInfobar();
-        renderHistorico();
-        await carregarProdutos();
-        renderProdutosRapidos();
-      });
+      botao.onclick = () => window.crvEstornos.abrir(venda, caixa.id, resultado => aplicarResultadoEstornoCaixa(venda, resultado));
       acao.appendChild(botao);
     } else if (cancelada && venda.motivo_cancelamento) {
       const motivo = document.createElement("small");
@@ -5036,6 +5068,8 @@ if (chkUltimoFechamento && inputValorInicial) {
 function setupAtalhos() {
   document.addEventListener("keydown", event => {
     if (document.querySelector("dialog[open]")) return;
+    ferramentasBalcao.tecla(event);
+    if (event.defaultPrevented) return;
     if (event.key === "F2") {
       event.preventDefault();
 
@@ -5208,6 +5242,8 @@ async function alterarModoPDV(modo) {
     return;
   }
 
+  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
+  if (modo !== modoPDV && modoBalcaoCaixa) ferramentasBalcao.limparVenda();
   modoPDV = modo;
 
   const btnVenda = document.getElementById("btnModoVenda");
@@ -9696,6 +9732,7 @@ async function fecharComanda() {
 
 
 async function removerItemCarrinhoInterno(index) {
+  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
 
   const item = carrinho[index];
 
@@ -9802,6 +9839,7 @@ async function removerItemCarrinhoInterno(index) {
 // ALTERAR QUANTIDADE DO CARRINHO / COMANDA
 // ======================================================
 async function alterarQuantidadeCarrinhoInterno(index, delta) {
+  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
 
   const item = carrinho[index];
 

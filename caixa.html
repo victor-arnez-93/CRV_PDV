@@ -7,7 +7,7 @@
   <title>CRV PDV — Caixa</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
-  <link rel="stylesheet" href="css/caixa.css" />
+  <link rel="stylesheet" href="css/caixa.css?v=balcao-operacao" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="stylesheet" href="css/estornos.css" />
@@ -538,7 +538,15 @@
           <div class="pdv-right">
 
             <div class="pdv-cart card" id="caixaCarrinho">
-              <h3 class="caixa-pagamento-balcao" id="caixaPagamentoTitulo">Pagamento</h3>
+              <div class="balcao-topo-pagamento">
+                <h3 class="caixa-pagamento-balcao" id="caixaPagamentoTitulo">Pagamento</h3>
+                <div id="balcaoFerramentas" class="balcao-ferramentas" hidden>
+                  <button class="btn-ghost" type="button" id="balcaoCliente">Vincular cliente</button>
+                  <button class="btn-ghost" type="button" id="balcaoEspera">Em espera</button>
+                  <button class="btn-ghost" type="button" id="balcaoUltimaVenda">Última venda</button>
+                  <button class="btn-ghost" type="button" id="balcaoAtalhos">Atalhos</button>
+                </div>
+              </div>
 
               <!-- Header carrinho -->
               <div class="cart-header" id="cartHeader">
@@ -655,6 +663,7 @@
                     <span>PIX</span>
                   </button>
                 </div>
+                <button class="btn-ghost balcao-dividir" type="button" id="balcaoDividir" hidden>Dividir pagamento</button>
               </div>
 
               <!-- Troco (só dinheiro) -->
@@ -1155,6 +1164,7 @@
     <h2 style="margin:12px 0 6px;">Venda Finalizada!</h2>
     <p id="sucessoMsg" style="color:var(--text-muted);margin-bottom:20px;"></p>
     <div class="sucesso-troco" id="sucessoTroco" style="display:none;"></div>
+    <button class="btn-ghost balcao-comprovante-sucesso" id="balcaoComprovanteSucesso" type="button" hidden>Ver comprovante</button>
     <button class="btn-secondary" style="width:100%;" onclick="novaVenda()">
       <span>Nova Venda</span>
     </button>
@@ -1248,6 +1258,14 @@
   </div>
 </div>
 
+<dialog class="balcao-ferramentas-modal" id="modalFerramentasBalcao" aria-labelledby="balcaoModalTitulo">
+  <header>
+    <h3 id="balcaoModalTitulo"></h3>
+    <button class="btn-ghost" id="balcaoFecharFerramentas" type="button">Fechar</button>
+  </header>
+  <div id="balcaoModalCorpo"></div>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script src="js/supabase.js"></script>
@@ -1269,7 +1287,9 @@
 <!-- JS DA PÁGINA -->
 <script src="js/core/preferencias-caixa.js"></script>
 <script src="js/core/estornos.js"></script>
-<script src="js/caixa.js"></script>
+<script src="js/core/pagamentos-venda.js?v=balcao-operacao"></script>
+<script src="js/caixa.js?v=balcao-operacao"></script>
+<script src="js/core/ferramentas-balcao.js?v=balcao-operacao"></script>
 <script src="js/core/comandas-caixa.js"></script>
 
 </body>

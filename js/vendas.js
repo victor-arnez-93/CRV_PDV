@@ -556,6 +556,7 @@ if (idsVendas.length) {
         subtotal: Number(v.subtotal || v.total || 0),
         desconto: Number(v.desconto || 0),
         formaPagamento: normalizarPagamento(v.forma_pagamento || v.pagamento),
+    pagamentos_balcao: v.pagamentos_balcao,
         origem: v.origem || "pdv",
         origem_id: v.origem_id || null,
         caixa_id: v.caixa_id || null,
@@ -613,6 +614,7 @@ vendasData = vendas.map(v => {
     subtotal: Number(v.subtotal || v.total || 0),
     desconto: Number(v.desconto || 0),
     formaPagamento: normalizarPagamento(v.forma_pagamento || v.pagamento),
+    pagamentos_balcao: v.pagamentos_balcao,
     origem: v.origem || "pdv",
     origem_id: v.origem_id || null,
     caixa_id: v.caixa_id || null,
@@ -648,9 +650,13 @@ function renderResumo() {
   const qtd = concluidas.length;
   const ticket = qtd > 0 ? concluidas.reduce((a,v) => a + (v.comanda_evento === "fechamento" ? Number(v.comanda_total_consumido)-v.desconto : v.total),0) / qtd : 0;
 
-const dinheiro = base.filter(v => v.formaPagamento === "dinheiro").reduce((a, v) => a + v.total, 0);
-const cartao = base.filter(v => ["cartao", "debito", "credito"].includes(v.formaPagamento)).reduce((a, v) => a + v.total, 0);
-const pix = base.filter(v => v.formaPagamento === "pix").reduce((a, v) => a + v.total, 0);
+  const pagamentos = base.flatMap(v => window.crvPagamentosVenda.parcelas(v));
+  const somaPagamento = formas => pagamentos.reduce((soma, parcela) => (
+    formas.includes(normalizarPagamento(parcela.forma)) ? soma + Number(parcela.valor || 0) : soma
+  ), 0);
+  const dinheiro = somaPagamento(["dinheiro"]);
+  const cartao = somaPagamento(["cartao", "debito", "credito"]);
+  const pix = somaPagamento(["pix"]);
 
   document.getElementById('resumoTotal').textContent    = fmt(total);
   document.getElementById('resumoQtd').textContent      = qtd;
@@ -768,6 +774,8 @@ function getVendasFiltradas({ incluirCanceladas = true } = {}) {
     const passaFiltro =
       filtroAtivo === "todos" ||
       v.formaPagamento === filtroAtivo ||
+      v.pagamentos_balcao?.some(p => p.forma === filtroAtivo ||
+        (filtroAtivo === "cartao" && ["debito", "credito"].includes(p.forma))) ||
       pagamentosDaComanda(v).some(p =>
         !vendaCanceladaVendas(p) && (
           normalizarPagamento(p.forma_pagamento) === filtroAtivo ||
@@ -939,6 +947,9 @@ function verDetalhe(id) {
     <div class="detalhe-row"><span>Consumo no momento</span><span>${fmt(venda.comanda_total_consumido)}</span></div>
     <div class="detalhe-row"><span>Recebido anteriormente</span><span>${fmt(venda.comanda_total_recebido_antes)}</span></div>
     <div class="detalhe-row"><span>Recebido neste lançamento</span><strong>${fmt(venda.total)}</strong></div>` : ''}
+    ${(venda.pagamentos_balcao || []).map(p => `<div class="detalhe-row">
+      <span>${escaparHTMLVendas(labelPagto[p.forma] || "Pagamento")}</span>
+      <strong>${fmt(p.valor)}</strong></div>`).join('')}
     ${vendaCanceladaVendas(venda) ? `
       <div class="detalhe-cancelamento">
         <strong>Venda cancelada</strong>
