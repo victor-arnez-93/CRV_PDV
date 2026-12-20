@@ -1,0 +1,325 @@
+.crv-assistente-launcher {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  z-index: 35;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  width: 66px;
+  height: 66px;
+  padding: 0;
+  border: 1px solid rgba(95, 171, 246, .58);
+  border-radius: 50%;
+  background: #10233a;
+  box-shadow: 0 8px 25px #07132166;
+  cursor: pointer;
+}
+
+.crv-assistente-launcher-inline {
+  position: static;
+  z-index: auto;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  box-shadow: none;
+}
+
+.crv-assistente-launcher img {
+  grid-area: 1 / 1;
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  pointer-events: none;
+  transition: opacity .16s ease;
+}
+
+.crv-assistente-launcher .crv-assistente-awake {
+  opacity: 0;
+}
+
+.crv-assistente-launcher:is(:hover, :focus-visible, [aria-expanded="true"]) .crv-assistente-awake {
+  opacity: 1;
+}
+
+.crv-assistente-launcher:is(:hover, :focus-visible, [aria-expanded="true"]) .crv-assistente-rest {
+  opacity: 0;
+}
+
+.crv-assistente-launcher:focus-visible,
+.crv-assistente-dialog :is(button, a, textarea):focus-visible {
+  outline: 2px solid #469aee;
+  outline-offset: 3px;
+}
+
+.crv-assistente-launcher[hidden],
+.crv-assistente-dialog [hidden] {
+  display: none !important;
+}
+
+.crv-assistente-dialog {
+  --assistant-panel: #141c28;
+  --assistant-ink: #f3f7fc;
+  --assistant-muted: #b8c8db;
+  --assistant-border: #34475d;
+  --assistant-bubble: #24344a;
+  --assistant-user: #153d63;
+  --assistant-primary: #1766a8;
+  position: fixed;
+  inset: auto max(22px, env(safe-area-inset-right)) calc(68px + env(safe-area-inset-bottom)) auto;
+  width: min(410px, calc(100vw - 36px));
+  height: min(590px, calc(100dvh - 100px - env(safe-area-inset-bottom)));
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--assistant-border);
+  border-radius: 18px;
+  color: var(--assistant-ink);
+  background: var(--assistant-panel);
+  box-shadow: 0 18px 65px #060c1766;
+  font: inherit;
+}
+
+.crv-assistente-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.crv-assistente-dialog::backdrop {
+  background: rgba(5, 9, 18, .32);
+}
+
+[data-theme="light"] .crv-assistente-dialog {
+  --assistant-panel: #f9fbfe;
+  --assistant-ink: #152a40;
+  --assistant-muted: #425b74;
+  --assistant-border: #bbcde0;
+  --assistant-bubble: #e9f0f8;
+  --assistant-user: #d8ebff;
+  --assistant-primary: #1766a8;
+}
+
+[data-theme="light"] .crv-assistente-launcher {
+  background: #e6f2ff;
+}
+
+.crv-assistente-header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--assistant-border);
+}
+
+.crv-assistente-header img {
+  object-fit: contain;
+}
+
+.crv-assistente-header h2 {
+  margin: 0;
+  font-size: 1.04rem;
+}
+
+.crv-assistente-header .crv-assistente-close {
+  margin-left: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.crv-assistente-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px;
+}
+
+.crv-assistente-message {
+  width: fit-content;
+  max-width: 94%;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--assistant-bubble);
+  font-size: .92rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.crv-assistente-message[data-role="user"] {
+  margin-left: auto;
+  background: var(--assistant-user);
+}
+
+.crv-assistente-status {
+  flex: 0 0 auto;
+  padding: 4px 14px 7px;
+  color: var(--assistant-muted);
+  font-size: .84rem;
+  line-height: 1.35;
+}
+
+.crv-assistente-status.is-busy::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 100%;
+  background: #63acf4;
+  content: "";
+  animation: crv-assistente-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes crv-assistente-pulse {
+  50% { opacity: .35; }
+}
+
+.crv-assistente-actions,
+.crv-assistente-review-actions,
+.crv-assistente-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 14px 8px;
+}
+
+.crv-assistente-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.crv-assistente-dialog :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--assistant-border);
+  border-radius: 9px;
+  color: var(--assistant-ink);
+  background: transparent;
+  font: inherit;
+  font-size: .8rem;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.crv-assistente-dialog :is(button, a):hover:not(:disabled) {
+  background: var(--assistant-bubble);
+}
+
+.crv-assistente-dialog :is(button, textarea):disabled {
+  opacity: .66;
+}
+
+.crv-assistente-dialog .is-recommended {
+  border-color: #4e9ce7;
+}
+
+.crv-assistente-form {
+  align-items: stretch;
+}
+
+.crv-assistente-dialog :is(button[type="submit"], [data-whatsapp]) {
+  border-color: var(--assistant-primary);
+  color: #fff;
+  background: var(--assistant-primary);
+  font-weight: 650;
+}
+
+.crv-assistente-dialog :is(button[type="submit"], [data-whatsapp]):hover:not(:disabled) {
+  background: #145991;
+}
+
+.crv-assistente-dialog textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--assistant-border);
+  border-radius: 9px;
+  color: var(--assistant-ink);
+  background: var(--assistant-panel);
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+
+.crv-assistente-form textarea {
+  max-height: 110px;
+}
+
+.crv-assistente-dialog textarea::placeholder {
+  color: var(--assistant-muted);
+}
+
+.crv-assistente-privacy {
+  margin: 0;
+  padding: 0 14px 11px;
+  color: var(--assistant-muted);
+  font-size: .74rem;
+}
+
+.crv-assistente-review {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 14px;
+  overflow: auto;
+}
+
+.crv-assistente-review label {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.crv-assistente-review-actions {
+  flex-wrap: wrap;
+  padding: 8px 0 0;
+  justify-content: flex-end;
+}
+
+.crv-assistente-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px), (max-height: 440px) {
+  .crv-assistente-launcher:not(.crv-assistente-launcher-inline) {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(56px + env(safe-area-inset-bottom));
+    width: 56px;
+    height: 56px;
+  }
+
+  .crv-assistente-dialog {
+    inset: auto max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    width: auto;
+    height: min(570px, calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    border-radius: 16px;
+  }
+
+  .crv-assistente-dialog :is(button, a) {
+    min-height: 44px;
+  }
+
+  .crv-assistente-dialog .crv-assistente-header img {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crv-assistente-launcher img { transition: none; }
+  .crv-assistente-status.is-busy::before { animation: none; }
+}

@@ -1835,6 +1835,12 @@ crvInicializarModalUsuario();
   await crvInicializarPermissoesSistema();
   window.crvInicializarFotoPerfil?.();
 
+  if (document.querySelector(".topbar") && typeof window.HTMLDialogElement !== "undefined") {
+    const assistente = document.createElement("script");
+    assistente.src = "js/core/assistente.js?v=1";
+    document.head.append(assistente);
+  }
+
   if (
     window.crvSync &&
     typeof window.crvSync.sincronizarPendencias === "function"
