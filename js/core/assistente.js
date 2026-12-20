@@ -3,7 +3,7 @@
 
   // Preencha com a URL HTTPS do Web Service criado para o Assistente CRV PDV.
   const webService = "https://assistente-crv-pdv.onrender.com";
-  const version = "2";
+  const version = "3";
   const awakeImage = "assets/pdv_assistente.png";
   const restingImage = "assets/pdv_assistente_repouso.png";
   const supportUrl = "https://wa.me/5515997021387";
@@ -41,9 +41,9 @@
       '<img src="' + awakeImage + '" alt="" width="48" height="48">',
       '<h2 id="crvAssistenteTitle">Assistente CRV PDV</h2>',
       '<div class="crv-assistente-toolbar" role="group" aria-label="Controles da conversa">',
-      '<button type="button" data-search-toggle aria-label="Buscar na conversa" aria-controls="crvAssistenteBusca" aria-expanded="false"><span class="crv-assistente-search-icon" aria-hidden="true"></span></button>',
-      '<button type="button" data-clear-toggle aria-label="Limpar conversa" aria-controls="crvAssistenteLimpar" aria-expanded="false"><span aria-hidden="true">↺</span></button>',
-      '<button type="button" class="crv-assistente-close" aria-label="Minimizar assistente" autofocus><span aria-hidden="true">−</span></button>',
+      '<span class="crv-tooltip-alvo"><button type="button" data-search-toggle aria-label="Buscar na conversa" aria-controls="crvAssistenteBusca" aria-expanded="false"><span class="crv-assistente-search-icon" aria-hidden="true"></span></button><span class="crv-tooltip-texto" aria-hidden="true">Buscar na conversa</span></span>',
+      '<span class="crv-tooltip-alvo"><button type="button" data-clear-toggle aria-label="Limpar conversa" aria-controls="crvAssistenteLimpar" aria-expanded="false"><span aria-hidden="true">↺</span></button><span class="crv-tooltip-texto" aria-hidden="true">Limpar conversa</span></span>',
+      '<span class="crv-tooltip-alvo"><button type="button" class="crv-assistente-close" aria-label="Minimizar assistente" autofocus><span aria-hidden="true">−</span></button><span class="crv-tooltip-texto" aria-hidden="true">Minimizar assistente</span></span>',
       '</div></header>',
       '<div id="crvAssistenteBusca" class="crv-assistente-search" role="search" aria-label="Buscar na conversa" hidden>',
       '<input type="search" aria-label="Texto para buscar" placeholder="Buscar na conversa…" maxlength="100" autocomplete="off">',

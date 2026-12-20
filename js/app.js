@@ -1711,14 +1711,42 @@ crvAplicarNomeEmpresaSidebar(
 }
 
 function crvIconeClima(codigo, noite = false) {
-  if ([95, 96, 97, 99].includes(codigo)) return ["ico_tempestade.webp", "Tempestade"];
-  if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(codigo)) {
-    return ["ico_chuva.png", "Chuva"];
-  }
-  if ([0, 1].includes(codigo)) {
-    return noite ? ["ico_noite.png", "Noite de céu limpo"] : ["ico_dia.png", "Céu limpo"];
-  }
-  return noite ? ["ico_nublado_noite.webp", "Noite nublada"] : ["ico_nublado.png", "Nublado"];
+  const tempestade = "ico_tempestade.webp";
+  const chuva = "ico_chuva.png";
+  const nublado = noite ? "ico_nublado_noite.webp" : "ico_nublado.png";
+  const limpo = noite ? "ico_noite.png" : "ico_dia.png";
+  const condicoes = {
+    0: [limpo, "Céu limpo"],
+    1: [limpo, "Predominantemente limpo"],
+    2: [nublado, "Parcialmente nublado"],
+    3: [nublado, "Nublado"],
+    45: [nublado, "Neblina"],
+    48: [nublado, "Neblina com geada"],
+    51: [chuva, "Garoa fraca"],
+    53: [chuva, "Garoa moderada"],
+    55: [chuva, "Garoa intensa"],
+    56: [chuva, "Garoa congelante fraca"],
+    57: [chuva, "Garoa congelante intensa"],
+    61: [chuva, "Chuva fraca"],
+    63: [chuva, "Chuva moderada"],
+    65: [chuva, "Chuva forte"],
+    66: [chuva, "Chuva congelante fraca"],
+    67: [chuva, "Chuva congelante forte"],
+    71: [nublado, "Neve fraca"],
+    73: [nublado, "Neve moderada"],
+    75: [nublado, "Neve forte"],
+    77: [nublado, "Grãos de neve"],
+    80: [chuva, "Pancadas de chuva fracas"],
+    81: [chuva, "Pancadas de chuva moderadas"],
+    82: [chuva, "Pancadas de chuva fortes"],
+    85: [nublado, "Pancadas de neve fracas"],
+    86: [nublado, "Pancadas de neve fortes"],
+    95: [tempestade, "Tempestade"],
+    96: [tempestade, "Tempestade com granizo leve"],
+    97: [tempestade, "Tempestade forte"],
+    99: [tempestade, "Tempestade com granizo forte"]
+  };
+  return Number.isInteger(codigo) && condicoes[codigo] ? condicoes[codigo] : [nublado, "Condição indisponível"];
 }
 
 async function crvInicializarClimaTopbar() {
@@ -1742,7 +1770,13 @@ async function crvInicializarClimaTopbar() {
   popover.className = "weather-popover hidden";
   document.body.append(popover);
 
-  btn.title = "Previsão do tempo";
+  const dicaClima = document.createElement("span");
+  dicaClima.className = "crv-tooltip-texto";
+  dicaClima.setAttribute("aria-hidden", "true");
+  dicaClima.textContent = "Previsão do tempo";
+  btn.classList.add("crv-tooltip-alvo");
+  btn.removeAttribute("title");
+  btn.append(dicaClima);
   btn.setAttribute("aria-controls", popover.id);
   btn.setAttribute("aria-expanded", "false");
 
@@ -1754,6 +1788,11 @@ async function crvInicializarClimaTopbar() {
   btn.onclick = () => mostrarPrevisao(popover.classList.contains("hidden"));
   btn.addEventListener("keydown", event => {
     if (event.key === "Escape") mostrarPrevisao(false);
+  });
+  popover.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    mostrarPrevisao(false);
+    btn.focus();
   });
   document.getElementById("btnModoBalcao")?.addEventListener("click", () => mostrarPrevisao(false));
   document.addEventListener("click", event => {
@@ -1774,6 +1813,7 @@ async function crvInicializarClimaTopbar() {
     icon.src = `assets/${arquivo}`;
     temp.textContent = Number.isFinite(atual.temperature_2m) ? `${Math.round(atual.temperature_2m)}°` : "--°";
     btn.setAttribute("aria-label", `Previsão do tempo, ${condicao}, ${temp.textContent}`);
+    dicaClima.textContent = `Agora: ${condicao}`;
 
     const dias = data.daily?.time || [];
     const max = data.daily?.temperature_2m_max || [];
@@ -1789,18 +1829,21 @@ async function crvInicializarClimaTopbar() {
         });
         const [arquivoDia, condicaoDia] = crvIconeClima(codes[i]);
         return `
-          <div class="weather-day">
-            <span><img class="crv-clima-icone" src="assets/${arquivoDia}" alt="${condicaoDia}"> ${label}</span>
+          <div class="weather-day crv-tooltip-alvo" tabindex="0" aria-describedby="weatherCondition-${i}">
+            <span class="weather-day-date"><img class="crv-clima-icone" src="assets/${arquivoDia}" alt=""> ${label}</span>
             <strong>${Number.isFinite(min[i]) ? Math.round(min[i]) + "°" : "—"} / ${Number.isFinite(max[i]) ? Math.round(max[i]) + "°" : "—"}</strong>
+            <span class="crv-tooltip-texto" id="weatherCondition-${i}" role="tooltip">${condicaoDia}</span>
           </div>
         `;
       }).join("")}
+      <div class="weather-source"><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Fonte: Open-Meteo</a></div>
     `;
   } catch (err) {
     console.warn("[CRV PDV] Clima indisponível:", err.message);
     icon.src = "assets/ico_nublado.png";
     temp.textContent = "--°";
     btn.setAttribute("aria-label", "Previsão do tempo indisponível");
+    dicaClima.textContent = "Previsão do tempo indisponível";
     popover.innerHTML = '<div class="weather-popover-title">Clima indisponível</div>';
   }
 }
@@ -1837,7 +1880,7 @@ crvInicializarModalUsuario();
 
   if (document.querySelector(".topbar") && typeof window.HTMLDialogElement !== "undefined") {
     const assistente = document.createElement("script");
-    assistente.src = "js/core/assistente.js?v=2";
+    assistente.src = "js/core/assistente.js?v=3";
     document.head.append(assistente);
   }
 
