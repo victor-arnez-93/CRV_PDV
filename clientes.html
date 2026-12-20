@@ -286,6 +286,7 @@
           </select>
         </div>
         <div class="campanhas-selecao">
+          <button class="btn-ghost" id="campanhasSelecionarAutorizados" type="button">Todos autorizados</button>
           <button class="btn-ghost" id="campanhasSelecionar" type="button">Selecionar filtrados</button>
           <button class="btn-ghost" id="campanhasLimpar" type="button">Limpar seleção</button>
           <p class="campanhas-ajuda" id="campanhasContagem" role="status"></p>
@@ -300,8 +301,9 @@
         <div class="input-group">
           <label class="input-label" for="campanhasCanal">Forma de envio</label>
           <select class="input" id="campanhasCanal" aria-describedby="campanhasModoAjuda">
-            <option value="guiado">Abrir conversas no WhatsApp</option>
-            <option value="automatico">Enviar em massa no PDV por API</option>
+            <option value="" disabled>Selecione a forma de envio</option>
+            <option value="automatico">Envio em massa</option>
+            <option value="guiado">Envio manual, conversa por conversa</option>
           </select>
           <small class="campanhas-ajuda" id="campanhasModoAjuda"></small>
         </div>
@@ -348,7 +350,7 @@
     <button class="btn-ghost" type="button" id="campanhasFecharResultado" data-campanhas-fechar hidden>Fechar</button>
     <button class="btn-ghost" type="button" id="campanhasVoltar" hidden>Voltar aos dados</button>
     <button class="btn-secondary" type="button" id="campanhasRevisar">Revisar campanha</button>
-    <button class="btn-secondary" type="button" id="campanhasEnviar" hidden>Preparar conversas</button>
+    <button class="btn-secondary" type="button" id="campanhasEnviar" hidden>Enviar para todos os selecionados</button>
     <button class="btn-ghost" type="button" id="campanhasCancelarEdicao" hidden>Cancelar edição</button>
     <button class="btn-secondary" type="button" id="campanhasSalvarEdicao" hidden>Salvar edição</button>
   </div>
@@ -449,7 +451,7 @@
 <!-- JS DA PÁGINA -->
 <script src="js/clientes.js?v=campanhas-revisao"></script>
 <script src="js/core/edge-functions.js"></script>
-<script src="js/clientes-campanhas.js?v=campanhas-salvar-edicao"></script>
+<script src="js/clientes-campanhas.js?v=campanhas-envio-lote"></script>
 
 </body>
 </html>

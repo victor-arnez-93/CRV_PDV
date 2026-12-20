@@ -10,6 +10,16 @@ const modelos = {
 
 type Tipo = keyof typeof modelos;
 type Contato = { id: string; telefone: string };
+type Config = NonNullable<ReturnType<typeof configuracao>>;
+type Banco = ReturnType<typeof clienteSupabase>;
+type Conteudo = { provider: Config["provider"]; tipo: Tipo; titulo: string; detalhes: string; textoPersonalizado: string; contatos: Contato[] };
+const limiteLote = 10;
+const limiteLegado = 50;
+const limiteFila = 500;
+const tempoReserva = 60000;
+const campanhasTabela = "clientes_campanhas_whatsapp";
+const filaTabela = "clientes_campanhas_whatsapp_fila";
+
 type Resultado = {
   id: string;
   status: "pendente" | "enviando" | "aceita" | "recusada" | "incerta" | "ignorada";
@@ -58,7 +68,7 @@ function configuracao(empresa: string) {
 }
 
 async function enviarMensagem(
-  config: NonNullable<ReturnType<typeof configuracao>>,
+  config: Config,
   modelo: string,
   numero: string,
   parametros: string[],
@@ -119,29 +129,145 @@ async function enviarMensagem(
     }
     return { status: "incerta", motivo: "A Meta não confirmou a solicitação." };
   } catch {
-    return { status: "incerta", motivo: "A resposta da Meta não chegou a tempo." };
+    return { status: "incerta", motivo: "O provedor não confirmou este envio a tempo." };
+  }
+}
+
+async function lerLote(sb: Banco, empresa: string, contatos: Contato[]) {
+  const { data: clientes, error } = await sb.from("clientes")
+    .select("id,nome,telefone,whatsapp_marketing_em,whatsapp_marketing_revogado_em").eq("empresa_id", empresa)
+    .in("id", contatos.map(contato => contato.id)).abortSignal(AbortSignal.timeout(6500));
+  if (error) throw error;
+  return new Map((clientes || []).map(item => [item.id, item]));
+}
+
+async function processarLote(
+  sb: Banco, empresa: string, config: Config, conteudo: Conteudo, resultados: Resultado[],
+  gravar: (resultados: Resultado[], concluiu: boolean) => Promise<void>,
+) {
+  const lote = resultados.flatMap((item, indice) => item.status === "pendente" ? [indice] : []).slice(0, limiteLote);
+  const clientes = lote.length ? await lerLote(sb, empresa, lote.map(indice => conteudo.contatos[indice])) : new Map();
+  const envios = lote.flatMap(indice => {
+    const contato = conteudo.contatos[indice];
+    const cliente = clientes.get(contato.id);
+    if (!cliente?.whatsapp_marketing_em || cliente.whatsapp_marketing_revogado_em
+        || telefoneWhatsapp(cliente.telefone) !== contato.telefone) {
+      resultados[indice] = { id: contato.id, status: "ignorada", motivo: "Telefone ou autorização mudou." };
+      return [];
+    }
+    resultados[indice] = { id: contato.id, status: "enviando" };
+    const nome = String(cliente.nome || "").trim().split(/\s+/)[0].slice(0, 60) || "cliente";
+    return [{ contato, nome, indice }];
+  });
+  if (envios.length) await gravar(resultados, false);
+
+  await Promise.all(envios.map(async ({ contato, nome, indice }) => {
+    const textoLivre = config.provider === "evolution"
+      ? conteudo.textoPersonalizado.replace(/\{nome\}/gi, () => nome) : undefined;
+    const resultado = await enviarMensagem(config, modelos[conteudo.tipo], contato.telefone,
+      [nome, conteudo.titulo, conteudo.detalhes], textoLivre);
+    resultados[indice] = { id: contato.id, ...resultado };
+  }));
+
+  const concluiu = resultados.every(item => !["pendente", "enviando"].includes(item.status));
+  await gravar(resultados, concluiu);
+  return concluiu;
+}
+
+function progresso(resultados: Resultado[], concluiu: boolean, ocupado = false) {
+  return resposta({ codigo: concluiu ? "concluida" : "processando", resultados, ocupado });
+}
+
+async function proximoLote(sb: Banco, admin: Banco, config: Config | null, empresa: string, usuario: string, id: string) {
+  const consulta = sb.from(campanhasTabela).select("resultados,concluido_em")
+    .eq("empresa_id", empresa).eq("usuario_id", usuario).eq("id", id);
+  const { data: campanha, error } = await consulta.maybeSingle();
+  if (error) return resposta({ codigo: "indisponivel" }, 503);
+  if (!campanha) return resposta({ codigo: "campanha_nao_encontrada" }, 404);
+  if (campanha.concluido_em) return progresso(campanha.resultados, true);
+  if (!config) return resposta({ codigo: "nao_configurado" });
+
+  const reserva = crypto.randomUUID();
+  const agora = new Date();
+  const prazo = new Date(agora.getTime() + tempoReserva).toISOString();
+  const escopoFila = () => admin.from(filaTabela);
+  const { data: fila, error: erroFila } = await escopoFila()
+    .update({ reserva, reserva_ate: prazo }).eq("empresa_id", empresa).eq("campanha_id", id)
+    .or(`reserva_ate.is.null,reserva_ate.lt.${agora.toISOString()}`).select("payload")
+    .abortSignal(AbortSignal.timeout(6500)).maybeSingle();
+  if (erroFila) return resposta({ codigo: "indisponivel" }, 503);
+  if (!fila) {
+    const { data: ativa } = await escopoFila().select("campanha_id")
+      .eq("empresa_id", empresa).eq("campanha_id", id).maybeSingle();
+    if (ativa) return progresso(campanha.resultados, false, true);
+    const { data: atual } = await consulta.maybeSingle();
+    return atual?.concluido_em ? progresso(atual.resultados, true)
+      : resposta({ codigo: "fila_indisponivel", resultados: campanha.resultados });
+  }
+  const liberar = async () => {
+    await escopoFila().update({ reserva: null, reserva_ate: null }).eq("empresa_id", empresa)
+      .eq("campanha_id", id).eq("reserva", reserva).abortSignal(AbortSignal.timeout(6500));
+  };
+  try {
+    const { data: atualizada, error: erroAtualizada } = await consulta.abortSignal(AbortSignal.timeout(6500)).single();
+    if (erroAtualizada || !atualizada) throw erroAtualizada || new Error("Campanha não encontrada.");
+    const conteudo = fila.payload as Conteudo;
+    if (conteudo.provider !== config.provider) {
+      return resposta({ codigo: "provedor_alterado" });
+    }
+    if (!Object.hasOwn(modelos, conteudo.tipo) || (conteudo.tipo === "outro" && !config.outroHabilitado)) {
+      return resposta({ codigo: "modelo_nao_configurado" });
+    }
+    const resultados: Resultado[] = atualizada.resultados.map((item: Resultado) => item.status === "enviando"
+      ? { ...item, status: "incerta", motivo: "O envio anterior não foi confirmado." }
+      : item);
+    const gravar = async (dados: Resultado[], concluiu: boolean) => {
+      const { error: falha } = await admin.from(campanhasTabela)
+        .update({ resultados: dados, concluido_em: concluiu ? new Date().toISOString() : null })
+        .eq("empresa_id", empresa).eq("id", id).eq("usuario_id", usuario)
+        .abortSignal(AbortSignal.timeout(6500));
+      if (falha) throw falha;
+    };
+    const concluiu = await processarLote(sb, empresa, config, conteudo, resultados, gravar);
+    if (concluiu) {
+      await escopoFila().delete().eq("empresa_id", empresa).eq("campanha_id", id).eq("reserva", reserva)
+        .abortSignal(AbortSignal.timeout(6500));
+    }
+    return progresso(resultados, concluiu);
+  } finally {
+    await liberar();
   }
 }
 
 servir(async ({ sb, usuario, empresa, body }) => {
   const config = configuracao(empresa);
+  const admin = clienteSupabase(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   if (body.acao === "config") {
-    const { error } = await sb.from("clientes_campanhas_whatsapp").select("id").limit(1);
+    const { error } = await sb.from(campanhasTabela).select("id").limit(1);
+    const { error: erroFila } = await admin.from(filaTabela).select("campanha_id").limit(1);
     return resposta({
       codigo: error ? "migracao_pendente" : config ? "habilitado" : "nao_configurado",
       outroHabilitado: config?.outroHabilitado === true,
       provider: config?.provider || null,
+      fila: !erroFila,
+      limite: erroFila ? limiteLegado : limiteFila,
     });
   }
 
-  const tipo = body.tipo as Tipo;
   const id = body.id;
+  if (body.acao === "processar") {
+    return uuid(id) ? proximoLote(sb, admin, config, empresa, usuario.id, id) : resposta({ codigo: "dados" }, 400);
+  }
+
+  const tipo = body.tipo as Tipo;
   const titulo = texto(body.titulo, 100);
   const detalhes = texto(body.detalhes, 300);
   const senha = body.senha;
-  if (body.acao !== "enviar" || !uuid(id) || typeof tipo !== "string" || !Object.hasOwn(modelos, tipo)
+  const usaFila = body.acao === "enfileirar";
+  if ((!usaFila && body.acao !== "enviar") || !uuid(id) || typeof tipo !== "string" || !Object.hasOwn(modelos, tipo)
     || !titulo || !detalhes || typeof senha !== "string" || !senha || senha.length > 512
-    || !Array.isArray(body.contatos) || body.contatos.length < 1 || body.contatos.length > 500) {
+    || !Array.isArray(body.contatos) || body.contatos.length < 1
+    || body.contatos.length > (usaFila ? limiteFila : limiteLegado)) {
     return resposta({ codigo: "dados" }, 400);
   }
 
@@ -166,67 +292,36 @@ servir(async ({ sb, usuario, empresa, body }) => {
   }
   await confirmacao.auth.signOut({ scope: "local" });
 
-  // A reserva é feita antes de chamar a Meta. Repetir o ID apenas consulta o processamento original.
-  const admin = clienteSupabase(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const textoInformado = typeof body.textoPersonalizado === "string" ? body.textoPersonalizado.trim() : "";
+  const textoPadrao = `Olá, {nome}!\n\n${titulo}\n${detalhes}\n\nResponda SAIR se não quiser mais receber nossas novidades.`;
+  const conteudo = {
+    provider: config.provider, tipo, titulo, detalhes, contatos,
+    textoPersonalizado: config.provider === "evolution" && textoInformado.length <= 1000 && textoInformado
+      ? textoInformado : textoPadrao,
+  };
   const resultados: Resultado[] = contatos.map(contato => ({ id: contato.id, status: "pendente" }));
-  const { error: erroReserva } = await admin.from("clientes_campanhas_whatsapp")
+  if (usaFila) {
+    const { data: criada, error: erroFila } = await admin.rpc("crv_enfileirar_campanha_whatsapp", {
+      p_empresa: empresa, p_campanha: id, p_usuario: usuario.id, p_tipo: tipo,
+      p_payload: conteudo, p_resultados: resultados,
+    });
+    if (erroFila?.code === "PGRST202") return resposta({ codigo: "migracao_pendente" });
+    if (erroFila) return resposta({ codigo: "indisponivel" }, 503);
+    return criada ? resposta({ codigo: "fila_criada", resultados }) : resposta({ codigo: "campanha_existente" });
+  }
+
+  const { error: erroReserva } = await admin.from(campanhasTabela)
     .insert({ empresa_id: empresa, id, usuario_id: usuario.id, tipo, total: contatos.length, resultados });
   if (erroReserva?.code === "23505") return resposta({ codigo: "campanha_existente" });
   if (erroReserva) return resposta({ codigo: "indisponivel" }, 503);
-
-  const atualizarCampanha = async (concluir = false) => {
-    const { error: erroGravacao } = await admin.from("clientes_campanhas_whatsapp")
-      .update({ resultados, concluido_em: concluir ? new Date().toISOString() : null })
-      .eq("id", id).eq("empresa_id", empresa).eq("usuario_id", usuario.id);
-    if (erroGravacao) throw new Error("Falha no registro da campanha");
+  const gravar = async (dados: Resultado[], concluiu: boolean) => {
+    const { error: erro } = await admin.from(campanhasTabela)
+      .update({ resultados: dados, concluido_em: concluiu ? new Date().toISOString() : null })
+      .eq("empresa_id", empresa).eq("id", id).eq("usuario_id", usuario.id);
+    if (erro) throw erro;
   };
-
-  for (let inicio = 0; inicio < contatos.length; inicio += 5) {
-    const lote = contatos.slice(inicio, inicio + 5);
-    const { data: clientes, error: erroLeitura } = await sb.from("clientes")
-      .select("id,nome,telefone,whatsapp_marketing_em").eq("empresa_id", empresa)
-      .in("id", lote.map(contato => contato.id));
-    if (erroLeitura) return resposta({ codigo: "parcial" });
-
-    const envios = lote.flatMap((contato, indice) => {
-      const cliente = clientes?.find(item => item.id === contato.id);
-      const posicao = inicio + indice;
-      if (!cliente?.whatsapp_marketing_em || telefoneWhatsapp(cliente.telefone) !== contato.telefone) {
-        resultados[posicao] = { id: contato.id, status: "ignorada", motivo: "Telefone ou autorização mudou." };
-        return [];
-      }
-      const nome = String(cliente.nome || "").trim().split(/\s+/)[0].slice(0, 60) || "cliente";
-      resultados[posicao] = { id: contato.id, status: "enviando" };
-      return [{ contato, posicao, nome }];
-    });
-    await atualizarCampanha();
-
-    await Promise.all(envios.map(async ({ contato, posicao, nome }) => {
-      let textoLivre: string | undefined;
-      if (config.provider === "evolution") {
-        const mensagens = {
-          promocao: "Temos uma promoção para você.",
-          campeonato: "As inscrições para o nosso campeonato estão abertas.",
-          evento: "Você é nosso convidado para o próximo evento.",
-          show: "Tem show na nossa programação.",
-          outro: "Temos uma novidade para compartilhar.",
-        };
-        const personalizado = typeof body.textoPersonalizado === "string"
-          ? body.textoPersonalizado
-          : `Olá, {nome}! ${mensagens[tipo]}\n\nAssunto: ${titulo}\nDetalhes: ${detalhes}\n\nResponda SAIR se não quiser mais receber nossas novidades.`;
-        textoLivre = personalizado.replace(/\{nome\}/gi, nome);
-      }
-      const resultado = await enviarMensagem(
-        config,
-        modelos[tipo],
-        contato.telefone,
-        [nome, titulo, detalhes],
-        textoLivre,
-      );
-      resultados[posicao] = { id: contato.id, ...resultado };
-    }));
-    await atualizarCampanha(inicio + lote.length === contatos.length);
+  while (!await processarLote(sb, empresa, config, conteudo, resultados, gravar)) {
+    // O fluxo legado completa a campanha na requisição original.
   }
-
-  return resposta({ codigo: "concluida", resultados });
+  return progresso(resultados, true);
 });

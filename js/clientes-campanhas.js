@@ -2,8 +2,6 @@
   const campo = id => document.getElementById(id);
   const dialogo = campo("campanhasWhatsApp");
   const botaoAbrir = campo("btnCampanhasWhatsApp");
-  const limiteAutomaticoMeta = 50;
-  const limiteAutomaticoEvolution = 500;
   const saudacao = "Olá, {nome}!";
   const tipos = {
     promocao: {
@@ -45,7 +43,7 @@
   const situacoes = {
     pendente: "Aguarda processamento",
     enviando: "Envio ainda sem confirmação",
-    aceita: "Aceita pela Meta",
+    aceita: "Aceita pelo provedor",
     recusada: "Recusada",
     incerta: "Sem confirmação",
     ignorada: "Ignorada"
@@ -61,6 +59,9 @@
   let etapa = "edicao";
   let abertura = 0;
   let processando = false;
+  let acompanhando = false;
+  let timerFila;
+  let rodadaFila = 0;
   let destinos = [];
   let rascunho = null;
   let integracao = { codigo: "consultando" };
@@ -89,7 +90,7 @@
   }
 
   function atualizarUltimo() {
-    campo("campanhasUltimo").hidden = processando || etapa === "revisao" || !sessionStorage.getItem(chaveCampanha());
+    campo("campanhasUltimo").hidden = processando || acompanhando || etapa === "revisao" || !sessionStorage.getItem(chaveCampanha());
   }
 
   function mudarEtapa(destino) {
@@ -139,6 +140,10 @@
     campo("campanhasContagem").textContent = `${selecionados.size} selecionado(s) · ${pendentes} a confirmar · ${visiveis.length} no filtro`;
     campo("campanhasLimpar").disabled = selecionados.size === 0;
     campo("campanhasRevisar").disabled = selecionados.size === 0;
+    const faltaAutorizado = destinos.some(cliente =>
+      cliente.estado === "autorizado" && selecionados.get(cliente.numero)?.estado !== "autorizado");
+    campo("campanhasSelecionarAutorizados").disabled = !faltaAutorizado &&
+      ![...selecionados.values()].some(cliente => cliente.estado === "pendente");
     campo("campanhasSelecionar").disabled = !visiveis.some(cliente => selecionavel(cliente) && !selecionados.has(cliente.numero));
     campo("campanhasDestinatarios").querySelectorAll("input").forEach(input => {
       const numero = input.dataset.numero;
@@ -213,7 +218,20 @@
       if (!contextoAtual(versao)) return;
       integracao = { codigo: "sem_resposta" };
     }
-    if (etapa === "revisao" && !processando) atualizarCanal();
+    if (etapa === "revisao" && !processando) atualizarCanal({ escolherAutomatico: true });
+  }
+
+  async function localizarUltimo(versao, empresaAberta) {
+    if (sessionStorage.getItem(chaveCampanha())) return;
+    try {
+      const { data } = await sb.from("clientes_campanhas_whatsapp").select("id")
+        .eq("empresa_id", empresaAberta).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+      if (!contextoAtual(versao) || !data?.id || sessionStorage.getItem(chaveCampanha())) return;
+      sessionStorage.setItem(chaveCampanha(), data.id);
+      atualizarUltimo();
+    } catch {
+      // A campanha atual pode ser criada mesmo sem o histórico dos disparos.
+    }
   }
 
   async function abrir() {
@@ -230,6 +248,7 @@
     destinos = [];
     selecionados.clear();
     rascunho = null;
+    campo("campanhasUltimo").textContent = "Consultar último disparo";
     campo("campanhasTipo").value = "promocao";
     campo("campanhasFiltro").value = "todos";
     for (const id of ["campanhasAssunto", "campanhasDetalhes", "campanhasBusca", "campanhasSenha"]) campo(id).value = "";
@@ -241,6 +260,7 @@
     aviso("Carregando clientes…");
     dialogo.showModal();
     void consultarIntegracao(versao, empresaAberta);
+    void localizarUltimo(versao, empresaAberta);
 
     await carregarClientes();
     if (!contextoAtual(versao)) return;
@@ -255,9 +275,13 @@
   }
 
   function indisponibilidadeAutomatica() {
-    const limite = integracao.provider === "evolution" ? limiteAutomaticoEvolution : limiteAutomaticoMeta;
-    if (rascunho.clientes.length > limite) return `O envio automático aceita até ${limite} contatos por disparo.`;
     if (integracao.codigo !== "habilitado") return motivoIntegracao();
+    const limite = integracao.limite || 50;
+    if (rascunho.clientes.length > limite) {
+      return integracao.fila
+        ? `O envio em massa aceita até ${limite} contatos por campanha.`
+        : `Esta instalação aceita ${limite} contatos por campanha. A atualização do envio em lotes amplia esse limite.`;
+    }
     if (rascunho.tipo === "outro" && !integracao.outroHabilitado) {
       return "Para envio em lote de Outro, habilite o modelo personalizado na Meta.";
     }
@@ -339,28 +363,26 @@
     mostrarEditor(false);
   }
 
-  function atualizarCanal() {
+  function atualizarCanal({ escolherAutomatico = false } = {}) {
     const motivo = indisponibilidadeAutomatica();
     const canal = campo("campanhasCanal");
-    const opcaoAutomatica = canal.querySelector('[value="automatico"]');
-    if (opcaoAutomatica) {
-      opcaoAutomatica.textContent = integracao.provider === "evolution"
-        ? "Enviar em massa no PDV pela Evolution API"
-        : "Enviar em massa no PDV pela API da Meta";
-    }
     canal.querySelector('[value="automatico"]').disabled = Boolean(motivo);
-    if (motivo && canal.value === "automatico") canal.value = "guiado";
+    if (motivo && canal.value === "automatico") canal.value = "";
+    if (escolherAutomatico && !motivo && !canal.value) canal.value = "automatico";
     const automatico = canal.value === "automatico";
+    const manual = canal.value === "guiado";
     campo("campanhasGrupoSenha").hidden = !automatico;
     if (!automatico) campo("campanhasSenha").value = "";
-    const usaModeloMeta = automatico && integracao.provider !== "evolution";
-    campo("campanhasEditarMensagem").hidden = usaModeloMeta;
+    campo("campanhasEditarMensagem").hidden = automatico && integracao.provider !== "evolution";
     campo("campanhasModoAjuda").textContent = automatico
       ? (integracao.provider === "evolution"
-        ? "O PDV envia pela instância Evolution conectada ao WhatsApp. Disparos não autorizados podem bloquear o número."
-        : "O disparo usa o modelo aprovado na Meta. A Meta cobra pelas mensagens de campanha entregues.")
-      : "O PDV prepara os textos para você enviar nas conversas do WhatsApp.";
-    campo("campanhasEnviar").textContent = automatico ? "Confirmar disparo" : "Preparar conversas";
+        ? "O PDV envia a mensagem para os contatos selecionados pela instância conectada."
+        : "O PDV usa o modelo aprovado na Meta e envia para os selecionados. A Meta cobra por mensagens de campanha entregues.")
+      : manual
+        ? "Você vai abrir e enviar cada conversa individualmente."
+        : motivo || "Escolha como você quer enviar a campanha.";
+    campo("campanhasEnviar").disabled = !canal.value;
+    campo("campanhasEnviar").textContent = manual ? "Preparar envio manual" : "Enviar para todos os selecionados";
     atualizarPrevia();
   }
 
@@ -389,10 +411,10 @@
     campo("campanhasGrupoAutorizacao").hidden = !pendentes.length;
     campo("campanhasPendentes").hidden = !pendentes.length;
     campo("campanhasPendentes").textContent = pendentes.map(cliente => `${cliente.nome} · ${cliente.telefone}`).join(" | ");
-    campo("campanhasCanal").value = "guiado";
+    campo("campanhasCanal").value = "";
     campo("campanhasSenha").value = "";
     mostrarEditor(false, false);
-    atualizarCanal();
+    atualizarCanal({ escolherAutomatico: true });
     aviso("");
     mudarEtapa("revisao");
     campo("campanhasClientePrevia").focus();
@@ -443,12 +465,17 @@
   }
 
   function mostrarResultados(resultados, concluido) {
-    mudarEtapa("resultado");
+    const rolando = etapa === "resultado";
+    const corpo = dialogo.querySelector(".campanhas-corpo");
+    const rolagem = rolando ? corpo.scrollTop : 0;
+    if (!rolando) mudarEtapa("resultado");
     const contar = status => resultados.filter(item => status.includes(item.status)).length;
+    const pendentes = contar(["pendente", "enviando"]);
     campo("campanhasResumoResultado").textContent = resultados.length
-      ? `${contar(["aceita"])} aceita(s) pela Meta · ${contar(["recusada"])} recusada(s) · ${contar(["ignorada"])} ignorada(s) · ${contar(["pendente", "enviando", "incerta"])} sem confirmação`
+      ? `${contar(["aceita"])} aceitas pelo provedor · ${contar(["recusada"])} recusadas · ${contar(["ignorada"])} ignoradas · ${pendentes} pendentes · ${contar(["incerta"])} sem confirmação`
       : "Aguardando o registro dos destinatários.";
     const lista = campo("campanhasListaResultado");
+    const posicao = lista.scrollTop;
     lista.replaceChildren();
     for (const resultado of resultados) {
       const cliente = clientes.find(item => item.id === resultado.id);
@@ -457,14 +484,74 @@
       linha.append(detalheContato(cliente, resultado.motivo || situacoes[resultado.status] || "Estado desconhecido"));
       lista.append(linha);
     }
+    corpo.scrollTop = rolagem;
+    lista.scrollTop = posicao;
     aviso(concluido
-      ? "A Meta processou o disparo. O WhatsApp confirma a entrega aos clientes."
-      : "Disparo sem confirmação final. Consulte o último disparo para atualizar o status.");
+      ? "A campanha foi processada. O aceite do provedor ainda não confirma a entrega."
+      : acompanhando
+        ? "Enviando em lotes. Se você fechar, poderá retomar pelo último disparo."
+        : "Consulte o último disparo para verificar o andamento.");
+  }
+
+  function pararFila() {
+    clearTimeout(timerFila);
+    rodadaFila++;
+    acompanhando = false;
+    atualizarUltimo();
+  }
+
+  function acompanharFila(versao, id) {
+    pararFila();
+    acompanhando = true;
+    atualizarUltimo();
+    const rodada = rodadaFila;
+
+    async function processar() {
+      if (!contextoAtual(versao) || rodada !== rodadaFila) return;
+      try {
+        const { data, error } = await sb.functions.invoke("campanhas-whatsapp", {
+          body: { acao: "processar", id, empresaId: empresa },
+          signal: AbortSignal.timeout(40000)
+        });
+        if (!contextoAtual(versao) || rodada !== rodadaFila) return;
+        if (error) throw error;
+        if (data?.codigo === "concluida") {
+          pararFila();
+          mostrarResultados(data.resultados, true);
+          campo("campanhasUltimo").textContent = "Consultar último disparo";
+          return;
+        }
+        if (data?.codigo === "fila_indisponivel") {
+          pararFila();
+          mostrarResultados(data.resultados || [], false);
+          aviso("Esse disparo não está na fila. Confira os resultados antes de criar outro.");
+          return;
+        }
+        if (data?.codigo !== "processando") {
+          pararFila();
+          const motivos = {
+            modelo_nao_configurado: "Habilite o modelo desta campanha para retomar o disparo.",
+            provedor_alterado: "O provedor desta campanha mudou. Restaure a configuração do envio original para retomar."
+          };
+          aviso(motivos[data?.codigo] || "O envio está pausado. Revise a integração e tente retomar.");
+          campo("campanhasUltimo").textContent = "Retomar último disparo";
+          return;
+        }
+        mostrarResultados(data.resultados || [], false);
+        timerFila = setTimeout(processar, data.ocupado ? 2500 : 400);
+      } catch {
+        if (!contextoAtual(versao) || rodada !== rodadaFila) return;
+        pararFila();
+        campo("campanhasUltimo").textContent = "Retomar último disparo";
+        aviso("A conexão foi interrompida. Retome o último disparo para continuar com os pendentes.");
+      }
+    }
+    timerFila = setTimeout(processar, 0);
   }
 
   async function consultarUltimo() {
     const id = sessionStorage.getItem(chaveCampanha());
-    if (!contextoAtual() || !id || processando) return;
+    if (!contextoAtual() || !id || processando || acompanhando) return;
     const versao = abertura;
     aviso("Consultando o último disparo…");
     try {
@@ -472,9 +559,10 @@
         .select("resultados,concluido_em").eq("empresa_id", empresa).eq("id", id).maybeSingle();
       if (!contextoAtual(versao)) return;
       if (error || !data) {
-        aviso("O último disparo ainda não apareceu. Aguarde e consulte novamente.");
+        aviso("Não foi possível localizar o último disparo.");
         return;
       }
+      if (!data.concluido_em && integracao.fila) acompanharFila(versao, id);
       mostrarResultados(data.resultados, Boolean(data.concluido_em));
     } catch {
       if (contextoAtual(versao)) aviso("Não foi possível consultar o último disparo.");
@@ -493,9 +581,10 @@
     const versao = abertura;
     try {
       const { data, error } = await sb.from("clientes")
-        .select("id,nome,telefone,whatsapp_marketing_em").eq("empresa_id", empresa).eq("id", cliente.id).maybeSingle();
+        .select("id,nome,telefone,whatsapp_marketing_em,whatsapp_marketing_revogado_em")
+        .eq("empresa_id", empresa).eq("id", cliente.id).maybeSingle();
       if (error || !contextoAtual(versao) || etapa !== "guiado" || !data?.whatsapp_marketing_em
-        || normalizarWhatsAppCliente(data.telefone) !== cliente.numero) {
+        || data.whatsapp_marketing_revogado_em || normalizarWhatsAppCliente(data.telefone) !== cliente.numero) {
         aba.close();
         if (contextoAtual(versao)) aviso("O telefone ou a autorização deste cliente mudou. Confira o cadastro.");
         return;
@@ -513,8 +602,8 @@
 
   function mostrarConversas() {
     mudarEtapa("guiado");
-    aviso("");
-    campo("campanhasResumoResultado").textContent = `${rascunho.clientes.length} conversa(s) pronta(s). Abra cada uma e envie a mensagem no WhatsApp.`;
+    aviso("Modo manual. Para disparar a campanha inteira, use Envio em massa na revisão.");
+    campo("campanhasResumoResultado").textContent = `${rascunho.clientes.length} conversa(s) pronta(s) para envio individual.`;
     const lista = campo("campanhasListaResultado");
     lista.replaceChildren();
     for (const cliente of rascunho.clientes) {
@@ -542,7 +631,7 @@
     try {
       const { data, error } = await sb.functions.invoke("campanhas-whatsapp", {
         body: {
-          acao: "enviar", id: rascunho.id, empresaId: empresa, senha, tipo: rascunho.tipo,
+          acao: integracao.fila ? "enfileirar" : "enviar", id: rascunho.id, empresaId: empresa, senha, tipo: rascunho.tipo,
           titulo: rascunho.titulo, detalhes: textoNormalizado(rascunho.detalhes),
           textoPersonalizado: integracao.provider === "evolution" ? textoDaCampanha(true) : null,
           contatos: rascunho.clientes.map(cliente => ({ id: cliente.id, telefone: cliente.numero }))
@@ -553,11 +642,14 @@
       if (!contextoAtual(versao)) return;
       if (codigo === "concluida") {
         mostrarResultados(data.resultados, true);
+      } else if (integracao.fila && ["fila_criada", "campanha_existente"].includes(codigo)) {
+        acompanharFila(versao, rascunho.id);
+        mostrarResultados(data.resultados || [], false);
       } else if (codigo === "confirmacao_invalida") {
         restaurarUltimo();
         aviso("A senha da conta principal não foi confirmada. Tente novamente.");
         campo("campanhasSenha").focus();
-      } else if (["funcao_nao_publicada", "nao_configurado", "modelo_nao_configurado", "sessao", "acesso"].includes(codigo)) {
+      } else if (["funcao_nao_publicada", "nao_configurado", "migracao_pendente", "modelo_nao_configurado", "sessao", "acesso"].includes(codigo)) {
         restaurarUltimo();
         if (codigo === "modelo_nao_configurado") integracao.outroHabilitado = false;
         else integracao = { codigo };
@@ -572,7 +664,8 @@
   }
 
   async function confirmar() {
-    if (!contextoAtual() || etapa !== "revisao" || processando || !campo("campanhasEditorMensagem").hidden) return;
+    if (!contextoAtual() || etapa !== "revisao" || processando || !campo("campanhasEditorMensagem").hidden
+        || !campo("campanhasCanal").value) return;
     if (rascunho.clientes.some(cliente => cliente.estado === "pendente") && !campo("campanhasAutorizar").checked) {
       aviso("Confirme a autorização dos contatos indicados ou volte aos dados para retirar esses clientes da seleção.");
       campo("campanhasAutorizar").focus();
@@ -609,6 +702,7 @@
     } finally {
       processando = false;
       travar.forEach(item => { item.disabled = false; });
+      if (etapa === "revisao") atualizarCanal();
       atualizarUltimo();
       atualizarAcesso();
     }
@@ -626,6 +720,16 @@
     if (campo("campanhasFiltro").value === "selecionados") renderizarDestinatarios();
     else atualizarSelecao();
   });
+  campo("campanhasSelecionarAutorizados").addEventListener("click", () => {
+    selecionados.clear();
+    for (const cliente of destinos) {
+      if (cliente.estado === "autorizado" && !selecionados.has(cliente.numero)) {
+        selecionados.set(cliente.numero, cliente);
+      }
+    }
+    if (campo("campanhasFiltro").value === "selecionados") renderizarDestinatarios();
+    else atualizarSelecao();
+  });
   campo("campanhasSelecionar").addEventListener("click", () => {
     const elegiveis = filtrados().filter(selecionavel)
       .sort((a, b) => Number(b.estado === "autorizado") - Number(a.estado === "autorizado"));
@@ -640,7 +744,7 @@
   });
   campo("campanhasRevisar").addEventListener("click", revisar);
   campo("campanhasClientePrevia").addEventListener("change", atualizarPrevia);
-  campo("campanhasCanal").addEventListener("change", atualizarCanal);
+  campo("campanhasCanal").addEventListener("change", () => atualizarCanal());
   campo("campanhasEditarMensagem").addEventListener("click", () => {
     aviso("");
     mostrarEditor(true);
@@ -676,7 +780,10 @@
       mostrarEditor(false);
     }
   });
-  dialogo.addEventListener("close", () => { campo("campanhasSenha").value = ""; });
+  dialogo.addEventListener("close", () => {
+    pararFila();
+    campo("campanhasSenha").value = "";
+  });
   document.addEventListener("crv:operador-alterado", atualizarAcesso);
   document.addEventListener("crv:supabase-status", atualizarAcesso);
   aguardarContextoClientes().then(atualizarAcesso);
