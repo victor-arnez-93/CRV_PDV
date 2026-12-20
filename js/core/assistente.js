@@ -2,7 +2,7 @@
   "use strict";
 
   // Preencha com a URL HTTPS do Web Service criado para o Assistente CRV PDV.
-  const webService = "";
+  const webService = "https://assistente-crv-pdv.onrender.com";
   const version = "1";
   const awakeImage = "assets/pdv_assistente.png";
   const restingImage = "assets/pdv_assistente_repouso.png";
