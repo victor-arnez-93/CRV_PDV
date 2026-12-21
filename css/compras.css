@@ -1,0 +1,84 @@
+.compras-page [hidden],
+.compras-dialog:not([open]) {
+  display: none !important;
+}
+
+.compras-nota {
+  margin: 0;
+  padding: 12px 24px;
+  color: var(--text-muted);
+  font-size: .75rem;
+}
+
+.compras-navegacao,
+.compras-periodo-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+#compraDataSelecionada {
+  margin-inline: 6px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.compras-periodo-form { align-items: end; }
+.compras-periodo-form .input-group { margin: 0; min-width: 0; }
+.compras-periodo-form p { flex-basis: 100%; }
+.compras-periodo-form p:empty { display: none; }
+.compras-fornecedor { width: min(225px, 100%); height: 40px; }
+
+.compras-page .vendas-table th:nth-child(5),
+.compras-page .vendas-table td:nth-child(5) {
+  display: table-cell;
+}
+
+.compras-page .table-empty svg { display: block; margin: 0 auto 8px; color: var(--text-primary); }
+.compras-page .table-empty { cursor: default; }
+.compras-page .venda-total { white-space: nowrap; }
+.compras-page .vendas-scroll-area { overflow-x: auto; }
+.compras-page .vendas-scroll-area tr[data-compra-id] td { border-bottom: 1px solid var(--border); }
+.compras-tabela-acoes { display: flex; justify-content: center; padding: 10px; border-top: 1px solid var(--border); }
+
+.compras-dialog {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+}
+.compras-dialog .modal { max-height: min(82dvh, 720px); overflow: auto; }
+.compras-dialog .modal-footer a { text-decoration: none; }
+.compras-dialog .compras-fechar { padding: 6px; }
+.compras-dialog .detalhe-row > :last-child { text-align: right; overflow-wrap: anywhere; }
+.compras-produtos { max-height: min(340px, 44dvh); overflow-y: auto; }
+.compras-produtos a { color: var(--text-primary); text-decoration: none; }
+.compras-produtos a:hover { color: var(--crv-orange); }
+#compraProdutoStatus:empty { display: none; }
+#compraProdutoStatus { color: var(--text-muted); font-size: .83rem; }
+
+.compras-page :is(.filtro-btn, .btn-ver):focus-visible {
+  outline: 2px solid var(--crv-orange);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .compras-nota { padding: 6px 0 12px; }
+  .compras-page .compras-navegacao .filtro-btn,
+  .compras-page .compras-periodo-form .filtro-btn,
+  .compras-page .vendas-filtros .filtro-btn {
+    min-width: 0;
+    margin: 0;
+    padding-inline: 9px;
+  }
+  .compras-navegacao, .compras-periodo-form { gap: 5px; }
+  #compraDataSelecionada { flex-basis: 100%; margin: 4px 0; }
+  #compraAcaoCadastro { align-self: center; }
+  .compras-page .vendas-filtros .filtros-right { flex-direction: row; justify-content: center; }
+  .compras-page .vendas-table { min-width: 750px; }
+  .compras-dialog .modal-footer a { max-width: 100%; }
+}

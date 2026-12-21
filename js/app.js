@@ -319,7 +319,7 @@ function crvModuloPorHref(href) {
   if (texto.includes("comandas")) return "comandas";
   if (texto.includes("agenda")) return "agenda";
   if (texto.includes("vendas")) return "vendas";
-  if (texto.includes("produtos") || texto.includes("fornecedores")) return "produtos";
+  if (texto.includes("produtos") || texto.includes("fornecedores") || texto.includes("compras")) return "produtos";
   if (texto.includes("clientes")) return "clientes";
   if (texto.includes("relatorios")) return "relatorios";
   if (texto.includes("configuracoes")) return "configuracoes";
@@ -840,7 +840,7 @@ function crvInicializarTema() {
   });
 }
 
-function crvCriarRotuloSidebar(titulo, itens) {
+function crvCriarRotuloSidebar(titulo, itens, rotaPreferencias = itens[0].getAttribute("href")) {
   if (itens.length < 2) {
     const label = document.createElement("span");
     label.className = "nav-section-label";
@@ -848,7 +848,7 @@ function crvCriarRotuloSidebar(titulo, itens) {
     return label;
   }
 
-  const chave = "crv-menu-" + itens[0].getAttribute("href").replace(".html", "");
+  const chave = "crv-menu-" + rotaPreferencias.replace(".html", "");
   const botao = document.createElement("button");
   botao.type = "button";
   botao.className = "nav-section-label nav-section-toggle";
@@ -894,7 +894,8 @@ function crvOrganizarSidebarPorSecoes() {
     },
     {
       titulo: "Gestão",
-      rotas: ["vendas.html", "relatorios.html"]
+      rotas: ["compras.html", "vendas.html", "relatorios.html"],
+      rotaPreferencias: "vendas.html"
     },
     {
       titulo: "Sistema",
@@ -902,8 +903,14 @@ function crvOrganizarSidebarPorSecoes() {
     }
   ];
 
-  if (!nav.querySelector('[href="fornecedores.html"]')) {
-    nav.insertAdjacentHTML("beforeend", '<a href="fornecedores.html" class="nav-item"><i data-lucide="truck" class="nav-icon"></i>Fornecedores</a>');
+  const novosLinks = [
+    ["fornecedores.html", "truck", "Fornecedores"],
+    ["compras.html", "shopping-bag", "Compras"]
+  ].filter(([rota]) => !nav.querySelector(`[href="${rota}"]`));
+  if (novosLinks.length) {
+    nav.insertAdjacentHTML("beforeend", novosLinks.map(([rota, icone, rotulo]) =>
+      `<a href="${rota}" class="nav-item"><i data-lucide="${icone}" class="nav-icon"></i>${rotulo}</a>`
+    ).join(""));
     window.lucide?.createIcons();
   }
 
@@ -930,7 +937,7 @@ function crvOrganizarSidebarPorSecoes() {
 
     if (!itensSecao.length) return;
 
-    nav.appendChild(crvCriarRotuloSidebar(secao.titulo, itensSecao));
+    nav.appendChild(crvCriarRotuloSidebar(secao.titulo, itensSecao, secao.rotaPreferencias));
 
     itensSecao.forEach(item => {
       nav.appendChild(item);
@@ -1917,7 +1924,7 @@ crvInicializarModalUsuario();
 
   if (document.querySelector(".topbar") && typeof window.HTMLDialogElement !== "undefined") {
     const assistente = document.createElement("script");
-    assistente.src = "js/core/assistente.js?v=4";
+    assistente.src = "js/core/assistente.js?v=5";
     document.head.append(assistente);
   }
 

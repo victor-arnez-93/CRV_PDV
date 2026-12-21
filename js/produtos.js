@@ -24,6 +24,11 @@ let produtoEstoqueOriginal = null;
 let produtoMovimentacaoSelecionado = null;
 let movimentacaoEstoqueEmProcessamento = false;
 let requisicaoCompraEstoque = null;
+let registrandoPelaTelaCompras = false;
+const entradaCompraSolicitada = new URLSearchParams(location.search).get("entradaCompra");
+const permissoesParaEntradaCompra = entradaCompraSolicitada ? new Promise(resolve => {
+  document.addEventListener("crv:permissoes-prontas", resolve, { once: true });
+}) : null;
 let consultaFornecedorEstoque = 0;
 let visualizacaoProdutos = "cards";
 const produtosSelecionadosLista = new Set();
@@ -1096,6 +1101,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const pronto = await aguardarContextoSistema();
 
   if (!pronto) {
+  if (entradaCompraSolicitada) {
+    abrirAlertaProduto({ titulo: "Operação online", mensagem: "Conecte-se à internet para registrar uma compra." });
+  }
   logProdutos("Modo offline/cache ativado para produtos.", "warn");
 
   produtos =
@@ -1122,6 +1130,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (window.lucide) {
     lucide.createIcons();
+  }
+
+  if (entradaCompraSolicitada) {
+    await permissoesParaEntradaCompra;
+    if (!window.crvOperadorPodeModulo("produtos", "editar") || !featureProdutosAtiva("estoque_operacional")) {
+      abrirAlertaProduto({ titulo: "Entrada indisponível", mensagem: "Este perfil ou segmento não pode registrar compras pelo estoque." });
+      return;
+    }
+    abrirModalMovimentacaoEstoque(entradaCompraSolicitada, true);
   }
 });
 
@@ -2520,10 +2537,15 @@ function operadorPodeMovimentarEstoqueProduto() {
     window.crvOperadorPodeEspecial("movimentar_estoque") === true;
 }
 
-async function abrirModalMovimentacaoEstoque(id) {
+async function abrirModalMovimentacaoEstoque(id, pelaTelaCompras = false) {
   const produto = produtos.find(item => String(item.id) === String(id));
 
-  if (!produto || !itemControlaEstoque(produto)) return;
+  if (!produto || !itemControlaEstoque(produto) || (pelaTelaCompras && !produto.ativo)) {
+    if (pelaTelaCompras) {
+      await abrirAlertaProduto({ titulo: "Produto indisponível", mensagem: "Volte a Compras e escolha um produto ativo com estoque controlado." });
+    }
+    return;
+  }
 
   if (!operadorPodeMovimentarEstoqueProduto()) {
     await abrirAlertaProduto({
@@ -2544,6 +2566,11 @@ async function abrirModalMovimentacaoEstoque(id) {
   if (movimentacaoEstoqueEmProcessamento) return;
   produtoMovimentacaoSelecionado = produto;
   requisicaoCompraEstoque = null;
+  registrandoPelaTelaCompras = pelaTelaCompras;
+  document.getElementById("movEstoqueTipo").disabled = pelaTelaCompras;
+  document.getElementById("movEstoqueTitulo").textContent = pelaTelaCompras ? "Registrar compra" : "Movimentar estoque";
+  document.getElementById("movEstoqueAcao").textContent = pelaTelaCompras ? "Registrar compra" : "Registrar movimentação";
+  document.getElementById("movEstoqueVoltarCompras").hidden = !pelaTelaCompras;
   document.getElementById("movEstoqueCustoCompra").value = "";
   carregarFornecedoresMovimentacao();
 
@@ -2552,7 +2579,7 @@ async function abrirModalMovimentacaoEstoque(id) {
   document.getElementById("movEstoqueTipo").value = "entrada";
   document.getElementById("movEstoqueQuantidade").value = "";
   document.getElementById("movEstoqueNovoTotal").value = "";
-  document.getElementById("movEstoqueMotivo").value = "";
+  document.getElementById("movEstoqueMotivo").value = pelaTelaCompras ? "Reposição" : "";
 
   atualizarResumoMovimentacaoEstoque();
   atualizarFormularioMovimentacaoEstoque();
@@ -2574,6 +2601,7 @@ function fecharModalMovimentacaoEstoque() {
 
   produtoMovimentacaoSelecionado = null;
   movimentacaoEstoqueEmProcessamento = false;
+  registrandoPelaTelaCompras = false;
 }
 
 function atualizarResumoMovimentacaoEstoque() {
@@ -2853,6 +2881,14 @@ async function salvarMovimentacaoEstoqueProduto() {
       return;
     }
 
+    if (registrandoPelaTelaCompras && !fornecedor && custo == null) {
+      await abrirAlertaProduto({
+        titulo: "Dados da compra",
+        mensagem: "Selecione um fornecedor ou informe o custo unitário para registrar a compra."
+      });
+      return;
+    }
+
     const parametrosComuns = { p_produto_id: produto.id, p_motivo: motivo, p_operador_id: operador };
     let resposta;
     if (fornecedor || custo != null) {
@@ -2888,6 +2924,9 @@ async function salvarMovimentacaoEstoqueProduto() {
       return;
     }
     logProdutos("Movimentação de estoque registrada.", "success");
+    if (registrandoPelaTelaCompras) {
+      window.crvAvisoGlobal?.("Compra registrada e estoque atualizado.", "sucesso");
+    }
   } catch (err) {
     await abrirAlertaProduto({
       titulo: "Movimentação sem confirmação",

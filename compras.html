@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="js/core/boot.js"></script>
+  <title>CRV PDV — Compras</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/vendas.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="css/compras.css" />
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+<div class="sidebar-logo">
+  <div class="sidebar-logo-img-wrap">
+    <img src="assets/logo1.png" alt="CRV PDV" class="sidebar-logo-img" />
+  </div>
+  <span class="sidebar-logo-sub"></span>
+</div>
+
+<nav class="sidebar-nav">
+
+  <span class="nav-section-label">
+    Principal
+  </span>
+
+  <a href="dashboard.html" class="nav-item">
+    <i data-lucide="layout-dashboard" class="nav-icon"></i>
+    Dashboard
+  </a>
+
+  <a href="caixa.html" class="nav-item">
+    <i data-lucide="wallet" class="nav-icon"></i>
+    Caixa / PDV
+  </a>
+
+  <a href="comandas.html" class="nav-item">
+    <i data-lucide="ticket" class="nav-icon"></i>
+    Comandas
+  </a>
+
+  <a href="agenda.html" class="nav-item">
+    <i data-lucide="calendar-days" class="nav-icon"></i>
+    Agenda
+  </a>
+
+  <a href="compras.html" class="nav-item active" aria-current="page">
+    <i data-lucide="shopping-bag" class="nav-icon"></i>
+    Compras
+  </a>
+
+  <a href="vendas.html" class="nav-item">
+    <i data-lucide="shopping-cart" class="nav-icon"></i>
+    Vendas
+  </a>
+
+  <span class="nav-section-label">
+    Cadastros
+  </span>
+
+  <a href="produtos.html" class="nav-item">
+    <i data-lucide="package" class="nav-icon"></i>
+    Produtos
+  </a>
+
+  <a href="clientes.html" class="nav-item">
+    <i data-lucide="users" class="nav-icon"></i>
+    Clientes
+  </a>
+
+  <span class="nav-section-label">
+    Relatórios
+  </span>
+
+  <a href="relatorios.html" class="nav-item">
+    <i data-lucide="bar-chart-2" class="nav-icon"></i>
+    Relatórios
+  </a>
+
+  <span class="nav-section-label">
+    Sistema
+  </span>
+
+  <a href="configuracoes.html" class="nav-item">
+    <i data-lucide="settings" class="nav-icon"></i>
+    Configurações
+  </a>
+
+</nav>
+    <div class="sidebar-footer">
+  <a href="https://crvsolucoesti.com" target="_blank" rel="noopener" class="sidebar-footer-link">
+    <span class="sidebar-footer-label">Desenvolvido por</span>
+    <img src="assets/logo2.png" alt="CRV Soluções TI" class="sidebar-footer-logo" />
+  </a>
+</div>
+
+  </aside>
+
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div style="display:flex;flex-direction:column;min-height:100vh;">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="btn-menu" id="btnMenu"><i data-lucide="menu" width="22" height="22"></i></button>
+        <span class="topbar-title">Compras</span>
+      </div>
+      <div class="topbar-actions">
+        <div class="caixa-status" id="caixaStatus">
+          <span class="status-dot closed" id="statusDot"></span>
+          <span id="statusText">Verificando caixa...</span>
+        </div>
+        <div class="topbar-datetime" id="topbarDatetime"></div>
+        <button class="crv-theme-switch" id="themeToggle" type="button" role="switch"
+          aria-label="Tema escuro" aria-checked="true" title="Alternar tema">
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"
+                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 15.2A9.2 9.2 0 0 1 8.8 3 9.4 9.4 0 1 0 21 15.2Z"/>
+          </svg>
+        </button>
+        <button type="button" class="topbar-avatar" aria-label="Menu do usuário" aria-haspopup="dialog">
+  <i class="fa-solid fa-user"></i>
+</button>
+      </div>
+    </header>
+
+    <main class="main-content compras-page">
+      <p class="compras-nota">Os valores representam o custo das entradas de estoque com custo informado.</p>
+      <div class="page-header">
+        <div>
+          <h2>Histórico de Compras</h2>
+          <p id="subtitleCompras">Carregando…</p>
+          <div class="compras-navegacao" aria-label="Período de compras">
+            <button class="filtro-btn" type="button" id="compraDiaAnterior">← Dia anterior</button>
+            <button class="filtro-btn active" type="button" id="compraHoje" aria-pressed="true">Hoje</button>
+            <button class="filtro-btn" type="button" id="compraDiaSeguinte" disabled>Dia seguinte →</button>
+            <span id="compraDataSelecionada"></span>
+            <button class="filtro-btn" type="button" id="compraPeriodo" aria-expanded="false" aria-controls="compraPeriodoForm">
+              <i data-lucide="calendar-days" width="14" height="14" aria-hidden="true"></i> Período
+            </button>
+          </div>
+          <form class="compras-periodo-form" id="compraPeriodoForm" hidden>
+            <label class="input-group"><span class="input-label">De</span><input name="inicio" class="input" type="date" required></label>
+            <label class="input-group"><span class="input-label">Até</span><input name="fim" class="input" type="date" required></label>
+            <button class="filtro-btn" type="submit">Filtrar</button>
+            <p id="compraPeriodoAviso" role="status"></p>
+          </form>
+        </div>
+        <div id="compraAcaoCadastro" hidden>
+          <button class="btn-secondary" id="novaCompra" type="button">
+            <i data-lucide="plus" width="16" height="16" aria-hidden="true"></i><span>Nova Compra</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="vendas-resumo" aria-label="Resumo de compras filtradas">
+        <div class="card resumo-card">
+          <div class="card-title"><i data-lucide="trending-up" width="13" height="13" aria-hidden="true"></i> Total comprado</div>
+          <div class="card-value" id="comprasTotal">—</div>
+        </div>
+        <div class="card resumo-card">
+          <div class="card-title"><i data-lucide="hash" width="13" height="13" aria-hidden="true"></i> Nº de entradas</div>
+          <div class="card-value" id="comprasQuantidade">—</div>
+        </div>
+        <div class="card resumo-card">
+          <div class="card-title"><i data-lucide="receipt" width="13" height="13" aria-hidden="true"></i> Média por entrada</div>
+          <div class="card-value" id="comprasMedia">—</div>
+        </div>
+        <div class="card resumo-card">
+          <div class="card-title"><i data-lucide="truck" width="13" height="13" aria-hidden="true"></i> Fornecedores</div>
+          <div class="card-value" id="comprasFornecedores">—</div>
+        </div>
+        <div class="card resumo-card">
+          <div class="card-title"><i data-lucide="tag" width="13" height="13" aria-hidden="true"></i> Sem custo</div>
+          <div class="card-value" id="comprasSemCusto">—</div>
+        </div>
+        <div class="card resumo-card">
+          <div class="card-title"><i data-lucide="package" width="13" height="13" aria-hidden="true"></i> Sem fornecedor</div>
+          <div class="card-value" id="comprasSemFornecedor">—</div>
+        </div>
+      </div>
+
+      <div class="vendas-filtros card">
+        <div class="filtros-left">
+          <div class="filtro-search-wrap">
+            <i data-lucide="search" width="15" height="15" aria-hidden="true"></i>
+            <input class="input filtro-search" type="search" id="compraBusca" aria-label="Buscar compras" placeholder="Buscar por produto, fornecedor ou valor…">
+          </div>
+        </div>
+        <div class="filtros-right" role="group" aria-label="Custo da compra">
+          <button class="filtro-btn active" type="button" data-compra-custo="todas" aria-pressed="true">Todas</button>
+          <button class="filtro-btn" type="button" data-compra-custo="com_custo" aria-pressed="false">Com custo</button>
+          <button class="filtro-btn" type="button" data-compra-custo="sem_custo" aria-pressed="false">Sem custo</button>
+        </div>
+        <select class="input compras-fornecedor" id="compraFiltroFornecedor" aria-label="Filtrar por fornecedor">
+          <option value="">Todos os fornecedores</option>
+          <option value="sem_fornecedor">Sem fornecedor</option>
+        </select>
+      </div>
+
+      <div class="card vendas-table-card">
+        <div class="vendas-scroll-area" role="region" aria-label="Histórico de compras" tabindex="0">
+          <table class="vendas-table">
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Horário</th>
+                <th scope="col">Produto</th>
+                <th scope="col">Fornecedor</th>
+                <th scope="col">Qtd.</th>
+                <th scope="col">Custo unitário</th>
+                <th scope="col">Total</th>
+                <th scope="col" aria-label="Detalhe"></th>
+              </tr>
+            </thead>
+            <tbody id="comprasTableBody">
+              <tr><td colspan="8" class="table-empty"><p role="status">Carregando compras…</p></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="compras-tabela-acoes" id="comprasTabelaAcoes" hidden>
+          <button class="filtro-btn" type="button" id="comprasMais">Carregar mais</button>
+          <button class="filtro-btn" type="button" id="comprasRecarregar" hidden>Tentar novamente</button>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<dialog class="modal-overlay compras-dialog" id="modalDetalhe" aria-labelledby="compraDetalheTitulo">
+  <div class="modal card">
+    <div class="modal-header">
+      <h3 id="compraDetalheTitulo">Detalhe da Compra</h3>
+      <button class="btn-ghost compras-fechar" type="button" data-fechar aria-label="Fechar">
+        <i data-lucide="x" width="16" height="16" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="modal-body" id="modalDetalheBody"></div>
+    <div class="modal-footer">
+      <a id="compraHistoricoProduto" class="btn-ghost">Histórico do produto</a>
+      <button class="btn-ghost" type="button" data-fechar>Fechar</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="modal-overlay compras-dialog" id="modalNovaCompra" aria-labelledby="novaCompraTitulo">
+  <div class="modal card">
+    <div class="modal-header">
+      <h3 id="novaCompraTitulo">Nova Compra</h3>
+      <button class="btn-ghost compras-fechar" type="button" data-fechar aria-label="Fechar">
+        <i data-lucide="x" width="16" height="16" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <label class="input-group">
+        <span class="input-label">Buscar produto</span>
+        <input class="input" id="compraProdutoBusca" type="search" placeholder="Nome ou código de barras" autocomplete="off">
+      </label>
+      <p id="compraProdutoStatus" role="status"></p>
+      <div id="compraProdutos" class="compras-produtos detalhe-itens"></div>
+    </div>
+    <div class="modal-footer">
+      <a class="btn-ghost" href="produtos.html">Abrir Produtos</a>
+      <button class="btn-ghost" type="button" data-fechar>Fechar</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- MODAL USUÁRIO -->
+<div class="modal-overlay hidden" id="userModal">
+  <div class="user-modal">
+
+    <!-- HEADER -->
+    <div class="user-modal-header">
+      <div class="user-info">
+        <div class="user-avatar">
+          <i class="fa-solid fa-user"></i>
+        </div>
+        <div>
+          <strong>admin</strong>
+          <span>admin@admin.com</span>
+        </div>
+      </div>
+
+      <button class="modal-close" id="closeUserModal">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- BODY -->
+    <div class="user-modal-body">
+
+      <div class="user-row">
+        <span>Último acesso:</span>
+        <strong>24/03/2026, 20:42:33</strong>
+      </div>
+
+      <div class="user-row">
+        <span>Perfil:</span>
+        <strong>Operador</strong>
+      </div>
+
+      <div class="user-row">
+        <span>Sessão ativa há:</span>
+        <strong>0 min</strong>
+      </div>
+
+      <!-- BOTÕES -->
+      <div class="user-actions">
+        <button class="btn-secondary"><span>Configurações</span></button>
+        <button class="btn-secondary"><span>Alterar Senha</span></button>
+        <button class="btn-primary">Sair do Sistema</button>
+      </div>
+
+    </div>
+
+    <!-- FOOTER -->
+    <div class="user-modal-footer">
+      Sistema seguro • CRV PDV
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="js/supabase.js"></script>
+<script src="js/auth.js"></script>
+
+<script src="js/core/user.js"></script>
+<script src="js/core/config.js"></script>
+
+<!-- CORE OFFLINE -->
+<script src="js/core/logger.js"></script>
+<script src="js/core/offline-db.js"></script>
+<script src="js/core/sync.js"></script>
+<script src="js/core/network.js"></script>
+
+<script src="js/app.js"></script>
+
+<script src="js/core/fornecedores.js"></script>
+<script src="js/compras.js"></script>
+
+</body>
+</html>

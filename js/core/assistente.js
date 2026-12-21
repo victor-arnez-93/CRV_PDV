@@ -9,7 +9,7 @@
   const supportUrl = "https://wa.me/5515997021387";
   const pages = {
     dashboard: "Dashboard", caixa: "Caixa / PDV", agenda: "Agenda", comandas: "Comandas",
-    produtos: "Produtos", fornecedores: "Fornecedores", clientes: "Clientes", vendas: "Vendas",
+    produtos: "Produtos", fornecedores: "Fornecedores", clientes: "Clientes", compras: "Compras", vendas: "Vendas",
     relatorios: "Relatórios", configuracoes: "Configurações"
   };
 
@@ -132,7 +132,7 @@
       [/^(?:(?:o+i+|ola+|opa|e ai|fala)(?: (?:robo|assistente|crv pdv))?(?: tudo (?:bem|certo))?|tudo (?:bem|certo))(?: por ai)?$/, () => "Oi! Tudo certo por aqui. Em que posso ajudar no PDV?"],
       [/^(?:(?:muito |muitissimo )?obrigad[oa]|valeu(?: mesmo)?|agradeco|brigad[oa])(?: pela ajuda| assistente| robo)?$/, () => "De nada! Se precisar de mais alguma coisa no PDV, é só chamar."],
       [/^(?:tchau|ate (?:logo|mais|amanha|depois))(?: assistente| robo)?$/, () => "Até mais! Se precisar, estou por aqui."],
-      [/^(?:quem (?:e|eh) (?:voce|vc)|(?:o )?que (?:voce|vc) (?:faz|pode fazer)|(?:como|em que) (?:voce|vc) pode me ajudar)$/, () => "Sou o Assistente CRV PDV. Posso orientar você no Caixa, na Agenda, em Comandas, Produtos, Fornecedores, Clientes e Relatórios. Diga o que você está tentando fazer."]
+      [/^(?:quem (?:e|eh) (?:voce|vc)|(?:o )?que (?:voce|vc) (?:faz|pode fazer)|(?:como|em que) (?:voce|vc) pode me ajudar)$/, () => "Sou o Assistente CRV PDV. Posso orientar você no Caixa, na Agenda, em Comandas, Produtos, Fornecedores, Clientes, Compras e Relatórios. Diga o que você está tentando fazer."]
     ];
 
     function replyToCourtesy(text) {
@@ -532,6 +532,7 @@
           clientes: "Oi! Quer cadastrar um cliente ou preparar uma campanha? Me diga o que você quer fazer aqui.",
           comandas: "Oi! Você quer localizar uma comanda, lançar consumo ou receber um pagamento?",
           fornecedores: "Oi! Posso te mostrar como pedir uma cotação, conferir o que você pagou numa compra ou cadastrar um fornecedor. Por onde vamos?",
+          compras: "Oi! Quer ver quanto comprou num período ou registrar uma reposição? Posso te mostrar como usar os filtros e abrir o detalhe da compra.",
           produtos: "Oi! Em que posso ajudar no catálogo? Vale perguntar como cadastrar pelo código de barras, dar entrada no estoque ou conferir as compras de um produto.",
           relatorios: "Oi! Qual informação você precisa conferir? Posso te indicar onde consultar vendas, recebimentos ou compras por fornecedor."
         };
@@ -639,6 +640,7 @@
       const examples = {
         caixa: ["Abri Venda rápida e tentei ler o código do produto", "Ver o produto na lista da venda"],
         comandas: ["Abri a comanda e selecionei Pagamento parcial", "Registrar o valor sem encerrar a comanda"],
+        compras: ["Abri Compras e filtrei pelo fornecedor", "Conferir o custo de uma reposição"],
         fornecedores: ["Abri Cotações e selecionei um fornecedor", "Salvar a cotação de compra"],
         clientes: ["Abri Campanhas WhatsApp e revisei a campanha", "Encontrar a opção Envio em massa"],
         relatorios: ["Selecionei Mensal e cliquei em Exportar PDF", "Baixar o PDF do período"]

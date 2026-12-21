@@ -9,6 +9,20 @@ const respostas = [
     texto: "Em **Relatórios**, filtre o período e clique em **Exportar PDF** ou **Exportar Excel**. Escolha **Compras e fornecedores**, selecione um fornecedor se quiser restringir a consulta e clique em **Gerar relatório**. O total soma as entradas com custo informado. Esse acesso também depende da permissão de visualizar Produtos."
   },
   {
+    id: "compras_nova",
+    area: /nova compra|(?:lancar|registrar|cadastrar).{0,18}compra\b/,
+    direto: /./,
+    uso: "Abrir Nova Compra e registrar a entrada pelo fluxo de estoque.",
+    texto: "Em **Gestão → Compras**, clique em **Nova Compra** e selecione o produto. O PDV abre **Registrar compra** em Produtos. Informe quantidade, motivo e pelo menos um dos campos **Fornecedor da compra** ou **Custo unitário da compra**. Clique em **Registrar compra** e volte para **Compras** para conferir a entrada."
+  },
+  {
+    id: "compras_tela",
+    area: /tela (?:de )?compras|gestao.{0,20}compras|historico de compras|(?:ver|consultar|conferir|onde).{0,30}(?:compras|total comprado)|^compras[?!.]?$/,
+    direto: /./,
+    uso: "Consultar histórico, filtros e valores registrados das compras.",
+    texto: "Abra **Gestão → Compras** e escolha o dia ou use **Período**. Digite o produto, fornecedor ou valor na busca, ou use **Filtrar por fornecedor**. Abra **Ver compra** para conferir os detalhes. O total soma os custos de reposição registrados. A tela não registra pagamentos de fornecedores."
+  },
+  {
     id: "compras_entrada",
     area: /(?:entrada|reposicao|registrar compra|dar entrada|custo unitario).{0,45}(?:fornecedor|estoque|produto|compra)|(?:fornecedor|estoque|produto|compra).{0,45}(?:entrada|reposicao|custo unitario)/,
     direto: /./,
@@ -20,7 +34,7 @@ const respostas = [
     area: /(?:historico|ultima|compar|consult|quem forneceu|paguei).{0,32}(?:compras?|fornecedor|reposicao)|(?:compras?|fornecedor|reposicao).{0,32}historico/,
     direto: /./,
     uso: "Consultar o histórico de compras por fornecedor ou produto.",
-    texto: "Em **Cadastros → Fornecedores**, encontre o fornecedor e clique em **Histórico de compras**. Em **Produtos**, o botão de caminhão **Histórico de compras** mostra as entradas daquele item. Você pode comparar as datas, quantidades e custos registrados."
+    texto: "Abra **Gestão → Compras** para consultar as entradas do período. No cadastro do fornecedor ou do produto, use **Histórico de compras** para ver as entradas daquele fornecedor ou item. Você pode comparar datas, quantidades e custos registrados."
   },
   {
     id: "cotacoes_fornecedor",
@@ -292,6 +306,7 @@ const assuntoNaoDocumentado = /\b(?:previsao|prever|inteligencia artificial|ia|e
 const pedidoDeDados = /^(?:qual (?:e )?o (?:saldo|valor|preco|custo|total|telefone|whatsapp)|quanto (?:eu |nos )?(?:vendi|comprei|gastei|paguei|recebi|faturei)|quant[oa]s? (?:vendas|produtos|fornecedores|unidades)|quem (?:forneceu|comprou|pagou))\b/;
 const esclarecimento = /^(?:(?:ainda )?nao entendi|como assim|pode explicar(?: melhor)?|repete|e depois|qual botao)[?!. ]*$/;
 const rotasDados = {
+  compras: "Em **Gestão → Compras**, filtre o período e confira **Total comprado**. O valor representa o custo registrado das entradas. A tela não acompanha a quitação dos pagamentos.",
   fornecedores: "Em **Cadastros → Fornecedores**, consulte o contato no cadastro. Use **Histórico de compras** para conferir entradas e custos.",
   produtos: "Em **Produtos**, procure o item. Confira o saldo no cadastro e o custo de cada reposição em **Histórico de compras**.",
   vendas: "Em **Vendas**, filtre o período e abra o lançamento para conferir os dados. Para o consolidado, use **Relatórios**.",
@@ -334,7 +349,8 @@ export function planejarResposta(pergunta, contexto) {
     return { pronta: entregar({ texto: "A área **Fornecedores → Cotações** é para compras com fornecedores. Não tenho um fluxo verificado para emitir orçamento de venda ao cliente.", suporte: true }) };
   }
   if (pedidoDeDados.test(consulta)) {
-    const rota = /(?:quanto.{0,12}(?:paguei|comprei|gastei)|quem forneceu|fornecedor|cotacao)/.test(consulta) ? "fornecedores"
+    const rota = /(?:quanto.{0,12}(?:paguei|comprei|gastei)|total.{0,16}compras)/.test(consulta) ? "compras"
+      : /(?:quem forneceu|fornecedor|cotacao)/.test(consulta) ? "fornecedores"
       : /(?:estoque|produto|unidades)/.test(consulta) ? "produtos" : contexto.tela;
     const caminho = /\bcomanda[s]?\b/.test(consulta)
       ? "Em **Caixa / PDV → Comandas**, selecione a comanda e abra **Consumo e pagamentos** para conferir o saldo."
@@ -359,7 +375,7 @@ export function planejarResposta(pergunta, contexto) {
     return { pronta: entregar(erros.test(consulta) && !assuntoNaoDocumentado.test(consulta) ? triagem : suporte) };
   }
 
-  const ordemAtual = ["compras_relatorio", "compras_entrada", "compras_historico", "cotacoes_fornecedor", "contato_fornecedor", "fornecedores"];
+  const ordemAtual = ["compras_relatorio", "compras_entrada", "compras_nova", "compras_historico", "compras_tela", "cotacoes_fornecedor", "contato_fornecedor", "fornecedores"];
   const respostaCompras = ordemAtual.map(id => respostas.find(item => item.id === id))
     .find(item => item.area.test(consulta) && item.direto.test(consulta) &&
       (item.id !== "cotacoes_fornecedor" || /cotac|fornecedor|compra/.test(consulta) || contexto.tela === "fornecedores"));

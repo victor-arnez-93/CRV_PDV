@@ -18,7 +18,7 @@ if (!apiKey || !model || !supabase || !supabaseKey || !origins.size) {
 }
 if (new URL(supabase).protocol !== "https:") throw new Error("SUPABASE_URL deve usar HTTPS.");
 
-const telas = new Set(["dashboard", "caixa", "comandas", "agenda", "produtos", "fornecedores", "clientes", "vendas", "relatorios", "configuracoes"]);
+const telas = new Set(["dashboard", "caixa", "comandas", "agenda", "produtos", "fornecedores", "clientes", "compras", "vendas", "relatorios", "configuracoes"]);
 const modos = new Set(["balcao", "venda", "comanda", "jogos"]);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const maxBodyBytes = 70_000;

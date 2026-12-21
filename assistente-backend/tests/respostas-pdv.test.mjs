@@ -104,3 +104,9 @@ test("esclarece a repetição e encaminha ao suporte se persistir", () => {
 test("pergunta complementar sobre envio dá o próximo passo da cotação", () => {
   assert.match(planejar("E como envio pelo WhatsApp?", "Como crio uma cotação?").pronta.resposta, /cartão da cotação salva/);
 });
+
+test("orienta a usar Compras e o fluxo único de reposição", () => {
+  assert.match(planejar("Como faço uma nova compra?").pronta.resposta, /Nova Compra.*Registrar compra/);
+  assert.match(planejar("Onde vejo o total comprado?").pronta.resposta, /Gestão → Compras.*Período/);
+  assert.match(planejar("Quanto eu gastei em compras?").pronta.resposta, /Total comprado.*não acompanha a quitação/);
+});

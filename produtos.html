@@ -506,7 +506,7 @@
   <div class="modal card modal-movimentacao-estoque">
     <div class="modal-header">
       <div>
-        <h3>Movimentar estoque</h3>
+        <h3 id="movEstoqueTitulo">Movimentar estoque</h3>
         <small id="movEstoqueProdutoNome">Produto</small>
       </div>
       <button class="btn-ghost" type="button" onclick="fecharModalMovimentacaoEstoque()" aria-label="Fechar">
@@ -572,7 +572,7 @@
       <p id="movEstoqueCompraStatus" class="forn-status" role="status" hidden></p>
       <button class="btn-secondary mov-estoque-confirmar" id="btnConfirmarMovimentacaoEstoque" type="button" onclick="salvarMovimentacaoEstoqueProduto()">
         <i data-lucide="save" width="15" height="15"></i>
-        <span>Registrar movimentação</span>
+        <span id="movEstoqueAcao">Registrar movimentação</span>
       </button>
 
       <div class="mov-estoque-historico">
@@ -593,6 +593,7 @@
     </div>
 
     <div class="modal-footer">
+      <span id="movEstoqueVoltarCompras" hidden><a class="btn-ghost" href="compras.html">Voltar para Compras</a></span>
       <button class="btn-ghost" type="button" onclick="fecharModalMovimentacaoEstoque()">Fechar</button>
     </div>
   </div>
@@ -692,8 +693,8 @@
 
 <!-- JS DA PÁGINA -->
 <script src="js/core/edge-functions.js"></script>
-<script src="js/core/fornecedores.js"></script>
-<script src="js/produtos.js?v=fornecedores"></script>
+<script src="js/core/fornecedores.js?v=compras"></script>
+<script src="js/produtos.js?v=compras"></script>
 
 </body>
 </html>
