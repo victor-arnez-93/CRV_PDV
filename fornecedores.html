@@ -7,7 +7,9 @@
   <title>CRV PDV — Fornecedores</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
-  <link rel="stylesheet" href="css/fornecedores.css" />
+  <link rel="stylesheet" href="css/produtos.css?v=cadastro-catalogo" />
+  <link rel="stylesheet" href="css/clientes.css?v=campanhas-salvar-edicao" />
+  <link rel="stylesheet" href="css/fornecedores.css?v=layout-cadastro" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -137,78 +139,148 @@
 
     <main class="main-content fornecedores-page" id="fornecedoresPage">
       <div class="page-header">
-        <div><h2>Fornecedores</h2><p>Contatos, cotações e compras de reposição.</p></div>
-        <button id="novoFornecedor" class="btn-primary" type="button" data-crv-modulo="produtos" data-crv-acao="criar" disabled>
-          <i data-lucide="plus" aria-hidden="true"></i> Novo fornecedor
+        <div>
+          <h2>Fornecedores</h2>
+          <p id="fornResumo">Carregando cadastros…</p>
+        </div>
+        <div class="clientes-header-acoes">
+          <div data-forn-acao-aba="cadastros">
+            <button id="novoFornecedor" class="btn-secondary" type="button" data-crv-modulo="produtos" data-crv-acao="criar" disabled>
+              <i data-lucide="plus" width="16" height="16" aria-hidden="true"></i>
+              <span>Novo fornecedor</span>
+            </button>
+          </div>
+          <div data-forn-acao-aba="cotacoes" hidden>
+            <button id="novaCotacao" class="btn-secondary" type="button" data-crv-modulo="produtos" data-crv-acao="criar" disabled>
+              <i data-lucide="plus" width="16" height="16" aria-hidden="true"></i>
+              <span>Nova cotação</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="catalogo-tabs card forn-abas" role="group" aria-label="Cadastros de fornecedores">
+        <button class="catalogo-tab active" type="button" data-forn-aba="cadastros" aria-pressed="true" aria-controls="fornCadastros">
+          <i data-lucide="truck" width="16" height="16" aria-hidden="true"></i>
+          <span>Fornecedores</span>
+          <strong id="fornTotal">—</strong>
+        </button>
+        <button class="catalogo-tab" type="button" data-forn-aba="cotacoes" aria-pressed="false" aria-controls="fornCotacoes">
+          <i data-lucide="clipboard-list" width="16" height="16" aria-hidden="true"></i>
+          <span>Cotações</span>
+          <strong id="fornTotalCotacoes">—</strong>
         </button>
       </div>
 
-      <div class="forn-abas" role="group" aria-label="Exibição">
-        <button class="btn-secondary" type="button" data-forn-aba="cadastros" aria-pressed="true">Fornecedores</button>
-        <button class="btn-secondary" type="button" data-forn-aba="cotacoes" aria-pressed="false">Cotações</button>
-      </div>
-
-      <section class="card forn-painel" id="fornCadastros" aria-label="Fornecedores cadastrados">
-        <div class="forn-filtros">
-          <label>Buscar fornecedor<input class="input" id="buscaFornecedor" type="search" placeholder="Nome, CNPJ, contato ou categoria"></label>
-          <label>Situação<select class="input" id="filtroFornecedor"><option value="ativos">Ativos</option><option value="todos">Todos</option><option value="inativos">Inativos</option></select></label>
+      <section id="fornCadastros" class="forn-painel" aria-label="Fornecedores cadastrados">
+        <div class="produtos-filtros card">
+          <div class="filtro-search-wrap forn-busca">
+            <i data-lucide="search" width="15" height="15" aria-hidden="true"></i>
+            <input class="input filtro-search" id="buscaFornecedor" type="search" aria-label="Buscar fornecedor" placeholder="Buscar por nome, CNPJ ou contato…">
+          </div>
+          <div class="filtros-right" role="group" aria-label="Situação do fornecedor">
+            <button type="button" class="filtro-btn active" data-forn-situacao="todos" aria-pressed="true">Todos</button>
+            <button type="button" class="filtro-btn" data-forn-situacao="ativos" aria-pressed="false">Ativos</button>
+            <button type="button" class="filtro-btn" data-forn-situacao="inativos" aria-pressed="false">Inativos</button>
+          </div>
+          <div class="produtos-filtros-extra">
+            <select class="input filtro-select" id="filtroCategoriaFornecedor" aria-label="Categoria">
+              <option value="">Todas as categorias</option>
+            </select>
+            <select class="input filtro-select" id="ordenarFornecedor" aria-label="Organizar fornecedores">
+              <option value="az">Organizar: A → Z</option>
+              <option value="za">Organizar: Z → A</option>
+            </select>
+            <div class="produtos-visualizacao" role="group" aria-label="Visualização dos fornecedores">
+              <button type="button" class="filtro-btn" data-forn-visao="cards" aria-pressed="true">
+                <i data-lucide="layout-grid" width="15" height="15" aria-hidden="true"></i> Cards
+              </button>
+              <button type="button" class="filtro-btn" data-forn-visao="lista" aria-pressed="false">
+                <i data-lucide="list" width="15" height="15" aria-hidden="true"></i> Lista
+              </button>
+            </div>
+          </div>
         </div>
-        <div id="fornecedoresLista" class="forn-lista"></div>
+        <div id="fornecedoresLista" class="clientes-lista forn-lista"></div>
       </section>
 
-      <section class="card forn-painel" id="fornCotacoes" aria-label="Cotações cadastradas" hidden>
-        <div class="forn-filtros">
-          <label>Fornecedor<select class="input" id="cotacaoFiltroFornecedor"><option value="">Todos</option></select></label>
-          <label>Situação<select class="input" id="cotacaoFiltroSituacao"><option value="">Todas</option></select></label>
-          <button class="btn-primary" type="button" id="novaCotacao" data-crv-modulo="produtos" data-crv-acao="criar" disabled>
-            <i data-lucide="plus" aria-hidden="true"></i> Nova cotação
-          </button>
+      <section id="fornCotacoes" class="forn-painel" aria-label="Cotações cadastradas" hidden>
+        <div class="produtos-filtros card">
+          <div class="filtro-search-wrap forn-busca">
+            <i data-lucide="search" width="15" height="15" aria-hidden="true"></i>
+            <input class="input filtro-search" id="buscaCotacao" type="search" aria-label="Buscar cotação" placeholder="Buscar por cotação, fornecedor ou item…">
+          </div>
+          <div class="produtos-filtros-extra">
+            <select class="input filtro-select" id="cotacaoFiltroFornecedor" aria-label="Fornecedor da cotação">
+              <option value="">Todos os fornecedores</option>
+            </select>
+            <select class="input filtro-select" id="cotacaoFiltroSituacao" aria-label="Situação da cotação">
+              <option value="">Todas as situações</option>
+            </select>
+            <div class="produtos-visualizacao" role="group" aria-label="Visualização das cotações">
+              <button type="button" class="filtro-btn" data-forn-visao="cards" aria-pressed="true">
+                <i data-lucide="layout-grid" width="15" height="15" aria-hidden="true"></i> Cards
+              </button>
+              <button type="button" class="filtro-btn" data-forn-visao="lista" aria-pressed="false">
+                <i data-lucide="list" width="15" height="15" aria-hidden="true"></i> Lista
+              </button>
+            </div>
+          </div>
         </div>
-        <div id="cotacoesLista" class="forn-lista"></div>
+        <div id="cotacoesLista" class="clientes-lista forn-lista"></div>
       </section>
 
       <p id="fornStatus" class="forn-status" role="status">Carregando fornecedores…</p>
 
-      <dialog class="card forn-dialog" id="fornecedorDialog" aria-labelledby="fornecedorTitulo">
+      <dialog class="modal card forn-dialog" id="fornecedorDialog" aria-labelledby="fornecedorTitulo">
         <form id="fornecedorForm">
-          <header><h3 id="fornecedorTitulo">Novo fornecedor</h3><button class="btn-ghost" type="button" data-fechar aria-label="Fechar">×</button></header>
-          <div class="forn-form">
-            <label>Nome *<input class="input" name="nome" required minlength="2" maxlength="120"></label>
-            <label>Categoria<input class="input" name="categoria" maxlength="80" placeholder="Ex.: Bebidas"></label>
-            <label>CNPJ<input class="input" name="cnpj" inputmode="numeric" maxlength="18"></label>
-            <label>Contato<input class="input" name="contato" maxlength="100"></label>
-            <label>WhatsApp com DDD<input class="input" name="whatsapp" type="tel" maxlength="24"></label>
-            <label>E-mail<input class="input" name="email" type="email" maxlength="160"></label>
-            <label class="forn-linha">Observações<textarea class="input" rows="3" name="observacoes" maxlength="600"></textarea></label>
+          <header class="modal-header"><h3 id="fornecedorTitulo">Novo fornecedor</h3><button class="btn-ghost forn-fechar" type="button" data-fechar aria-label="Fechar"><i data-lucide="x" width="16" height="16" aria-hidden="true"></i></button></header>
+          <div class="modal-body forn-form">
+            <div class="input-group"><label class="input-label" for="fornCampo-nome">Nome *</label><input class="input" id="fornCampo-nome" name="nome" required minlength="2" maxlength="120"></div>
+            <div class="input-group"><label class="input-label" for="fornCampo-categoria">Categoria</label><input class="input" id="fornCampo-categoria" name="categoria" maxlength="80" placeholder="Ex.: Bebidas"></div>
+            <div class="input-group"><label class="input-label" for="fornCampo-cnpj">CNPJ</label><input class="input" id="fornCampo-cnpj" name="cnpj" inputmode="numeric" maxlength="18"></div>
+            <div class="input-group"><label class="input-label" for="fornCampo-contato">Contato</label><input class="input" id="fornCampo-contato" name="contato" maxlength="100"></div>
+            <div class="input-group"><label class="input-label" for="fornCampo-whatsapp">WhatsApp com DDD</label><input class="input" id="fornCampo-whatsapp" name="whatsapp" type="tel" maxlength="24"></div>
+            <div class="input-group"><label class="input-label" for="fornCampo-email">E-mail</label><input class="input" id="fornCampo-email" name="email" type="email" maxlength="160"></div>
+            <div class="input-group forn-linha"><label class="input-label" for="fornCampo-observacoes">Observações</label><textarea class="input" rows="3" id="fornCampo-observacoes" name="observacoes" maxlength="600"></textarea></div>
             <label class="forn-check"><input name="ativo" type="checkbox" checked> Fornecedor ativo</label>
           </div>
           <p class="forn-status" data-status role="status"></p>
-          <footer><button class="btn-ghost" type="button" data-fechar>Cancelar</button><button class="btn-primary" type="submit">Salvar fornecedor</button></footer>
+          <footer class="modal-footer">
+            <button class="btn-ghost" type="button" data-fechar>Cancelar</button>
+            <button class="btn-secondary" type="submit"><i data-lucide="save" width="15" height="15" aria-hidden="true"></i><span>Salvar fornecedor</span></button>
+          </footer>
         </form>
       </dialog>
 
-      <dialog class="card forn-dialog" id="cotacaoDialog" aria-labelledby="cotacaoTitulo">
+      <dialog class="modal card forn-dialog" id="cotacaoDialog" aria-labelledby="cotacaoTitulo">
         <form id="cotacaoForm">
-          <header><h3 id="cotacaoTitulo">Nova cotação</h3><button class="btn-ghost" type="button" data-fechar aria-label="Fechar">×</button></header>
-          <div class="forn-form">
-            <label>Fornecedor *<select class="input" name="fornecedor_id" required></select></label>
-            <label>Título *<input class="input" name="titulo" required minlength="2" maxlength="120" placeholder="Ex.: Reposição de bebidas"></label>
-            <label class="forn-linha">Itens e quantidades *<textarea class="input" name="itens" rows="4" required maxlength="1000" placeholder="Ex.: 24 unidades de Brahma 300 ml"></textarea></label>
-            <label>Situação<select class="input" name="situacao"></select></label>
-            <label>Validade da proposta<input class="input" type="date" name="validade"></label>
-            <label>Valor cotado (R$)<input class="input" name="valor" inputmode="decimal" placeholder="0,00" maxlength="17"></label>
-            <label class="forn-linha">Condições da proposta<textarea class="input" rows="2" name="condicoes" maxlength="600" placeholder="Frete, entrega e condições de pagamento"></textarea></label>
+          <header class="modal-header"><h3 id="cotacaoTitulo">Nova cotação</h3><button class="btn-ghost forn-fechar" type="button" data-fechar aria-label="Fechar"><i data-lucide="x" width="16" height="16" aria-hidden="true"></i></button></header>
+          <div class="modal-body forn-form">
+            <div class="input-group"><label class="input-label" for="fornCampo-fornecedor_id">Fornecedor *</label><select class="input" id="fornCampo-fornecedor_id" name="fornecedor_id" required></select></div>
+            <div class="input-group"><label class="input-label" for="fornCampo-titulo">Título *</label><input class="input" id="fornCampo-titulo" name="titulo" required minlength="2" maxlength="120" placeholder="Ex.: Reposição de bebidas"></div>
+            <div class="input-group forn-linha"><label class="input-label" for="fornCampo-itens">Itens e quantidades *</label><textarea class="input" id="fornCampo-itens" name="itens" rows="4" required maxlength="1000" placeholder="Ex.: 24 unidades de Brahma 300 ml"></textarea></div>
+            <div class="input-group"><label class="input-label" for="fornCampo-situacao">Situação</label><select class="input" id="fornCampo-situacao" name="situacao"></select></div>
+            <div class="input-group"><label class="input-label" for="fornCampo-validade">Validade da proposta</label><input class="input" type="date" id="fornCampo-validade" name="validade"></div>
+            <div class="input-group"><label class="input-label" for="fornCampo-valor">Valor cotado (R$)</label><input class="input" id="fornCampo-valor" name="valor" inputmode="decimal" placeholder="0,00" maxlength="17"></div>
+            <div class="input-group forn-linha"><label class="input-label" for="fornCampo-condicoes">Condições da proposta</label><textarea class="input" rows="2" id="fornCampo-condicoes" name="condicoes" maxlength="600" placeholder="Frete, entrega e condições de pagamento"></textarea></div>
           </div>
           <p class="forn-status" data-status role="status"></p>
-          <footer><button class="btn-ghost" type="button" data-fechar>Fechar</button><button class="btn-primary" type="submit">Salvar cotação</button></footer>
+          <footer class="modal-footer">
+            <button class="btn-ghost" type="button" data-fechar>Fechar</button>
+            <button class="btn-secondary" type="submit"><i data-lucide="save" width="15" height="15" aria-hidden="true"></i><span>Salvar cotação</span></button>
+          </footer>
         </form>
       </dialog>
 
-      <dialog class="card forn-dialog" id="fornecedorHistorico" aria-labelledby="fornHistoricoTitulo">
-        <header><div><h3 id="fornHistoricoTitulo">Histórico de compras</h3><p id="fornHistoricoNome"></p></div><button type="button" class="btn-ghost" data-fechar aria-label="Fechar">×</button></header>
+      <dialog class="modal card forn-dialog" id="fornecedorHistorico" aria-labelledby="fornHistoricoTitulo">
+        <header class="modal-header">
+          <div><h3 id="fornHistoricoTitulo">Histórico de compras</h3><p id="fornHistoricoNome"></p></div>
+          <button type="button" class="btn-ghost forn-fechar" data-fechar aria-label="Fechar"><i data-lucide="x" width="16" height="16" aria-hidden="true"></i></button>
+        </header>
         <div id="fornHistoricoLista" class="forn-tabela"></div>
         <p class="forn-status" data-status role="status"></p>
-        <footer><button type="button" class="btn-secondary" id="fornHistoricoMais" hidden>Carregar mais</button><button type="button" class="btn-ghost" data-fechar>Fechar</button></footer>
+        <footer class="modal-footer"><button type="button" class="btn-secondary" id="fornHistoricoMais" hidden>Carregar mais</button><button type="button" class="btn-ghost" data-fechar>Fechar</button></footer>
       </dialog>
     </main>
   </div>
@@ -231,6 +303,6 @@
 <script src="js/app.js"></script>
 
 <script src="js/core/fornecedores.js"></script>
-<script src="js/fornecedores.js"></script>
+<script src="js/fornecedores.js?v=layout-cadastro"></script>
 </body>
 </html>
