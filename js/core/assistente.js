@@ -3,13 +3,13 @@
 
   // Preencha com a URL HTTPS do Web Service criado para o Assistente CRV PDV.
   const webService = "https://assistente-crv-pdv.onrender.com";
-  const version = "3";
+  const version = "4";
   const awakeImage = "assets/pdv_assistente.png";
   const restingImage = "assets/pdv_assistente_repouso.png";
   const supportUrl = "https://wa.me/5515997021387";
   const pages = {
     dashboard: "Dashboard", caixa: "Caixa / PDV", agenda: "Agenda", comandas: "Comandas",
-    produtos: "Produtos", clientes: "Clientes", vendas: "Vendas",
+    produtos: "Produtos", fornecedores: "Fornecedores", clientes: "Clientes", vendas: "Vendas",
     relatorios: "Relatórios", configuracoes: "Configurações"
   };
 
@@ -34,6 +34,7 @@
       '<button type="button" class="crv-assistente-launcher" aria-label="Abrir Assistente CRV PDV" aria-haspopup="dialog" aria-controls="crvAssistenteDialog" aria-expanded="false">',
       '<img class="crv-assistente-rest" src="' + restingImage + '" alt="" width="52" height="52">',
       '<img class="crv-assistente-awake" src="' + awakeImage + '" alt="" width="52" height="52">',
+      '<span class="crv-assistente-chevron" aria-hidden="true"></span>',
       '<span class="crv-assistente-tooltip" aria-hidden="true">Assistente CRV PDV</span>',
       '</button>',
       '<dialog id="crvAssistenteDialog" class="crv-assistente-dialog" aria-labelledby="crvAssistenteTitle">',
@@ -43,7 +44,7 @@
       '<div class="crv-assistente-toolbar" role="group" aria-label="Controles da conversa">',
       '<span class="crv-tooltip-alvo"><button type="button" data-search-toggle aria-label="Buscar na conversa" aria-controls="crvAssistenteBusca" aria-expanded="false"><span class="crv-assistente-search-icon" aria-hidden="true"></span></button><span class="crv-tooltip-texto" aria-hidden="true">Buscar na conversa</span></span>',
       '<span class="crv-tooltip-alvo"><button type="button" data-clear-toggle aria-label="Limpar conversa" aria-controls="crvAssistenteLimpar" aria-expanded="false"><span aria-hidden="true">↺</span></button><span class="crv-tooltip-texto" aria-hidden="true">Limpar conversa</span></span>',
-      '<span class="crv-tooltip-alvo"><button type="button" class="crv-assistente-close" aria-label="Minimizar assistente" autofocus><span aria-hidden="true">−</span></button><span class="crv-tooltip-texto" aria-hidden="true">Minimizar assistente</span></span>',
+      '<span class="crv-tooltip-alvo"><button type="button" class="crv-assistente-close" aria-label="Minimizar assistente" autofocus><span class="crv-assistente-chevron" aria-hidden="true"></span></button><span class="crv-tooltip-texto" aria-hidden="true">Minimizar assistente</span></span>',
       '</div></header>',
       '<div id="crvAssistenteBusca" class="crv-assistente-search" role="search" aria-label="Buscar na conversa" hidden>',
       '<input type="search" aria-label="Texto para buscar" placeholder="Buscar na conversa…" maxlength="100" autocomplete="off">',
@@ -131,7 +132,7 @@
       [/^(?:(?:o+i+|ola+|opa|e ai|fala)(?: (?:robo|assistente|crv pdv))?(?: tudo (?:bem|certo))?|tudo (?:bem|certo))(?: por ai)?$/, () => "Oi! Tudo certo por aqui. Em que posso ajudar no PDV?"],
       [/^(?:(?:muito |muitissimo )?obrigad[oa]|valeu(?: mesmo)?|agradeco|brigad[oa])(?: pela ajuda| assistente| robo)?$/, () => "De nada! Se precisar de mais alguma coisa no PDV, é só chamar."],
       [/^(?:tchau|ate (?:logo|mais|amanha|depois))(?: assistente| robo)?$/, () => "Até mais! Se precisar, estou por aqui."],
-      [/^(?:quem (?:e|eh) (?:voce|vc)|(?:o )?que (?:voce|vc) (?:faz|pode fazer)|(?:como|em que) (?:voce|vc) pode me ajudar)$/, () => "Sou o Assistente CRV PDV. Ajudo você a encontrar funções e a usar Caixa, Comandas, Agenda, Produtos, Clientes, Vendas e Relatórios."]
+      [/^(?:quem (?:e|eh) (?:voce|vc)|(?:o )?que (?:voce|vc) (?:faz|pode fazer)|(?:como|em que) (?:voce|vc) pode me ajudar)$/, () => "Sou o Assistente CRV PDV. Posso orientar você no Caixa, na Agenda, em Comandas, Produtos, Fornecedores, Clientes e Relatórios. Diga o que você está tentando fazer."]
     ];
 
     function replyToCourtesy(text) {
@@ -337,27 +338,6 @@
       return document.querySelector(".pdv-mode-switch .active")?.dataset.mode || "";
     }
 
-    function visibleControls() {
-      const controlsByPage = {
-        caixa: {
-          balcaoCliente: "Vincular cliente", balcaoEspera: "Em espera", balcaoUltimaVenda: "Última venda",
-          balcaoAtalhos: "Atalhos", balcaoDividir: "Dividir pagamento",
-          btnFecharCaixa: "Fechar Caixa", btnMovimentacoesCaixa: "Sangria / Suprimento"
-        },
-        clientes: { btnCampanhasWhatsApp: "Campanhas WhatsApp" },
-        agenda: { btnNovaReserva: "Novo Horário", btnConfigGradeInline: "Configurar grade" },
-        relatorios: { btnExportPDF: "Exportar PDF", btnExportExcel: "Exportar Excel" },
-        comandas: { btnNovaComanda: "Nova Comanda", btnGerarLote: "Gerar Lote" },
-        produtos: { btnEdicaoMassa: "Edição em massa", btnGerenciarCategoriasProduto: "Categorias" },
-        configuracoes: { tabOperadores: "Operadores", tabAparencia: "Aparência" }
-      };
-      const controls = controlsByPage[page] || {};
-      return Object.entries(controls).filter(([id]) => {
-        const element = document.getElementById(id);
-        return element?.getClientRects().length && getComputedStyle(element).visibility === "visible";
-      }).map(([, label]) => label);
-    }
-
     function prepareService() {
       if (Date.now() < readyUntil) return Promise.resolve();
       if (warmth) return warmth.promise;
@@ -449,7 +429,6 @@
           : "Isso pode levar alguns instantes. Sua pergunta continua aqui.", true);
       }, 12_000);
       const mode = describeMode();
-      const controls = visibleControls();
 
       try {
         if (!configured) throw new Error("configuracao");
@@ -471,7 +450,7 @@
           cache: "no-store",
           redirect: "error",
           headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-          body: JSON.stringify({ mensagem: question, empresaId, tela: page, modo: mode, controles: controls, historico: history }),
+          body: JSON.stringify({ mensagem: question, empresaId, tela: page, modo: mode, historico: history }),
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(55_000)])
         });
         const dataReply = await response.json().catch(() => null);
@@ -549,11 +528,14 @@
       }
       if (!transcript.length) {
         const openings = {
-          caixa: "Oi! Posso ajudar com vendas, comandas e rotinas do caixa. O que você precisa fazer?",
-          clientes: "Oi! Posso ajudar com cadastros, consentimento e campanhas. O que você precisa fazer?",
-          comandas: "Oi! Quer ajuda para encontrar uma comanda, lançar itens ou receber um pagamento?"
+          caixa: "Oi! Como posso ajudar no caixa hoje? Você pode perguntar coisas como “Como divido o pagamento?” ou me contar em que etapa ficou.",
+          clientes: "Oi! Quer cadastrar um cliente ou preparar uma campanha? Me diga o que você quer fazer aqui.",
+          comandas: "Oi! Você quer localizar uma comanda, lançar consumo ou receber um pagamento?",
+          fornecedores: "Oi! Posso te mostrar como pedir uma cotação, conferir o que você pagou numa compra ou cadastrar um fornecedor. Por onde vamos?",
+          produtos: "Oi! Em que posso ajudar no catálogo? Vale perguntar como cadastrar pelo código de barras, dar entrada no estoque ou conferir as compras de um produto.",
+          relatorios: "Oi! Qual informação você precisa conferir? Posso te indicar onde consultar vendas, recebimentos ou compras por fornecedor."
         };
-        addMessage("assistant", openings[page] || "Oi! Como posso ajudar você no CRV PDV hoje?");
+        addMessage("assistant", openings[page] || "Oi! Me conta o que você quer fazer no PDV ou o que apareceu na tela. Eu te mostro o próximo passo.");
       }
       retry.hidden = !failed;
       updateStatus(failed ? lastNotice || "Uma pergunta ficou sem resposta. Você pode tentar de novo." : "");
@@ -657,6 +639,7 @@
       const examples = {
         caixa: ["Abri Venda rápida e tentei ler o código do produto", "Ver o produto na lista da venda"],
         comandas: ["Abri a comanda e selecionei Pagamento parcial", "Registrar o valor sem encerrar a comanda"],
+        fornecedores: ["Abri Cotações e selecionei um fornecedor", "Salvar a cotação de compra"],
         clientes: ["Abri Campanhas WhatsApp e revisei a campanha", "Encontrar a opção Envio em massa"],
         relatorios: ["Selecionei Mensal e cliquei em Exportar PDF", "Baixar o PDF do período"]
       };

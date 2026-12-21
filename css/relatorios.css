@@ -1442,3 +1442,29 @@
     padding: 20px 14px 16px;
   }
 }
+
+.relatorio-tipo-filtros {
+  display: grid;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 0 24px 16px;
+}
+
+.relatorio-tipo-filtros[hidden] {
+  display: none;
+}
+
+.relatorio-tipo-filtros label,
+.relatorio-tipo-filtros p {
+  color: var(--text-muted);
+  font-size: .82rem;
+}
+
+.relatorio-tipo-filtros p {
+  margin: 0;
+}
+
+
+@media (max-width: 560px) {
+  .relatorio-tipo-filtros { padding-inline: 16px; }
+}

@@ -7,6 +7,7 @@
   <title>CRV PDV — Produtos e Serviços</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/fornecedores.css" />
   <link rel="stylesheet" href="css/produtos.css?v=cadastro-catalogo" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -558,6 +559,17 @@
         <div class="crv-dica-campo" data-crv-dica id="dicaMovEstoqueMotivo"><span>Descreva o motivo da movimentação</span></div>
       </div>
 
+      <div class="form-row" id="movEstoqueCompraGrupo" hidden>
+        <div class="input-group">
+          <label class="input-label" for="movEstoqueFornecedor">Fornecedor da compra (opcional)</label>
+          <select class="input" id="movEstoqueFornecedor"><option value="">Sem fornecedor</option></select>
+        </div>
+        <div class="input-group">
+          <label class="input-label" for="movEstoqueCustoCompra">Custo unitário da compra (opcional)</label>
+          <input class="input" id="movEstoqueCustoCompra" inputmode="decimal" maxlength="17" placeholder="0,00">
+        </div>
+      </div>
+      <p id="movEstoqueCompraStatus" class="forn-status" role="status" hidden></p>
       <button class="btn-secondary mov-estoque-confirmar" id="btnConfirmarMovimentacaoEstoque" type="button" onclick="salvarMovimentacaoEstoqueProduto()">
         <i data-lucide="save" width="15" height="15"></i>
         <span>Registrar movimentação</span>
@@ -680,7 +692,8 @@
 
 <!-- JS DA PÁGINA -->
 <script src="js/core/edge-functions.js"></script>
-<script src="js/produtos.js?v=cadastro-catalogo"></script>
+<script src="js/core/fornecedores.js"></script>
+<script src="js/produtos.js?v=fornecedores"></script>
 
 </body>
 </html>

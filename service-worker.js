@@ -1,9 +1,13 @@
 const CACHE_PREFIX = "crv-pdv-caixa";
-const CACHE_NAME = `${CACHE_PREFIX}-v25-balcao-operacao`;
+const CACHE_NAME = `${CACHE_PREFIX}-v26-fornecedores-assistente`;
 
 const APP_SHELL = [
   "./caixa.html",
   "./css/main.css",
+  "./css/assistente.css",
+  "./js/core/assistente.js",
+  "./assets/pdv_assistente.png",
+  "./assets/pdv_assistente_repouso.png",
   "./css/theme.css",
   "./assets/ico_dia.png",
   "./assets/ico_noite.png",

@@ -1,35 +1,36 @@
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700&family=Roboto:wght@400;500;700&display=swap');
 
 .crv-assistente-launcher,
 .crv-assistente-dialog {
-  --assistant-panel: #06151e;
-  --assistant-ink: #edf7fc;
-  --assistant-muted: #a2bac8;
-  --assistant-border: #294c5c;
-  --assistant-bubble: #0b2633;
-  --assistant-user: #123641;
-  --assistant-field: #081e28;
-  --assistant-accent: #58daf4;
-  --assistant-accent-border: #3a91a6;
-  --assistant-accent-bg: #0a2c3b;
-  --assistant-gold: #e6ae68;
-  --assistant-gold-border: #946536;
-  --assistant-send-ink: #ffca79;
-  --assistant-send-border: #bb843e;
-  --assistant-send-bg: #302414;
-  --assistant-danger-ink: #ffaaa6;
-  --assistant-danger-border: #9d5155;
-  --assistant-danger-bg: #311c24;
-  --assistant-whatsapp-ink: #9bf2b4;
-  --assistant-whatsapp-border: #529570;
-  --assistant-whatsapp-bg: #153e2c;
-  --assistant-sheen: rgba(88, 218, 244, .2);
-  --assistant-shadow: #020a12a3;
+  --assistant-panel: #0c0c0e;
+  --assistant-ink: #f2f2f5;
+  --assistant-muted: #c0c1c9;
+  --assistant-border: #327892;
+  --assistant-bubble: #191a1e;
+  --assistant-user: #24262c;
+  --assistant-field: #121316;
+  --assistant-accent: #59dcff;
+  --assistant-active-ink: var(--assistant-ink);
+  --assistant-accent-border: #4fc9f2;
+  --assistant-accent-bg: #23252a;
+  --assistant-gold: var(--assistant-ink);
+  --assistant-gold-border: var(--assistant-border);
+  --assistant-send-ink: var(--assistant-ink);
+  --assistant-send-border: var(--assistant-accent-border);
+  --assistant-send-bg: #23252a;
+  --assistant-danger-ink: var(--assistant-ink);
+  --assistant-danger-border: var(--assistant-border);
+  --assistant-danger-bg: #1b1c20;
+  --assistant-whatsapp-ink: var(--assistant-ink);
+  --assistant-whatsapp-border: var(--assistant-border);
+  --assistant-whatsapp-bg: #212226;
+  --assistant-sheen: transparent;
+  --assistant-shadow: #000b;
   --crv-tooltip-bg: var(--assistant-panel);
   --crv-tooltip-ink: var(--assistant-ink);
   --crv-tooltip-border: var(--assistant-accent-border);
   --assistant-heading: var(--font-display, 'Rajdhani', sans-serif);
-  --assistant-body: var(--font-body, 'Inter', sans-serif);
+  --assistant-body: 'Roboto', var(--font-body, 'Inter', sans-serif);
   --assistant-button: 'Orbitron', var(--font-display, 'Rajdhani', sans-serif);
 }
 
@@ -42,6 +43,7 @@
   --assistant-user: #d5eef9;
   --assistant-field: #fff;
   --assistant-accent: #006689;
+  --assistant-active-ink: var(--assistant-accent);
   --assistant-accent-border: #4a93ae;
   --assistant-accent-bg: #e5f6fc;
   --assistant-gold: #80511d;
@@ -279,12 +281,12 @@
 }
 
 .crv-assistente-dialog .crv-assistente-toolbar button:hover {
-  color: var(--assistant-accent);
+  color: var(--assistant-active-ink);
 }
 
 .crv-assistente-dialog .crv-assistente-toolbar button[aria-expanded="true"] {
   border-color: var(--assistant-accent-border);
-  color: var(--assistant-accent);
+  color: var(--assistant-active-ink);
   background: var(--assistant-accent-bg);
 }
 
@@ -413,7 +415,7 @@
   height: 7px;
   margin-right: 7px;
   border-radius: 100%;
-  background: var(--assistant-accent);
+  background: var(--assistant-active-ink);
   content: "";
   animation: crv-assistente-pulse 1.5s ease-in-out infinite;
 }
@@ -650,4 +652,25 @@
   .crv-assistente-status.is-busy::before {
     animation: none;
   }
+}
+
+.crv-assistente-chevron {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  color: var(--assistant-muted);
+  transform: translateY(-2px) rotate(45deg);
+}
+.crv-assistente-launcher .crv-assistente-chevron {
+  position: absolute;
+  bottom: -6px;
+  border-color: var(--assistant-accent-border);
+  pointer-events: none;
+  background: none;
+}
+.crv-assistente-launcher[aria-expanded="true"] .crv-assistente-chevron,
+.crv-assistente-launcher .crv-assistente-tooltip::after {
+  display: none;
 }

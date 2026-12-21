@@ -2,6 +2,97 @@
 // O modelo pode selecionar um código. O operador recebe apenas o texto cadastrado.
 const respostas = [
   {
+    id: "compras_relatorio",
+    area: /(?:relat[oó]rio|export|pdf|excel|csv|gastos?).{0,38}(?:compras?|fornecedor)|(?:compras?|fornecedor).{0,38}(?:relat[oó]rio|export|pdf|excel|csv)/,
+    direto: /./,
+    uso: "Relatório de compras por fornecedor em PDF ou Excel.",
+    texto: "Em **Relatórios**, filtre o período e clique em **Exportar PDF** ou **Exportar Excel**. Escolha **Compras e fornecedores**, selecione um fornecedor se quiser restringir a consulta e clique em **Gerar relatório**. O total soma as entradas com custo informado. Esse acesso também depende da permissão de visualizar Produtos."
+  },
+  {
+    id: "compras_entrada",
+    area: /(?:entrada|reposicao|registrar compra|dar entrada|custo unitario).{0,45}(?:fornecedor|estoque|produto|compra)|(?:fornecedor|estoque|produto|compra).{0,45}(?:entrada|reposicao|custo unitario)/,
+    direto: /./,
+    uso: "Lançar uma compra e dar entrada no estoque com fornecedor e custo.",
+    texto: "Em **Produtos**, abra **Movimentar estoque** no item com estoque controlado. Selecione **Entrada**, informe quantidade e motivo, e preencha **Fornecedor da compra** ou **Custo unitário da compra**. Clique em **Registrar movimentação**. A entrada atualiza o estoque e fica no histórico de compras, com o custo informado para aquela reposição."
+  },
+  {
+    id: "compras_historico",
+    area: /(?:historico|ultima|compar|consult|quem forneceu|paguei).{0,32}(?:compras?|fornecedor|reposicao)|(?:compras?|fornecedor|reposicao).{0,32}historico/,
+    direto: /./,
+    uso: "Consultar o histórico de compras por fornecedor ou produto.",
+    texto: "Em **Cadastros → Fornecedores**, encontre o fornecedor e clique em **Histórico de compras**. Em **Produtos**, o botão de caminhão **Histórico de compras** mostra as entradas daquele item. Você pode comparar as datas, quantidades e custos registrados."
+  },
+  {
+    id: "cotacoes_fornecedor",
+    area: /\bcotac(?:ao|oes)\b|\borcamentos?\b|(?:cot|orc)ar.{0,25}fornecedor|fornecedor.{0,30}proposta/,
+    direto: /\bcotac(?:ao|oes)\b|\borcamentos?\b|(?:cot|orc)ar.{0,25}fornecedor/,
+    uso: "Criar ou consultar uma cotação de compra com um fornecedor, enviar o pedido manual e acompanhar a proposta.",
+    texto: "Em **Cadastros → Fornecedores**, abra **Cotações** e clique em **Nova cotação**. Escolha o fornecedor, descreva os itens e quantidades e salve. Os botões **WhatsApp** e **E-mail** abrem o pedido preenchido para você conferir e enviar. Depois, use **Editar cotação** para registrar o retorno, valor e condições. A entrada no estoque é registrada em **Produtos**."
+  },
+  {
+    id: "contato_fornecedor",
+    area: /(?:whats|email|e-mail|falar|contat|telefone).{0,28}fornecedor|fornecedor.{0,28}(?:whats|email|e-mail|fal|contat|telefone)/,
+    direto: /./,
+    uso: "Abrir o WhatsApp ou e-mail de um fornecedor.",
+    texto: "Em **Cadastros → Fornecedores**, encontre o cadastro e use **WhatsApp** ou **E-mail**. Esses botões aparecem quando o contato correspondente está preenchido. Para enviar uma lista de itens, crie uma cotação e abra o contato pelo cartão dela."
+  },
+  {
+    id: "fornecedores",
+    area: /fornecedor(?:es)?|distribuidor(?:a|es|as)?/,
+    direto: /(?:cadast|criar|onde|editar|inativ|novo|abrir).{0,28}(?:fornecedor(?:es)?|distribuidor)|^fornecedor(?:es)?[?!.]?$/,
+    uso: "Localizar, criar, editar ou inativar um fornecedor.",
+    texto: "No menu **Cadastros → Fornecedores**, clique em **Novo fornecedor**, informe o nome e salve. Você também pode cadastrar CNPJ, contato, WhatsApp e e-mail. Para inativar, abra **Editar**, desmarque **Fornecedor ativo** e salve. Consulte os cadastros inativos pelo filtro **Situação**."
+  },
+  {
+    id: "cliente_venda",
+    area: /vincular cliente|cliente.{0,22}venda|venda.{0,22}cliente/,
+    direto: /vincular cliente|(?:associar|selecionar|colocar).{0,15}cliente.{0,20}venda/,
+    uso: "Vincular um cliente à venda rápida no Modo Balcão.",
+    texto: "No **Modo Balcão**, abra **Venda rápida** e clique em **Vincular cliente**. Busque e selecione um cadastro existente quando o controle estiver disponível para o seu perfil. O vínculo é opcional e essa venda exige conexão."
+  },
+  {
+    id: "saldo_offline",
+    area: /\boffline\b|sem internet|sincroniz|venda pendente/,
+    direto: /\boffline\b|sem internet|sincroniz|venda pendente/,
+    uso: "Operação offline, fila de vendas e confirmação de sincronização.",
+    texto: "Se o Caixa indicar que a venda foi **registrada offline**, confira a sincronização depois de reconectar. Consulte o histórico antes de lançar a mesma venda de novo. Pagamento misto, venda vinculada a cliente e operações como pagamentos de comandas podem precisar de conexão."
+  },
+  {
+    id: "preferencia_caixa",
+    area: /iniciar no caixa|abrir direto no caixa|preferencia.{0,20}caixa/,
+    direto: /./,
+    uso: "Iniciar automaticamente no Caixa neste dispositivo.",
+    texto: "Em **Caixa / PDV**, marque **Iniciar no Caixa neste dispositivo**. Essa preferência vale para o dispositivo em que você marcou a opção."
+  },
+  {
+    id: "atividades_caixa",
+    area: /atividades recentes|historico deste caixa/,
+    direto: /./,
+    uso: "Conferir atividades recentes e o histórico deste caixa.",
+    texto: "Em **Caixa / PDV**, use **Mostrar atividades recentes** para conferir os lançamentos recentes. Para as retiradas e reforços, abra **Sangria / Suprimento** e consulte **Histórico deste caixa**."
+  },
+  {
+    id: "precos_massa",
+    area: /edicao em massa|editar em massa|precos? em massa|produtos? em massa/,
+    direto: /./,
+    uso: "Localizar edição em massa de produtos.",
+    texto: "Em **Produtos**, abra **Edição em massa** se a opção estiver disponível. Selecione os itens, revise o que será alterado e confirme. Essa ação exige a permissão especial **Editar produtos em massa**."
+  },
+  {
+    id: "aparencia",
+    area: /aparencia|tema (?:claro|escuro)|trocar tema|logo.{0,18}empresa|fundo (?:do|da) (?:pdv|sistema|tela)/,
+    direto: /./,
+    uso: "Trocar tema, logo e fundo do PDV.",
+    texto: "Use o botão de tema no topo para alternar entre claro e escuro. Os ajustes de logotipo e fundo ficam em **Configurações → Aparência**, conforme a permissão do seu perfil."
+  },
+  {
+    id: "mensalistas_agenda",
+    area: /mensalistas?|mensalidad|quinta semana|\bciclo da agenda\b/,
+    direto: /mensalistas?|mensalidad|quinta semana/,
+    uso: "Consultar ciclos, mensalistas e cobranças da agenda esportiva.",
+    texto: "Em **Agenda**, filtre por **Mensalistas** e abra o jogo ou ciclo correspondente. Confira o pagamento da mensalidade e os convidados avulsos separadamente. Para uma cobrança da quinta semana, confira o lançamento do próprio ciclo antes de receber."
+  },
+  {
     id: "fiscal",
     area: /\bfiscal\b|\bnfc[\s-]?e\b|\bnfs?[\s-]?e\b|\bnota[s]? fisca(?:l|is)\b|\bsefaz\b|\bcupom fiscal\b|\bcertificado digital\b/,
     texto: "O CRV PDV ainda não tem integração fiscal. A venda gera **comprovante de venda sem valor fiscal**. O PDV não emite NFC-e nem NF-e e não possui um módulo de emissão fiscal em Configurações."
@@ -138,7 +229,7 @@ const respostas = [
     id: "estoque_exportacao",
     area: /(?:relatorio|export|pdf|excel).{0,35}estoque|estoque.{0,35}(?:relatorio|export|pdf|excel)/,
     uso: "Conferir se existe uma exportação dedicada de estoque.",
-    texto: "Os tipos de exportação em **Relatórios** não incluem um relatório exclusivo de estoque. Para consultar o estoque, abra **Produtos** e use **Baixo estoque** ou **Sem estoque**. No item, **Movimentar estoque** permite conferir o histórico quando a ação está disponível."
+    texto: "Os tipos de exportação em **Relatórios** não incluem um relatório exclusivo de estoque. O tipo **Compras e fornecedores** cobre reposições registradas e está disponível em PDF e Excel. Para consultar o estoque, abra **Produtos** e use **Baixo estoque** ou **Sem estoque**. No item, **Movimentar estoque** permite conferir o histórico quando a ação está disponível."
   },
   {
     id: "estoque",
@@ -196,8 +287,17 @@ const suporte = {
 };
 
 const erros = /\b(erro|falhou|bloquead[oa]|indisponivel|sumiu|nao aparece|nao encontrei|travou)\b/;
-const continuacao = /^(?:e\b|mas\b|entao\b|nesse caso\b|onde fica\b|como assim\b)/;
+const continuacao = /^(?:e\b|mas\b|entao\b|nesse caso\b|onde fica\b|qual botao\b|como assim\b)/;
 const assuntoNaoDocumentado = /\b(?:previsao|prever|inteligencia artificial|ia|emissao|integracao|integracoes)\b/;
+const pedidoDeDados = /^(?:qual (?:e )?o (?:saldo|valor|preco|custo|total|telefone|whatsapp)|quanto (?:eu |nos )?(?:vendi|comprei|gastei|paguei|recebi|faturei)|quant[oa]s? (?:vendas|produtos|fornecedores|unidades)|quem (?:forneceu|comprou|pagou))\b/;
+const esclarecimento = /^(?:(?:ainda )?nao entendi|como assim|pode explicar(?: melhor)?|repete|e depois|qual botao)[?!. ]*$/;
+const rotasDados = {
+  fornecedores: "Em **Cadastros → Fornecedores**, consulte o contato no cadastro. Use **Histórico de compras** para conferir entradas e custos.",
+  produtos: "Em **Produtos**, procure o item. Confira o saldo no cadastro e o custo de cada reposição em **Histórico de compras**.",
+  vendas: "Em **Vendas**, filtre o período e abra o lançamento para conferir os dados. Para o consolidado, use **Relatórios**.",
+  caixa: "Em **Caixa / PDV**, confira **Saldo atual** e **Atividades recentes**.",
+  relatorios: "Em **Relatórios**, selecione o período. Para conferir compras, clique em **Exportar PDF** ou **Exportar Excel** e selecione **Compras e fornecedores**."
+};
 const duvidaFiscalExterna = /\b(obrigacao|obrigad[oa]|certificado|contabilidade|mei|tributo[s]?)\b/;
 
 function normalizar(texto) {
@@ -215,32 +315,68 @@ function respostaPublica(item, pergunta) {
 export function planejarResposta(pergunta, contexto) {
   const consulta = normalizar(pergunta);
   const anterior = normalizar(contexto.anterior || "");
+  const ultima = contexto.ultimaResposta || "";
+  const triagem = {
+    texto: "Em qual tela você está e o que apareceu ao tentar? Com isso consigo orientar o próximo passo. Se preferir, use **Falar com suporte CRV**.",
+    suporte: true
+  };
+  const encaminhar = {
+    texto: "Se a dúvida continua, abra **Falar com suporte CRV**. Revise o resumo e inclua o que apareceu na tela e a etapa em que você parou.",
+    suporte: true
+  };
+  const entregar = item => respostaPublica(item.texto === ultima || ultima.endsWith("! " + item.texto)
+    ? (item.suporte ? encaminhar : triagem) : item, pergunta);
+
+  if ((anterior === consulta || esclarecimento.test(consulta)) && ultima) {
+    return { pronta: entregar(ultima === triagem.texto || ultima === encaminhar.texto ? encaminhar : triagem) };
+  }
+  if (/\borcamentos?\b/.test(consulta) && /(?:orcamento.{0,28}(?:venda|cliente)|(?:venda|cliente).{0,28}orcamento)/.test(consulta)) {
+    return { pronta: entregar({ texto: "A área **Fornecedores → Cotações** é para compras com fornecedores. Não tenho um fluxo verificado para emitir orçamento de venda ao cliente.", suporte: true }) };
+  }
+  if (pedidoDeDados.test(consulta)) {
+    const rota = /(?:quanto.{0,12}(?:paguei|comprei|gastei)|quem forneceu|fornecedor|cotacao)/.test(consulta) ? "fornecedores"
+      : /(?:estoque|produto|unidades)/.test(consulta) ? "produtos" : contexto.tela;
+    const caminho = /\bcomanda[s]?\b/.test(consulta)
+      ? "Em **Caixa / PDV → Comandas**, selecione a comanda e abra **Consumo e pagamentos** para conferir o saldo."
+      : rotasDados[rota] || rotasDados.vendas;
+    return { pronta: entregar({ texto: "Eu não consulto os registros da empresa por aqui. " + caminho }) };
+  }
   const acompanhandoComanda = continuacao.test(consulta) && /\bcomanda[s]?\b/.test(anterior);
 
   // Estados fixos têm precedência sobre a classificação e respostas antigas da conversa.
   const fixos = respostas.filter(item => !item.uso && item.area.test(consulta));
   if (fixos.length) {
-    return { pronta: respostaPublica({ texto: fixos.map(item => item.texto).join("\n\n"), suporte: erros.test(consulta) || duvidaFiscalExterna.test(consulta) }, pergunta) };
+    return { pronta: entregar({ texto: fixos.map(item => item.texto).join("\n\n"), suporte: erros.test(consulta) || duvidaFiscalExterna.test(consulta) }) };
   }
   if (erros.test(consulta) && !/\benvio em massa\b|campanh/.test(consulta)) {
-    return { pronta: respostaPublica(suporte, pergunta) };
+    return { pronta: entregar(erros.test(consulta) && !assuntoNaoDocumentado.test(consulta) ? triagem : suporte) };
   }
   if (acompanhandoComanda && /\bpix\b/.test(consulta)) {
-    return { pronta: respostaPublica(respostas.find(item => item.id === "pix_comanda"), pergunta) };
+    return { pronta: entregar(respostas.find(item => item.id === "pix_comanda")) };
   }
 
   if (assuntoNaoDocumentado.test(consulta) && !/campanh|envio em massa|agenda/.test(consulta)) {
-    return { pronta: respostaPublica(suporte, pergunta) };
+    return { pronta: entregar(erros.test(consulta) && !assuntoNaoDocumentado.test(consulta) ? triagem : suporte) };
   }
 
+  const ordemAtual = ["compras_relatorio", "compras_entrada", "compras_historico", "cotacoes_fornecedor", "contato_fornecedor", "fornecedores"];
+  const respostaCompras = ordemAtual.map(id => respostas.find(item => item.id === id))
+    .find(item => item.area.test(consulta) && item.direto.test(consulta) &&
+      (item.id !== "cotacoes_fornecedor" || /cotac|fornecedor|compra/.test(consulta) || contexto.tela === "fornecedores"));
+  if (respostaCompras) return { pronta: entregar(respostaCompras) };
+
   const detalhe = respostas.find(item => (item.id === "estoque_exportacao" || item.id === "campanhas_historico") && item.area.test(consulta));
-  if (detalhe) return { pronta: respostaPublica(detalhe, pergunta) };
+  if (detalhe) return { pronta: entregar(detalhe) };
+
+  if (continuacao.test(consulta) && anterior && /(?:orcamento|cotacao)/.test(anterior) && /whats|e-mail|email|mandar|enviar/.test(consulta)) {
+    return { pronta: entregar({ texto: "No cartão da cotação salva, clique em **WhatsApp** ou **E-mail** para abrir o pedido preenchido. Depois de enviar pelo aplicativo escolhido, volte em **Editar cotação** e marque **Solicitado**." }) };
+  }
 
   const relacionados = respostas.filter(item => item.uso && item.id !== "pix_comanda" &&
     (item.area.test(consulta) || (anterior && continuacao.test(consulta) && item.area.test(anterior))));
   const diretos = relacionados.filter(item => item.direto?.test(consulta));
-  if (diretos.length === 1) return { pronta: respostaPublica(diretos[0], pergunta) };
-  if (!relacionados.length) return { pronta: respostaPublica(suporte, pergunta) };
+  if (diretos.length === 1) return { pronta: entregar(diretos[0]) };
+  if (!relacionados.length) return { pronta: entregar(erros.test(consulta) && !assuntoNaoDocumentado.test(consulta) ? triagem : suporte) };
 
   const candidatos = diretos.length ? diretos : relacionados;
   const instrucoes = [
@@ -252,11 +388,13 @@ export function planejarResposta(pergunta, contexto) {
   return {
     mensagens: [
       { role: "system", content: instrucoes },
-      { role: "user", content: JSON.stringify(contexto) }
+      { role: "user", content: JSON.stringify({
+        pergunta, anterior: contexto.anterior, tela: contexto.tela, modo: contexto.modo
+      }) }
     ],
     concluir(codigo) {
       const escolhido = candidatos.find(item => item.id === codigo);
-      return respostaPublica(escolhido || suporte, pergunta);
+      return entregar(escolhido || suporte);
     }
   };
 }

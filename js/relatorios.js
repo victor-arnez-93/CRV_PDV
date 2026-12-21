@@ -1,6 +1,6 @@
 // ======================================================
 // CRV PDV - RELATÓRIOS GERENCIAIS
-// Supabase real + lucro + PDF + Excel/CSV formatado
+// Supabase real + lucro + PDF + Excel formatado
 // ======================================================
 
 const fmt = valor => Number(valor || 0).toLocaleString("pt-BR", {
@@ -1491,6 +1491,15 @@ function abrirSeletorTipoRelatorio(formato) {
     });
   }
 
+  const exibirCompras = window.crvRelatorioCompras?.podeExportar() === true;
+  if (exibirCompras) {
+    tipos.push({
+      codigo: "compras",
+      titulo: "Compras e fornecedores",
+      descricao: "Reposições, custo unitário e total de compras por fornecedor."
+    });
+  }
+
   const modal = document.createElement("div");
   modal.id = "modalTipoRelatorio";
   modal.className = "relatorio-tipo-overlay";
@@ -1516,6 +1525,15 @@ function abrirSeletorTipoRelatorio(formato) {
           </label>
         `).join("")}
       </div>
+      ${exibirCompras ? `
+        <div class="relatorio-tipo-filtros" hidden>
+          <label for="relatorioComprasFornecedor">Fornecedor</label>
+          <select class="input" id="relatorioComprasFornecedor">
+            <option value="">Todos os fornecedores</option>
+          </select>
+          <p data-status-fornecedores role="status" hidden></p>
+        </div>
+      ` : ""}
       <div class="relatorio-tipo-acoes">
         <button type="button" class="btn-secondary relatorio-tipo-cancelar">Cancelar</button>
         <button type="button" class="btn-primary relatorio-tipo-confirmar">Gerar relatório</button>
@@ -1531,6 +1549,37 @@ function abrirSeletorTipoRelatorio(formato) {
   modal.addEventListener("click", event => {
     if (event.target === modal) fechar();
   });
+  const filtroFornecedor = modal.querySelector("#relatorioComprasFornecedor");
+  const statusFornecedores = modal.querySelector("[data-status-fornecedores]");
+  const confirmar = modal.querySelector(".relatorio-tipo-confirmar");
+  const tipoSelecionado = () => modal.querySelector("input[name='tipoRelatorioExportacao']:checked")?.value || "completo";
+  let fornecedoresCarregados = false;
+  let carregandoFornecedores = false;
+
+  async function carregarFiltroFornecedor() {
+    if (!filtroFornecedor || fornecedoresCarregados || carregandoFornecedores) return;
+
+    carregandoFornecedores = true;
+    filtroFornecedor.disabled = true;
+    confirmar.disabled = true;
+    statusFornecedores.textContent = "Carregando fornecedores…";
+    statusFornecedores.hidden = false;
+    try {
+      const fornecedores = await window.crvRelatorioCompras.listarFornecedores();
+      fornecedores.forEach(item => {
+        filtroFornecedor.add(new Option(item.nome + (item.ativo ? "" : " (inativo)"), item.id));
+      });
+      fornecedoresCarregados = true;
+      statusFornecedores.hidden = true;
+    } catch {
+      statusFornecedores.textContent = "Não foi possível carregar a lista. Você pode gerar o relatório com Todos os fornecedores.";
+    } finally {
+      carregandoFornecedores = false;
+      filtroFornecedor.disabled = false;
+      confirmar.disabled = false;
+    }
+  }
+
   modal.querySelectorAll("input[type='radio']").forEach(input => {
     input.addEventListener("change", () => {
       modal.querySelectorAll(".relatorio-tipo-opcao").forEach(opcao => {
@@ -1539,11 +1588,24 @@ function abrirSeletorTipoRelatorio(formato) {
           opcao.querySelector("input")?.checked === true
         );
       });
+
+      if (!filtroFornecedor) return;
+      const mostrarFiltro = tipoSelecionado() === "compras";
+      filtroFornecedor.parentElement.hidden = !mostrarFiltro;
+      confirmar.disabled = mostrarFiltro && carregandoFornecedores;
+      if (mostrarFiltro) carregarFiltroFornecedor();
     });
   });
-  modal.querySelector(".relatorio-tipo-confirmar")?.addEventListener("click", () => {
-    const tipo = modal.querySelector("input[name='tipoRelatorioExportacao']:checked")?.value || "completo";
+  confirmar.addEventListener("click", () => {
+    const tipo = tipoSelecionado();
     fechar();
+    if (tipo === "compras") {
+      window.crvRelatorioCompras.exportar(formato, {
+        id: filtroFornecedor.value,
+        nome: filtroFornecedor.selectedOptions[0].text
+      });
+      return;
+    }
     executarExportacaoRelatorio(formato, tipo);
   });
 }
@@ -1723,13 +1785,15 @@ async function montarControleJogosRelatorio() {
     });
 }
 
-function abrirImpressaoRelatorio(titulo, conteudo, tipoRelatorio = titulo) {
-  const janela = window.open("", "_blank");
+function abrirImpressaoRelatorio(titulo, conteudo, tipoRelatorio = titulo, opcoes = {}) {
+  const janela = opcoes.janela || window.open("", "_blank");
   if (!janela) {
     mostrarModalAviso("O navegador bloqueou a janela de impressão.");
     return;
   }
 
+  const filtros = opcoes.filtros ?? `${getPeriodoLabel()} (${getPeriodoDetalhado()})`;
+  janela.document.open();
   janela.document.write(`
     <html>
     <head>
@@ -1881,7 +1945,7 @@ function abrirImpressaoRelatorio(titulo, conteudo, tipoRelatorio = titulo) {
 
       <div class="subtitulo">
         <span><strong>Tipo de relatório:</strong> ${escaparHTMLRelatorio(tipoRelatorio)}</span>
-        <span><strong>Filtros aplicados:</strong> ${escaparHTMLRelatorio(getPeriodoLabel())} (${escaparHTMLRelatorio(getPeriodoDetalhado())}) • Gerado em ${new Date().toLocaleString("pt-BR")}</span>
+        <span><strong>Filtros aplicados:</strong> ${escaparHTMLRelatorio(filtros)} • Gerado em ${new Date().toLocaleString("pt-BR")}</span>
       </div>
 
       ${conteudo}
@@ -1892,11 +1956,11 @@ function abrirImpressaoRelatorio(titulo, conteudo, tipoRelatorio = titulo) {
     </body>
     </html>
   `);
-  janela.document.close();
   janela.onload = () => {
     janela.focus();
     janela.print();
   };
+  janela.document.close();
 }
 
 function exportarPDFFinanceiro() {

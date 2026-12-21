@@ -319,7 +319,7 @@ function crvModuloPorHref(href) {
   if (texto.includes("comandas")) return "comandas";
   if (texto.includes("agenda")) return "agenda";
   if (texto.includes("vendas")) return "vendas";
-  if (texto.includes("produtos")) return "produtos";
+  if (texto.includes("produtos") || texto.includes("fornecedores")) return "produtos";
   if (texto.includes("clientes")) return "clientes";
   if (texto.includes("relatorios")) return "relatorios";
   if (texto.includes("configuracoes")) return "configuracoes";
@@ -550,6 +550,7 @@ async function crvInicializarPermissoesSistema() {
   crvValidarPermissaoPaginaAtual();
   crvInterceptarCliqueBloqueado();
   crvObservarMudancasInterface();
+  document.dispatchEvent(new Event("crv:permissoes-prontas"));
 }
 
 window.crvOperadorPodeModulo = crvOperadorPodeModulo;
@@ -839,6 +840,40 @@ function crvInicializarTema() {
   });
 }
 
+function crvCriarRotuloSidebar(titulo, itens) {
+  if (itens.length < 2) {
+    const label = document.createElement("span");
+    label.className = "nav-section-label";
+    label.textContent = titulo;
+    return label;
+  }
+
+  const chave = "crv-menu-" + itens[0].getAttribute("href").replace(".html", "");
+  const botao = document.createElement("button");
+  botao.type = "button";
+  botao.className = "nav-section-label nav-section-toggle";
+  const nome = document.createElement("span");
+  nome.textContent = titulo;
+  botao.append(nome);
+  botao.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
+  itens.forEach((item, indice) => {
+    item.id ||= chave + "-" + indice;
+  });
+  botao.setAttribute("aria-controls", itens.map(item => item.id).join(" "));
+
+  const aplicar = aberto => {
+    botao.setAttribute("aria-expanded", String(aberto));
+    itens.forEach(item => item.classList.toggle("nav-item-recolhido", !aberto));
+  };
+  aplicar(itens.some(item => item.classList.contains("active")) || localStorage.getItem(chave) !== "recolhido");
+  botao.addEventListener("click", () => {
+    const aberto = botao.getAttribute("aria-expanded") !== "true";
+    aplicar(aberto);
+    localStorage.setItem(chave, aberto ? "aberto" : "recolhido");
+  });
+  return botao;
+}
+
 function crvOrganizarSidebarPorSecoes() {
   const nav = document.querySelector(".sidebar-nav");
 
@@ -855,7 +890,7 @@ function crvOrganizarSidebarPorSecoes() {
     },
     {
       titulo: "Cadastros",
-      rotas: ["agenda.html", "produtos.html", "clientes.html", "comandas.html"]
+      rotas: ["agenda.html", "produtos.html", "fornecedores.html", "clientes.html", "comandas.html"]
     },
     {
       titulo: "Gestão",
@@ -866,6 +901,11 @@ function crvOrganizarSidebarPorSecoes() {
       rotas: ["configuracoes.html"]
     }
   ];
+
+  if (!nav.querySelector('[href="fornecedores.html"]')) {
+    nav.insertAdjacentHTML("beforeend", '<a href="fornecedores.html" class="nav-item"><i data-lucide="truck" class="nav-icon"></i>Fornecedores</a>');
+    window.lucide?.createIcons();
+  }
 
   const itens = Array.from(nav.querySelectorAll(".nav-item"));
   const itensPorRota = new Map();
@@ -890,10 +930,7 @@ function crvOrganizarSidebarPorSecoes() {
 
     if (!itensSecao.length) return;
 
-    const label = document.createElement("span");
-    label.className = "nav-section-label";
-    label.textContent = secao.titulo;
-    nav.appendChild(label);
+    nav.appendChild(crvCriarRotuloSidebar(secao.titulo, itensSecao));
 
     itensSecao.forEach(item => {
       nav.appendChild(item);
@@ -1880,7 +1917,7 @@ crvInicializarModalUsuario();
 
   if (document.querySelector(".topbar") && typeof window.HTMLDialogElement !== "undefined") {
     const assistente = document.createElement("script");
-    assistente.src = "js/core/assistente.js?v=3";
+    assistente.src = "js/core/assistente.js?v=4";
     document.head.append(assistente);
   }
 

@@ -316,6 +316,7 @@ function aplicarModulosNaSidebar() {
     "agenda.html": "agenda",
     "vendas.html": "vendas",
     "produtos.html": "produtos",
+    "fornecedores.html": "produtos",
     "clientes.html": "clientes",
     "relatorios.html": "relatorios",
     "configuracoes.html": "configuracoes"

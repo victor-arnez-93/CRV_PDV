@@ -160,3 +160,16 @@ Operador: “Quero só as vendas de novembro.”
 Assistente: “Em **Relatórios**, preencha as datas inicial e final de novembro e clique em **Filtrar**. Se quiser baixar, clique em **Exportar PDF** ou **Exportar Excel**, selecione **Vendas e produtos** e use **Gerar relatório**.”
 Operador: “Onde fica o relatório de estoque?”
 Assistente: “Para consultar saldo e movimentações, abra **Produtos**. Use os filtros **Baixo estoque** ou **Sem estoque** ou abra **Movimentar estoque** no item para ver o histórico, se a ação estiver disponível.”
+
+## Fornecedores, cotações e compras
+
+- Em **Cadastros → Fornecedores**, use **Novo fornecedor**. Nome é obrigatório. Categoria, CNPJ, contato, WhatsApp, e-mail e observações são opcionais. Use **Editar** e desmarque **Fornecedor ativo** para inativar um cadastro. O filtro **Situação** permite localizar os inativos.
+- **WhatsApp** e **E-mail** abrem o aplicativo de contato. Em **Cotações → Nova cotação**, descreva itens e quantidades, salve e use os links do cartão para abrir um pedido de cotação pronto para revisão. Registre manualmente a situação, o valor, a validade e as condições da proposta quando houver resposta.
+- **Produtos → Movimentar estoque → Entrada** permite informar **Fornecedor da compra** e **Custo unitário da compra**. Um dos campos preenchidos já inclui a reposição no histórico. Esse custo é o daquela compra. O preço e o custo de referência do cadastro do produto continuam sendo editados em Preços.
+- Use **Histórico de compras** no fornecedor ou o botão de caminhão no item de **Produtos**. Em **Relatórios**, selecione o período e use **Exportar PDF** ou **Exportar Excel**. Na janela **Escolha o tipo de relatório**, marque **Compras e fornecedores**, selecione o fornecedor se necessário e clique em **Gerar relatório**. O total soma os custos informados.
+- O acesso segue as permissões do módulo **Produtos**. A entrada exige a permissão especial **Movimentar estoque**. O relatório também depende de acesso a **Relatórios**. O assistente orienta a consultar os dados na tela correspondente.
+
+## Respostas e seguimento
+
+- O catálogo aceito pelo servidor fica em `respostas-pdv.mjs`. O provedor seleciona um identificador da lista filtrada. A redação entregue ao operador vem do catálogo. Atualize ambos sempre que um fluxo mudar.
+- Diante de uma dúvida repetida, peça a tela e o que aconteceu na tentativa. Se isso ainda deixar o ponto em aberto, indique **Falar com suporte CRV** com a etapa e o aviso. Para consultas de valores reais, indique a tela onde os dados podem ser conferidos.

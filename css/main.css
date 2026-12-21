@@ -1515,3 +1515,32 @@ html[data-theme="dark"] .comandas-header > :first-child {
 @media (prefers-reduced-motion: reduce) {
   .crv-dica-campo > span { white-space: normal; }
 }
+
+/* Grupos do menu lateral */
+.nav-section-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+.nav-section-toggle::after { order: 1; }
+.nav-section-toggle svg {
+  order: 2;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nav-section-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.nav-section-toggle:is(:hover, :focus-visible) { color: var(--text-primary); }
+.sidebar-nav .nav-item-recolhido { display: none; }
+@media (min-width: 769px) {
+  .app-shell.sidebar-collapsed .nav-section-toggle { display: none; }
+  .app-shell.sidebar-collapsed .nav-item-recolhido { display: flex; }
+}

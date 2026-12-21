@@ -18,7 +18,7 @@ if (!apiKey || !model || !supabase || !supabaseKey || !origins.size) {
 }
 if (new URL(supabase).protocol !== "https:") throw new Error("SUPABASE_URL deve usar HTTPS.");
 
-const telas = new Set(["dashboard", "caixa", "comandas", "agenda", "produtos", "clientes", "vendas", "relatorios", "configuracoes"]);
+const telas = new Set(["dashboard", "caixa", "comandas", "agenda", "produtos", "fornecedores", "clientes", "vendas", "relatorios", "configuracoes"]);
 const modos = new Set(["balcao", "venda", "comanda", "jogos"]);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const maxBodyBytes = 70_000;
@@ -72,7 +72,7 @@ async function authorize(authorization, companyId) {
   if (!uuid.test(user?.id)) return { status: 401, code: "sessao" };
 
   const url = new URL(supabase + "/rest/v1/usuarios");
-  url.search = new URLSearchParams({ select: "id", id: "eq." + user.id, empresa_id: "eq." + companyId, limit: "1" });
+  url.search = new URLSearchParams({ select: "id", id: "eq." + user.id, ativo: "eq.true", empresa_id: "eq." + companyId, limit: "1" });
   const membership = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
   if (!membership.ok) return { status: 503, code: "indisponivel" };
   const records = await membership.json();
@@ -98,8 +98,10 @@ function takeQuota(userId, companyId) {
 function obterContexto(body, pergunta) {
   const anteriores = Array.isArray(body.historico) ? body.historico.slice(-6) : [];
   const anterior = anteriores.findLast(item => item?.role === "user" && typeof item.content === "string");
+  const ultimaResposta = anteriores.findLast(item => item?.role === "assistant" && typeof item.content === "string");
   return {
     pergunta,
+    ultimaResposta: ultimaResposta?.content.slice(0, 1500) || "",
     anterior: anterior?.content.slice(0, 500) || "",
     tela: telas.has(body.tela) ? body.tela : "",
     modo: body.tela === "caixa" && modos.has(body.modo) ? body.modo : ""

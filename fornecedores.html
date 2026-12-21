@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="js/core/boot.js"></script>
+  <title>CRV PDV — Fornecedores</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/fornecedores.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+<div class="sidebar-logo">
+  <div class="sidebar-logo-img-wrap">
+    <img src="assets/logo1.png" alt="CRV PDV" class="sidebar-logo-img" />
+  </div>
+  <span class="sidebar-logo-sub"></span>
+</div>
+
+<nav class="sidebar-nav">
+
+  <span class="nav-section-label">
+    Principal
+  </span>
+
+  <a href="dashboard.html" class="nav-item">
+    <i data-lucide="layout-dashboard" class="nav-icon"></i>
+    Dashboard
+  </a>
+
+  <a href="caixa.html" class="nav-item">
+    <i data-lucide="wallet" class="nav-icon"></i>
+    Caixa / PDV
+  </a>
+
+  <a href="comandas.html" class="nav-item">
+    <i data-lucide="ticket" class="nav-icon"></i>
+    Comandas
+  </a>
+
+  <a href="agenda.html" class="nav-item">
+    <i data-lucide="calendar-days" class="nav-icon"></i>
+    Agenda
+  </a>
+
+  <a href="vendas.html" class="nav-item">
+    <i data-lucide="shopping-cart" class="nav-icon"></i>
+    Vendas
+  </a>
+
+  <span class="nav-section-label">
+    Cadastros
+  </span>
+
+  <a href="produtos.html" class="nav-item">
+    <i data-lucide="package" class="nav-icon"></i>
+    Produtos
+  </a>
+
+  <a href="fornecedores.html" class="nav-item active" aria-current="page">
+    <i data-lucide="truck" class="nav-icon"></i>
+    Fornecedores
+  </a>
+
+  <a href="clientes.html" class="nav-item">
+    <i data-lucide="users" class="nav-icon"></i>
+    Clientes
+  </a>
+
+  <span class="nav-section-label">
+    Relatórios
+  </span>
+
+  <a href="relatorios.html" class="nav-item">
+    <i data-lucide="bar-chart-2" class="nav-icon"></i>
+    Relatórios
+  </a>
+
+  <span class="nav-section-label">
+    Sistema
+  </span>
+
+  <a href="configuracoes.html" class="nav-item">
+    <i data-lucide="settings" class="nav-icon"></i>
+    Configurações
+  </a>
+
+</nav>
+    <div class="sidebar-footer">
+  <a href="https://crvsolucoesti.com" target="_blank" rel="noopener" class="sidebar-footer-link">
+    <span class="sidebar-footer-label">Desenvolvido por</span>
+    <img src="assets/logo2.png" alt="CRV Soluções TI" class="sidebar-footer-logo" />
+  </a>
+</div>
+
+  </aside>
+
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div style="display:flex;flex-direction:column;min-height:100vh;">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="btn-menu" id="btnMenu"><i data-lucide="menu" width="22" height="22"></i></button>
+        <span class="topbar-title">Fornecedores</span>
+      </div>
+      <div class="topbar-actions">
+        <div class="caixa-status">
+          <span class="status-dot closed" id="statusDot"></span>
+          <span id="statusText">Caixa fechado</span>
+        </div>
+        <div class="topbar-datetime" id="topbarDatetime"></div>
+        <button class="crv-theme-switch" id="themeToggle" type="button" role="switch"
+          aria-label="Tema escuro" aria-checked="true" title="Alternar tema">
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"
+                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 15.2A9.2 9.2 0 0 1 8.8 3 9.4 9.4 0 1 0 21 15.2Z"/>
+          </svg>
+        </button>
+        <button type="button" class="topbar-avatar" aria-label="Menu do usuário" aria-haspopup="dialog">
+  <i class="fa-solid fa-user"></i>
+</button>
+      </div>
+    </header>
+
+    <main class="main-content fornecedores-page" id="fornecedoresPage">
+      <div class="page-header">
+        <div><h2>Fornecedores</h2><p>Contatos, cotações e compras de reposição.</p></div>
+        <button id="novoFornecedor" class="btn-primary" type="button" data-crv-modulo="produtos" data-crv-acao="criar" disabled>
+          <i data-lucide="plus" aria-hidden="true"></i> Novo fornecedor
+        </button>
+      </div>
+
+      <div class="forn-abas" role="group" aria-label="Exibição">
+        <button class="btn-secondary" type="button" data-forn-aba="cadastros" aria-pressed="true">Fornecedores</button>
+        <button class="btn-secondary" type="button" data-forn-aba="cotacoes" aria-pressed="false">Cotações</button>
+      </div>
+
+      <section class="card forn-painel" id="fornCadastros" aria-label="Fornecedores cadastrados">
+        <div class="forn-filtros">
+          <label>Buscar fornecedor<input class="input" id="buscaFornecedor" type="search" placeholder="Nome, CNPJ, contato ou categoria"></label>
+          <label>Situação<select class="input" id="filtroFornecedor"><option value="ativos">Ativos</option><option value="todos">Todos</option><option value="inativos">Inativos</option></select></label>
+        </div>
+        <div id="fornecedoresLista" class="forn-lista"></div>
+      </section>
+
+      <section class="card forn-painel" id="fornCotacoes" aria-label="Cotações cadastradas" hidden>
+        <div class="forn-filtros">
+          <label>Fornecedor<select class="input" id="cotacaoFiltroFornecedor"><option value="">Todos</option></select></label>
+          <label>Situação<select class="input" id="cotacaoFiltroSituacao"><option value="">Todas</option></select></label>
+          <button class="btn-primary" type="button" id="novaCotacao" data-crv-modulo="produtos" data-crv-acao="criar" disabled>
+            <i data-lucide="plus" aria-hidden="true"></i> Nova cotação
+          </button>
+        </div>
+        <div id="cotacoesLista" class="forn-lista"></div>
+      </section>
+
+      <p id="fornStatus" class="forn-status" role="status">Carregando fornecedores…</p>
+
+      <dialog class="card forn-dialog" id="fornecedorDialog" aria-labelledby="fornecedorTitulo">
+        <form id="fornecedorForm">
+          <header><h3 id="fornecedorTitulo">Novo fornecedor</h3><button class="btn-ghost" type="button" data-fechar aria-label="Fechar">×</button></header>
+          <div class="forn-form">
+            <label>Nome *<input class="input" name="nome" required minlength="2" maxlength="120"></label>
+            <label>Categoria<input class="input" name="categoria" maxlength="80" placeholder="Ex.: Bebidas"></label>
+            <label>CNPJ<input class="input" name="cnpj" inputmode="numeric" maxlength="18"></label>
+            <label>Contato<input class="input" name="contato" maxlength="100"></label>
+            <label>WhatsApp com DDD<input class="input" name="whatsapp" type="tel" maxlength="24"></label>
+            <label>E-mail<input class="input" name="email" type="email" maxlength="160"></label>
+            <label class="forn-linha">Observações<textarea class="input" rows="3" name="observacoes" maxlength="600"></textarea></label>
+            <label class="forn-check"><input name="ativo" type="checkbox" checked> Fornecedor ativo</label>
+          </div>
+          <p class="forn-status" data-status role="status"></p>
+          <footer><button class="btn-ghost" type="button" data-fechar>Cancelar</button><button class="btn-primary" type="submit">Salvar fornecedor</button></footer>
+        </form>
+      </dialog>
+
+      <dialog class="card forn-dialog" id="cotacaoDialog" aria-labelledby="cotacaoTitulo">
+        <form id="cotacaoForm">
+          <header><h3 id="cotacaoTitulo">Nova cotação</h3><button class="btn-ghost" type="button" data-fechar aria-label="Fechar">×</button></header>
+          <div class="forn-form">
+            <label>Fornecedor *<select class="input" name="fornecedor_id" required></select></label>
+            <label>Título *<input class="input" name="titulo" required minlength="2" maxlength="120" placeholder="Ex.: Reposição de bebidas"></label>
+            <label class="forn-linha">Itens e quantidades *<textarea class="input" name="itens" rows="4" required maxlength="1000" placeholder="Ex.: 24 unidades de Brahma 300 ml"></textarea></label>
+            <label>Situação<select class="input" name="situacao"></select></label>
+            <label>Validade da proposta<input class="input" type="date" name="validade"></label>
+            <label>Valor cotado (R$)<input class="input" name="valor" inputmode="decimal" placeholder="0,00" maxlength="17"></label>
+            <label class="forn-linha">Condições da proposta<textarea class="input" rows="2" name="condicoes" maxlength="600" placeholder="Frete, entrega e condições de pagamento"></textarea></label>
+          </div>
+          <p class="forn-status" data-status role="status"></p>
+          <footer><button class="btn-ghost" type="button" data-fechar>Fechar</button><button class="btn-primary" type="submit">Salvar cotação</button></footer>
+        </form>
+      </dialog>
+
+      <dialog class="card forn-dialog" id="fornecedorHistorico" aria-labelledby="fornHistoricoTitulo">
+        <header><div><h3 id="fornHistoricoTitulo">Histórico de compras</h3><p id="fornHistoricoNome"></p></div><button type="button" class="btn-ghost" data-fechar aria-label="Fechar">×</button></header>
+        <div id="fornHistoricoLista" class="forn-tabela"></div>
+        <p class="forn-status" data-status role="status"></p>
+        <footer><button type="button" class="btn-secondary" id="fornHistoricoMais" hidden>Carregar mais</button><button type="button" class="btn-ghost" data-fechar>Fechar</button></footer>
+      </dialog>
+    </main>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="js/supabase.js"></script>
+<script src="js/auth.js"></script>
+
+<script src="js/core/user.js"></script>
+<script src="js/core/config.js"></script>
+
+<!-- CORE OFFLINE -->
+<script src="js/core/logger.js"></script>
+<script src="js/core/offline-db.js"></script>
+<script src="js/core/sync.js"></script>
+<script src="js/core/network.js"></script>
+
+<script src="js/app.js"></script>
+
+<script src="js/core/fornecedores.js"></script>
+<script src="js/fornecedores.js"></script>
+</body>
+</html>
