@@ -1,97 +1,56 @@
 .fornecedores-page [hidden],
 .fornecedores-page dialog.forn-dialog:not([open]) { display: none !important; }
 
-.fornecedores-page .forn-abas {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
+.fornecedores-page .forn-abas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fornecedores-page .forn-busca { flex: 1 1 250px; }
+.fornecedores-page .forn-painel,
 .fornecedores-page .forn-busca .input { min-width: 0; }
-.fornecedores-page .forn-painel { min-width: 0; }
+.fornecedores-page .produtos-grid { align-items: stretch; }
 
-.fornecedores-page .forn-card { min-width: 0; }
-.fornecedores-page .forn-card .cliente-info > :is(span, .forn-contato),
-.fornecedores-page .forn-metadados > .cliente-obs {
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-.fornecedores-page .forn-card .cliente-info > :is(span, .forn-contato) > span,
-.fornecedores-page .forn-metadados > .cliente-obs > span {
-  min-width: 0;
+.fornecedores-page .forn-card .produto-footer { margin-top: auto; }
+.fornecedores-page .forn-card .produto-categoria {
+  max-width: 100%;
+  display: block;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.fornecedores-page .forn-card svg { flex-shrink: 0; }
-
-.fornecedores-page .forn-metadados {
+.fornecedores-page .forn-card .produto-custo-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fornecedores-page .forn-card .produto-preco { font-size: 1.25rem; }
+.fornecedores-page .forn-telefone {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: 5px;
 }
-.fornecedores-page .forn-estado { flex: 0 0 auto; }
-.fornecedores-page .forn-valor {
-  color: var(--crv-orange);
-  font-size: .8rem;
-  font-weight: 700;
-}
+.fornecedores-page .forn-estado { min-height: 24px; }
 
-.fornecedores-page .forn-descricao {
-  white-space: pre-line;
+.fornecedores-page .produtos-tabela .col-item { width: 37%; }
+.fornecedores-page .produtos-tabela .forn-col-situacao { width: 16%; }
+.fornecedores-page .produtos-tabela .forn-contato-linha {
   overflow-wrap: anywhere;
-  font-size: .75rem;
-  color: var(--text-muted);
 }
-.fornecedores-page .forn-card .cliente-info > .forn-descricao {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-.fornecedores-page .forn-card .forn-descricao > span {
+.fornecedores-page .produtos-tabela .forn-contato-linha strong {
   display: block;
-  white-space: pre-line;
+  color: var(--text-primary);
 }
-.fornecedores-page .forn-contato { text-decoration: none; }
-.fornecedores-page .forn-contato:hover { text-decoration: underline; }
-.fornecedores-page .forn-contato:focus-visible,
-.fornecedores-page .forn-acoes :is(button, a):focus-visible,
+.fornecedores-page .produto-btn:focus-visible,
 .fornecedores-page .filtro-btn:focus-visible {
   outline: 2px solid var(--crv-orange);
   outline-offset: 2px;
 }
-
-.fornecedores-page .forn-modo-lista {
-  overflow: hidden;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+.fornecedores-page .forn-vazio {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-items: center;
+  gap: 10px;
+  padding: 36px 14px;
+  text-align: center;
+  color: var(--text-muted);
 }
-.fornecedores-page .forn-modo-lista .produtos-tabela-wrap {
-  max-height: min(560px, 64dvh);
-}
-.fornecedores-page .forn-modo-lista .produtos-tabela {
-  min-width: 760px;
-}
-.fornecedores-page .forn-modo-lista .produtos-tabela td {
-  overflow-wrap: anywhere;
-}
-.fornecedores-page .forn-modo-lista .cliente-obs,
-.fornecedores-page .forn-modo-lista .forn-descricao {
-  display: block;
-  white-space: pre-line;
-  margin-top: 3px;
-}
-.fornecedores-page .forn-modo-lista .forn-col-contato { width: 25%; }
-.fornecedores-page .forn-modo-lista .forn-col-situacao { width: 12%; }
-.fornecedores-page .forn-modo-lista .col-acoes { width: 187px; }
-.fornecedores-page .forn-modo-lista .forn-acoes { flex-wrap: wrap; }
-.fornecedores-page .forn-modo-lista .forn-acoes:empty { display: none; }
-
-.fornecedores-page .clientes-empty svg {
+.fornecedores-page .forn-vazio svg {
   width: 25px;
   height: 25px;
   color: var(--crv-orange);
@@ -109,7 +68,13 @@
   background: var(--bg-card);
 }
 .forn-dialog::backdrop { background: #0009; }
-.forn-dialog header { display: flex; align-items: start; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.forn-dialog header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
 .forn-dialog header h3 { margin: 0; }
 .forn-status, .forn-dialog header p {
   margin: 0;
@@ -133,6 +98,19 @@
 .fornecedores-page .forn-form .forn-linha { grid-column: 1 / -1; }
 .fornecedores-page .forn-form .forn-check { display: flex; align-items: center; gap: .5rem; }
 .fornecedores-page .forn-form textarea { height: auto; resize: vertical; }
+
+.fornecedores-page .forn-detalhes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 0;
+}
+.fornecedores-page .forn-detalhes div { padding: .5rem .75rem; background: var(--bg-elevated); border-radius: var(--radius-md); }
+.fornecedores-page .forn-detalhes div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.fornecedores-page .forn-detalhes dt { color: var(--text-muted); font-size: .76rem; font-weight: 600; }
+.fornecedores-page .forn-detalhes dd { margin: .25rem 0 0; overflow-wrap: anywhere; white-space: pre-line; }
+.fornecedores-page #fornDetalheContatos { margin-inline-end: auto; }
+
 .forn-status:not(:empty) { margin: .7rem 0; }
 .forn-tabela { overflow-x: auto; }
 .forn-tabela table { width: 100%; border-collapse: collapse; text-align: left; }
@@ -167,22 +145,13 @@
     grid-column: 1 / -1;
     justify-content: center;
   }
-  .fornecedores-page .forn-card {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .fornecedores-page .forn-card .forn-acoes {
-    grid-column: 2;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
   .fornecedores-page .catalogo-tab { justify-content: center; }
   .fornecedores-page .catalogo-tab strong { margin-left: 0; }
+  .fornecedores-page .forn-dialog { max-height: calc(100dvh - 32px); }
 }
-
 @media (max-width: 540px) {
-  .fornecedores-page .forn-form { grid-template-columns: 1fr; }
+  .fornecedores-page .forn-form,
+  .fornecedores-page .forn-detalhes { grid-template-columns: 1fr; }
   .fornecedores-page .forn-abas { gap: 4px; }
   .fornecedores-page .catalogo-tab { gap: 4px; padding-inline: 5px; }
 }

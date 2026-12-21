@@ -8,8 +8,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/produtos.css?v=cadastro-catalogo" />
-  <link rel="stylesheet" href="css/clientes.css?v=campanhas-salvar-edicao" />
-  <link rel="stylesheet" href="css/fornecedores.css?v=layout-cadastro" />
+  <link rel="stylesheet" href="css/fornecedores.css?v=cadastro-catalogo" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -143,7 +142,7 @@
           <h2>Fornecedores</h2>
           <p id="fornResumo">Carregando cadastros…</p>
         </div>
-        <div class="clientes-header-acoes">
+        <div class="produtos-header-actions">
           <div data-forn-acao-aba="cadastros">
             <button id="novoFornecedor" class="btn-secondary" type="button" data-crv-modulo="produtos" data-crv-acao="criar" disabled>
               <i data-lucide="plus" width="16" height="16" aria-hidden="true"></i>
@@ -201,7 +200,7 @@
             </div>
           </div>
         </div>
-        <div id="fornecedoresLista" class="clientes-lista forn-lista"></div>
+        <div id="fornecedoresLista" class="produtos-grid"></div>
       </section>
 
       <section id="fornCotacoes" class="forn-painel" aria-label="Cotações cadastradas" hidden>
@@ -227,7 +226,7 @@
             </div>
           </div>
         </div>
-        <div id="cotacoesLista" class="clientes-lista forn-lista"></div>
+        <div id="cotacoesLista" class="produtos-grid"></div>
       </section>
 
       <p id="fornStatus" class="forn-status" role="status">Carregando fornecedores…</p>
@@ -236,13 +235,53 @@
         <form id="fornecedorForm">
           <header class="modal-header"><h3 id="fornecedorTitulo">Novo fornecedor</h3><button class="btn-ghost forn-fechar" type="button" data-fechar aria-label="Fechar"><i data-lucide="x" width="16" height="16" aria-hidden="true"></i></button></header>
           <div class="modal-body forn-form">
-            <div class="input-group"><label class="input-label" for="fornCampo-nome">Nome *</label><input class="input" id="fornCampo-nome" name="nome" required minlength="2" maxlength="120"></div>
-            <div class="input-group"><label class="input-label" for="fornCampo-categoria">Categoria</label><input class="input" id="fornCampo-categoria" name="categoria" maxlength="80" placeholder="Ex.: Bebidas"></div>
-            <div class="input-group"><label class="input-label" for="fornCampo-cnpj">CNPJ</label><input class="input" id="fornCampo-cnpj" name="cnpj" inputmode="numeric" maxlength="18"></div>
-            <div class="input-group"><label class="input-label" for="fornCampo-contato">Contato</label><input class="input" id="fornCampo-contato" name="contato" maxlength="100"></div>
-            <div class="input-group"><label class="input-label" for="fornCampo-whatsapp">WhatsApp com DDD</label><input class="input" id="fornCampo-whatsapp" name="whatsapp" type="tel" maxlength="24"></div>
-            <div class="input-group"><label class="input-label" for="fornCampo-email">E-mail</label><input class="input" id="fornCampo-email" name="email" type="email" maxlength="160"></div>
-            <div class="input-group forn-linha"><label class="input-label" for="fornCampo-observacoes">Observações</label><textarea class="input" rows="3" id="fornCampo-observacoes" name="observacoes" maxlength="600"></textarea></div>
+            <div class="input-group">
+              <label class="input-label" for="fornCampo-nome">Nome *</label>
+              <input class="input" id="fornCampo-nome" name="nome" required minlength="2" maxlength="120" placeholder="Ex.: Distribuidora de Bebidas">
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="fornCampo-categoria">Categoria</label>
+              <select class="input" id="fornCampo-categoria"></select>
+            </div>
+            <div class="input-group forn-linha" id="fornCategoriaOutraGrupo" hidden>
+              <label class="input-label" for="fornCategoriaOutra">Nome da categoria *</label>
+              <input class="input" id="fornCategoriaOutra" maxlength="80" placeholder="Ex.: Água mineral" disabled>
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="fornTipoDocumento">Documento</label>
+              <select class="input" id="fornTipoDocumento">
+                <option value="cnpj">CNPJ</option>
+                <option value="cpf">CPF</option>
+              </select>
+            </div>
+            <div class="input-group" id="fornCnpjGrupo">
+              <label class="input-label" for="fornCampo-cnpj">CNPJ</label>
+              <input class="input" id="fornCampo-cnpj" name="cnpj" maxlength="18" placeholder="00.000.000/0000-00" autocomplete="off" autocapitalize="characters">
+            </div>
+            <div class="input-group" id="fornCpfGrupo" hidden>
+              <label class="input-label" for="fornCampo-cpf">CPF</label>
+              <input class="input" id="fornCampo-cpf" name="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off" disabled>
+            </div>
+            <div class="input-group" id="fornRgGrupo" hidden>
+              <label class="input-label" for="fornCampo-rg">RG</label>
+              <input class="input" id="fornCampo-rg" name="rg" maxlength="25" placeholder="Ex.: 12.345.678-X" autocomplete="off" autocapitalize="characters" disabled>
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="fornCampo-contato">Contato</label>
+              <input class="input" id="fornCampo-contato" name="contato" maxlength="100" placeholder="Ex.: Mariana, setor de pedidos">
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="fornCampo-whatsapp">WhatsApp com DDD</label>
+              <input class="input" id="fornCampo-whatsapp" name="whatsapp" type="tel" maxlength="25" placeholder="(15) 99999-9999">
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="fornCampo-email">E-mail</label>
+              <input class="input" id="fornCampo-email" name="email" type="email" maxlength="160" placeholder="pedidos@empresa.com.br">
+            </div>
+            <div class="input-group forn-linha">
+              <label class="input-label" for="fornCampo-observacoes">Observações</label>
+              <textarea class="input" rows="3" id="fornCampo-observacoes" name="observacoes" maxlength="600" placeholder="Ex.: pedido mínimo, dia de entrega e produtos fornecidos"></textarea>
+            </div>
             <label class="forn-check"><input name="ativo" type="checkbox" checked> Fornecedor ativo</label>
           </div>
           <p class="forn-status" data-status role="status"></p>
@@ -271,6 +310,18 @@
             <button class="btn-secondary" type="submit"><i data-lucide="save" width="15" height="15" aria-hidden="true"></i><span>Salvar cotação</span></button>
           </footer>
         </form>
+      </dialog>
+
+      <dialog class="modal card forn-dialog" id="fornDetalhe" aria-labelledby="fornDetalheTitulo">
+        <header class="modal-header">
+          <h3 id="fornDetalheTitulo">Detalhes do cadastro</h3>
+          <button class="btn-ghost forn-fechar" type="button" data-fechar aria-label="Fechar"><i data-lucide="x" width="16" height="16" aria-hidden="true"></i></button>
+        </header>
+        <dl class="forn-detalhes" id="fornDetalheCampos"></dl>
+        <footer class="modal-footer">
+          <div class="produto-actions" id="fornDetalheContatos"></div>
+          <button class="btn-ghost" type="button" data-fechar>Fechar</button>
+        </footer>
       </dialog>
 
       <dialog class="modal card forn-dialog" id="fornecedorHistorico" aria-labelledby="fornHistoricoTitulo">
@@ -303,6 +354,7 @@
 <script src="js/app.js"></script>
 
 <script src="js/core/fornecedores.js"></script>
-<script src="js/fornecedores.js?v=layout-cadastro"></script>
+<script src="js/core/categorias-catalogo.js"></script>
+<script src="js/fornecedores.js?v=cadastro-catalogo"></script>
 </body>
 </html>

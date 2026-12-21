@@ -55,7 +55,7 @@ const respostas = [
     area: /fornecedor(?:es)?|distribuidor(?:a|es|as)?/,
     direto: /(?:cadast|criar|onde|editar|inativ|novo|abrir).{0,28}(?:fornecedor(?:es)?|distribuidor)|^fornecedor(?:es)?[?!.]?$/,
     uso: "Localizar, criar, editar ou inativar um fornecedor.",
-    texto: "No menu **Cadastros → Fornecedores**, clique em **Novo fornecedor**, informe o nome e salve. Você também pode cadastrar CNPJ, contato, WhatsApp e e-mail. Para inativar, abra **Editar**, desmarque **Fornecedor ativo** e salve. Consulte os cadastros inativos pelo filtro **Situação**."
+    texto: "No menu **Cadastros → Fornecedores**, clique em **Novo fornecedor**, informe o nome e salve. Em **Documento**, escolha **CNPJ** ou **CPF**. Com CPF, também dá para informar RG. Em **Categoria**, escolha uma opção do catálogo ou use **Outra categoria**. Contato, WhatsApp e e-mail são opcionais. Para inativar, abra **Editar**, desmarque **Fornecedor ativo** e salve. Consulte os cadastros inativos pelo filtro **Situação**."
   },
   {
     id: "cliente_venda",

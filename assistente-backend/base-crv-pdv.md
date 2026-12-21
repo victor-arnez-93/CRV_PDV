@@ -163,7 +163,7 @@ Assistente: “Para consultar saldo e movimentações, abra **Produtos**. Use os
 
 ## Fornecedores, cotações e compras
 
-- Em **Cadastros → Fornecedores**, use **Novo fornecedor**. Nome é obrigatório. Categoria, CNPJ, contato, WhatsApp, e-mail e observações são opcionais. Use **Editar** e desmarque **Fornecedor ativo** para inativar um cadastro. O filtro **Situação** permite localizar os inativos.
+- Em **Cadastros → Fornecedores**, use **Novo fornecedor**. Nome é obrigatório. Selecione uma categoria do catálogo ou escolha **Outra categoria**. O campo **Documento** aceita CNPJ ou CPF, com RG opcional para pessoa física. Contato, WhatsApp, e-mail e observações também são opcionais. Use **Editar** e desmarque **Fornecedor ativo** para inativar um cadastro. O filtro **Situação** permite localizar os inativos.
 - **WhatsApp** e **E-mail** abrem o aplicativo de contato. Em **Cotações → Nova cotação**, descreva itens e quantidades, salve e use os links do cartão para abrir um pedido de cotação pronto para revisão. Registre manualmente a situação, o valor, a validade e as condições da proposta quando houver resposta.
 - **Produtos → Movimentar estoque → Entrada** permite informar **Fornecedor da compra** e **Custo unitário da compra**. Um dos campos preenchidos já inclui a reposição no histórico. Esse custo é o daquela compra. O preço e o custo de referência do cadastro do produto continuam sendo editados em Preços.
 - Em **Gestão → Compras**, escolha um dia ou **Período** e filtre por fornecedor, presença de custo, produto ou valor. Os indicadores resumem o resultado filtrado. Abra a linha para ver quantidade, custo unitário e total. O total de compras representa o custo registrado das entradas. A tela não acompanha parcelas ou quitação de compras.
