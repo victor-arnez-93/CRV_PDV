@@ -24,7 +24,6 @@ let produtoEstoqueOriginal = null;
 let produtoMovimentacaoSelecionado = null;
 let movimentacaoEstoqueEmProcessamento = false;
 let requisicaoCompraEstoque = null;
-let registrandoPelaTelaCompras = false;
 const entradaCompraSolicitada = new URLSearchParams(location.search).get("entradaCompra");
 const permissoesParaEntradaCompra = entradaCompraSolicitada ? new Promise(resolve => {
   document.addEventListener("crv:permissoes-prontas", resolve, { once: true });
@@ -1022,12 +1021,23 @@ function atualizarMotivoAjusteProduto() {
   const grupo = document.getElementById("produtoMotivoAjusteGrupo");
   const id = String(document.getElementById("produtoId")?.value || "").trim();
   const controlaEstoque = document.getElementById("produtoControlaEstoque")?.checked === true;
+  const inputEstoque = document.getElementById("produtoEstoque");
+  if (inputEstoque) inputEstoque.readOnly = Boolean(id);
+  const dicaEstoque = document.getElementById("produtoEstoqueEdicaoAjuda");
+  if (dicaEstoque) dicaEstoque.hidden = !id;
   const estoqueInformado = normalizarEstoque(
     document.getElementById("produtoEstoque")?.value
   );
   const alterouEstoque = id && controlaEstoque && produtoEstoqueOriginal !== null &&
     estoqueInformado !== Number(produtoEstoqueOriginal);
 
+  const botaoCompra = document.getElementById("btnCompraEditarProduto");
+  const produto = produtos.find(item => String(item.id) === id);
+  const disponivel = Boolean(produto && itemControlaEstoque(produto) && controlaEstoque && podeRegistrarCompraEstoque());
+  if (botaoCompra) {
+    botaoCompra.hidden = !disponivel;
+    botaoCompra.style.display = disponivel ? "inline-flex" : "none";
+  }
   if (grupo) {
     grupo.style.display = alterouEstoque ? "flex" : "none";
   }
@@ -1143,7 +1153,20 @@ document.addEventListener("DOMContentLoaded", async () => {
       abrirAlertaProduto({ titulo: "Entrada indisponível", mensagem: "Este perfil ou segmento não pode registrar compras pelo estoque." });
       return;
     }
-    abrirModalMovimentacaoEstoque(entradaCompraSolicitada, true);
+    await abrirModalMovimentacaoEstoque(entradaCompraSolicitada, true);
+    const params=new URLSearchParams(location.search);
+    if (produtoMovimentacaoSelecionado?.id===entradaCompraSolicitada && params.has("cotacaoRef")) {
+      const qtd=Number(params.get("cotacaoQuantidade")), custo=Number(params.get("cotacaoCusto"));
+      if (Number.isSafeInteger(qtd) && qtd>0 && Number.isFinite(custo) && custo>=0 && custo<=9999999999.99) {
+        document.getElementById("movEstoqueQuantidade").value=qtd;
+        document.getElementById("movEstoqueCustoCompra").value=custo.toFixed(2).replace(".",",");
+        document.getElementById("movEstoqueMotivo").value="Reposição de cotação aprovada";
+        atualizarPrevisaoCompraEstoque();
+        await carregarFornecedoresMovimentacao(params.get("cotacaoFornecedor"));
+        // Retira os parâmetros da URL para evitar reabrir o recebimento num refresh.
+        history.replaceState(null,"",location.pathname);
+      }
+    }
   }
 });
 
@@ -1153,6 +1176,8 @@ document.addEventListener("crv:config-pronta", () => {
 });
 
 document.addEventListener("crv:operador-alterado", () => {
+  document.getElementById("seletorCompraEstoque")?.close();
+  fecharModalMovimentacaoEstoque();
   renderProdutos();
 });
 
@@ -1656,12 +1681,12 @@ function renderizarTabelaProdutos(lista, { podeCriar, podeEditar, podeExcluir })
           return `<tr class="${produto.ativo ? "" : "produto-linha-inativa"} ${estoqueZerado ? "produto-linha-zerada" : estoqueBaixo ? "produto-linha-baixa" : ""} ${produtosSelecionadosLista.has(String(produto.id)) ? "produto-linha-selecionada" : ""}">
             ${podeSelecionar ? `<td class="col-selecao"><input type="checkbox" aria-label="Selecionar ${escaparHTMLProduto(produto.nome)}" onchange="alternarSelecaoProdutosLista(this.value, this.checked)" value="${escaparHTMLProduto(produto.id)}" ${produtosSelecionadosLista.has(String(produto.id)) ? "checked" : ""}></td>` : ""}
             <td class="produto-tabela-nome"><strong>${escaparHTMLProduto(produto.nome)}</strong><small>${escaparHTMLProduto(tiposItemCatalogo[tipo].singular)} · ${escaparHTMLProduto(categoriaLabel[produto.categoria] || produto.categoria || "Sem categoria")}${produto.produto_rapido ? " · Rápido" : ""}${!produto.ativo ? " · Inativo" : ""}</small></td>
-            <td><span class="produto-tabela-codigo">${escaparHTMLProduto(produto.codigo || "—")}</span></td>
+            <td><span class="produto-tabela-codigo">${escaparHTMLProduto(produto.codigo_barras || produto.codigo || "—")}</span></td>
             <td class="produto-tabela-preco">${fmt(produto.preco)}</td>
             <td><span class="produto-tabela-custo">${fmt(produto.preco_custo || 0)}</span><small>Lucro: ${fmt(Number(produto.preco || 0) - Number(produto.preco_custo || 0))}</small></td>
             <td>${controlaEstoque ? `<span class="produto-tabela-estoque ${estoqueZerado ? "zerado" : estoqueBaixo ? "baixo" : ""}">${quantidade} ${escaparHTMLProduto(labelUnidadeVendaProduto(unidadeVendaProduto(produto), quantidade))}</span>${estoqueZerado ? '<strong class="produto-estoque-alerta zerado">SEM ESTOQUE · URGENTE</strong>' : estoqueBaixo ? '<strong class="produto-estoque-alerta baixo">ESTOQUE BAIXO</strong>' : ''}<small>Mín. ${estoqueMinimoProduto(produto)}</small>` : `<span class="produto-tabela-custo">Sem controle</span>`}</td>
             <td class="col-acoes"><div class="produto-actions">
-              ${controlaEstoque && featureProdutosAtiva("estoque_operacional") && podeEditar && operadorPodeMovimentarEstoqueProduto() ? `<button type="button" class="produto-btn estoque" onclick="abrirModalMovimentacaoEstoque('${produto.id}')" title="Movimentar estoque" aria-label="Movimentar estoque de ${escaparHTMLProduto(produto.nome)}"><i data-lucide="package-open" width="15" height="15"></i></button>` : ""}
+              ${controlaEstoque && featureProdutosAtiva("estoque_operacional") && podeEditar && operadorPodeMovimentarEstoqueProduto() ? `<button type="button" class="produto-btn estoque" onclick="abrirModalMovimentacaoEstoque('${produto.id}')" title="Repor / movimentar estoque" aria-label="Movimentar estoque de ${escaparHTMLProduto(produto.nome)}"><i data-lucide="package-open" width="15" height="15"></i></button>` : ""}
               ${controlaEstoque ? botaoComprasProduto(produto) : ""}
               ${podeEditar ? `<button type="button" class="produto-btn" onclick="abrirModalEditar('${produto.id}')" title="Editar" aria-label="Editar ${escaparHTMLProduto(produto.nome)}"><i data-lucide="pencil" width="15" height="15"></i></button>` : ""}
               ${podeCriar ? `<button type="button" class="produto-btn" onclick="duplicarProduto('${produto.id}')" title="Duplicar" aria-label="Duplicar ${escaparHTMLProduto(produto.nome)}"><i data-lucide="copy" width="15" height="15"></i></button>` : ""}
@@ -1697,6 +1722,12 @@ function renderProdutos() {
     botaoNovo.style.display = podeCriar ? "" : "none";
   }
 
+  const botaoCompra = document.getElementById("btnNovaCompraEstoque");
+  if (botaoCompra) {
+    const disponivel = podeRegistrarCompraEstoque() && tipoAbaAtivo === "produto";
+    botaoCompra.hidden = !disponivel;
+    botaoCompra.style.display = disponivel ? "inline-flex" : "none";
+  }
   const lista = getProdutosFiltrados();
 
   const itensDaAba = produtos.filter(produto => {
@@ -1804,9 +1835,7 @@ function renderProdutos() {
         <div class="produto-nome">${escaparHTMLProduto(produto.nome)}</div>
 
         ${
-          produto.codigo
-            ? `<span class="produto-codigo">${produto.codigo}</span>`
-            : ""
+          `<span class="produto-codigo">${escaparHTMLProduto(produto.codigo_barras || produto.codigo || "Sem código")}</span>`
         }
 
         <div class="produto-preco">${fmt(produto.preco)}</div>
@@ -1837,7 +1866,7 @@ function renderProdutos() {
   <button
     class="produto-btn estoque"
     onclick="abrirModalMovimentacaoEstoque('${produto.id}')"
-    title="Movimentar estoque"
+    title="Repor / movimentar estoque"
   >
     <i data-lucide="package-open" width="13" height="13"></i>
   </button>
@@ -2477,6 +2506,8 @@ async function persistirProduto() {
     };
 
     if (id) {
+      // A edição cadastral não deve sobrescrever estoque alterado no Caixa ou por compra.
+      if (controlaEstoque && produtoEstoqueOriginal !== null) delete payload.estoque;
       const { error } = await sb
         .from("produtos")
         .update(payload)
@@ -2542,17 +2573,70 @@ function operadorPodeMovimentarEstoqueProduto() {
     window.crvOperadorPodeEspecial("movimentar_estoque") === true;
 }
 
-async function abrirModalMovimentacaoEstoque(id, pelaTelaCompras = false) {
+function podeRegistrarCompraEstoque() {
+  return typeof window.crvOperadorPodeModulo === "function"
+    && window.crvOperadorPodeModulo("produtos", "editar")
+    && operadorPodeMovimentarEstoqueProduto()
+    && featureProdutosAtiva("estoque_operacional");
+}
+
+function abrirSeletorCompraEstoque() {
+  if (!podeRegistrarCompraEstoque()) return;
+  if (!sistemaOnline()) return abrirAlertaProduto({titulo:"Operação online", mensagem:"Conecte-se para registrar compras."});
+  document.getElementById("buscaCompraEstoque").value = "";
+  renderSeletorCompraEstoque();
+  document.getElementById("seletorCompraEstoque").showModal();
+  document.getElementById("buscaCompraEstoque").focus();
+}
+
+function renderSeletorCompraEstoque() {
+  const normalizar = v => String(v ?? "").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().trim();
+  const busca = normalizar(document.getElementById("buscaCompraEstoque").value);
+  const encontrados = produtos.filter(p => p.ativo && itemControlaEstoque(p) && [p.nome,p.codigo_barras,p.codigo,p.categoria].some(v => normalizar(v).includes(busca)));
+  const lista = document.getElementById("listaSeletorCompra");
+  lista.replaceChildren();
+  document.getElementById("statusSeletorCompra").textContent = encontrados.length ? `${encontrados.length} produto(s)${encontrados.length > 100 ? " · refine a busca para ver os demais" : ""}` : "Nenhum produto ativo com estoque controlado.";
+  encontrados.slice(0,100).forEach(p => {
+    const botao = document.createElement("button");
+    botao.className = "btn-ghost seletor-compra-item";
+    botao.type = "button";
+    botao.innerHTML = `<strong>${escaparHTMLProduto(p.nome)}</strong><small>${escaparHTMLProduto(p.codigo_barras || p.codigo || "Sem código")} · Estoque: ${escaparHTMLProduto(p.estoque ?? 0)}</small>`;
+    botao.onclick = () => { document.getElementById("seletorCompraEstoque").close(); abrirModalMovimentacaoEstoque(p.id, true); };
+    lista.append(botao);
+  });
+}
+
+async function abrirCompraDoCadastroProduto() {
+  const id = document.getElementById("produtoId").value;
+  if (!id || !podeRegistrarCompraEstoque()) return;
+  const confirmado = await abrirAlertaProduto({titulo:"Registrar compra", mensagem:"A compra usa os dados já salvos. Alterações não salvas no cadastro serão descartadas. Continuar?", textoConfirmar:"Continuar", mostrarCancelar:true});
+  if (!confirmado) return;
+  fecharModal();
+  abrirModalMovimentacaoEstoque(id, Boolean(produtos.find(p=>String(p.id)===id)?.ativo));
+}
+
+function atualizarPrevisaoCompraEstoque() {
+  const grupo = document.getElementById("movEstoquePrevisao");
+  const tipo = document.getElementById("movEstoqueTipo").value;
+  grupo.hidden = tipo !== "compra";
+  grupo.style.display = tipo === "compra" ? "" : "none";
+  if (tipo !== "compra") return;
+  const qtd = normalizarEstoque(document.getElementById("movEstoqueQuantidade").value);
+  const custo = window.crvFornecedores.campoValor(document.getElementById("movEstoqueCustoCompra").value);
+  document.getElementById("movEstoquePrevisaoValor").textContent = `${Number(produtoMovimentacaoSelecionado?.estoque || 0) + qtd} · ${custo == null || Number.isNaN(custo) ? "—" : fmt(custo * qtd)}`;
+}
+
+async function abrirModalMovimentacaoEstoque(id, modoCompra = false) {
   const produto = produtos.find(item => String(item.id) === String(id));
 
-  if (!produto || !itemControlaEstoque(produto) || (pelaTelaCompras && !produto.ativo)) {
-    if (pelaTelaCompras) {
-      await abrirAlertaProduto({ titulo: "Produto indisponível", mensagem: "Volte a Compras e escolha um produto ativo com estoque controlado." });
+  if (!produto || !itemControlaEstoque(produto) || (modoCompra && !produto.ativo)) {
+    if (modoCompra) {
+      await abrirAlertaProduto({ titulo: "Produto indisponível", mensagem: "Escolha um produto ativo com estoque controlado." });
     }
     return;
   }
 
-  if (!operadorPodeMovimentarEstoqueProduto()) {
+  if (!podeRegistrarCompraEstoque()) {
     await abrirAlertaProduto({
       titulo: "Acesso não permitido",
       mensagem: "Este operador não possui permissão para movimentar estoque."
@@ -2571,20 +2655,19 @@ async function abrirModalMovimentacaoEstoque(id, pelaTelaCompras = false) {
   if (movimentacaoEstoqueEmProcessamento) return;
   produtoMovimentacaoSelecionado = produto;
   requisicaoCompraEstoque = null;
-  registrandoPelaTelaCompras = pelaTelaCompras;
-  document.getElementById("movEstoqueTipo").disabled = pelaTelaCompras;
-  document.getElementById("movEstoqueTitulo").textContent = pelaTelaCompras ? "Registrar compra" : "Movimentar estoque";
-  document.getElementById("movEstoqueAcao").textContent = pelaTelaCompras ? "Registrar compra" : "Registrar movimentação";
-  document.getElementById("movEstoqueVoltarCompras").hidden = !pelaTelaCompras;
+  document.getElementById("movEstoqueTipo").disabled = false;
+  document.getElementById("movEstoqueTitulo").textContent = modoCompra ? "Registrar compra" : "Movimentar estoque";
+  document.getElementById("movEstoqueAcao").textContent = modoCompra ? "Registrar compra" : "Registrar movimentação";
+  document.getElementById("movEstoqueVoltarCompras").hidden = !modoCompra;
   document.getElementById("movEstoqueCustoCompra").value = "";
   carregarFornecedoresMovimentacao();
 
   document.getElementById("movEstoqueProdutoId").value = produto.id;
   document.getElementById("movEstoqueProdutoNome").textContent = produto.nome;
-  document.getElementById("movEstoqueTipo").value = "entrada";
+  document.getElementById("movEstoqueTipo").value = produto.ativo ? "compra" : "entrada";
   document.getElementById("movEstoqueQuantidade").value = "";
   document.getElementById("movEstoqueNovoTotal").value = "";
-  document.getElementById("movEstoqueMotivo").value = pelaTelaCompras ? "Reposição" : "";
+  document.getElementById("movEstoqueMotivo").value = produto.ativo ? "Compra para reposição" : "";
 
   atualizarResumoMovimentacaoEstoque();
   atualizarFormularioMovimentacaoEstoque();
@@ -2606,7 +2689,6 @@ function fecharModalMovimentacaoEstoque() {
 
   produtoMovimentacaoSelecionado = null;
   movimentacaoEstoqueEmProcessamento = false;
-  registrandoPelaTelaCompras = false;
 }
 
 function atualizarResumoMovimentacaoEstoque() {
@@ -2629,9 +2711,17 @@ function atualizarFormularioMovimentacaoEstoque() {
 
   if (grupoQuantidade) grupoQuantidade.style.display = tipo === "ajuste" ? "none" : "flex";
   if (grupoNovoTotal) grupoNovoTotal.style.display = tipo === "ajuste" ? "flex" : "none";
-  const ocultarCompra = tipo !== "entrada";
+  const ocultarCompra = tipo !== "compra";
+  document.getElementById("movEstoqueTitulo").textContent = ocultarCompra ? "Movimentar estoque" : "Registrar compra";
+  document.getElementById("movEstoqueAcao").textContent = ocultarCompra ? "Registrar movimentação" : "Registrar compra";
+  document.getElementById("movEstoqueVoltarCompras").hidden = ocultarCompra;
+  if (!ocultarCompra && !document.getElementById("movEstoqueMotivo").value.trim()) document.getElementById("movEstoqueMotivo").value = "Compra para reposição";
+  if (ocultarCompra && document.getElementById("movEstoqueMotivo").value === "Compra para reposição") document.getElementById("movEstoqueMotivo").value = "";
+  atualizarPrevisaoCompraEstoque();
   document.getElementById("movEstoqueCompraGrupo").hidden = ocultarCompra;
+  document.getElementById("movEstoqueCompraGrupo").style.display = ocultarCompra ? "none" : "";
   document.getElementById("movEstoqueCompraStatus").hidden = ocultarCompra;
+  document.getElementById("movEstoqueUltimaCompra").hidden = ocultarCompra;
 }
 
 function labelTipoMovimentacaoEstoque(tipo) {
@@ -2774,19 +2864,31 @@ async function abrirHistoricoCompletoEstoqueProduto() {
   await carregarPagina();
 }
 
-async function carregarFornecedoresMovimentacao() {
+async function carregarFornecedoresMovimentacao(preferido = "") {
   const consulta = ++consultaFornecedorEstoque;
   const seletor = document.getElementById("movEstoqueFornecedor");
   const mensagem = document.getElementById("movEstoqueCompraStatus");
   seletor.replaceChildren(new Option("Sem fornecedor", ""));
   seletor.disabled = true;
   mensagem.textContent = "Carregando fornecedores…";
+  const ultimaCompra = document.getElementById("movEstoqueUltimaCompra");
+  ultimaCompra.textContent = "";
+  const produtoId = produtoMovimentacaoSelecionado?.id;
   try {
     const fornecedores = await window.crvFornecedores.listar(true);
     if (consulta !== consultaFornecedorEstoque) return;
     fornecedores.forEach(item => seletor.add(new Option(item.nome, item.id)));
     seletor.disabled = false;
-    mensagem.textContent = fornecedores.length ? "" : "Cadastre um fornecedor em Cadastros → Fornecedores.";
+    if (preferido && fornecedores.some(f=>f.id===preferido)) seletor.value=preferido;
+    mensagem.textContent = preferido && !seletor.value ? "Fornecedor da proposta indisponível. Confira antes de registrar." : fornecedores.length ? "" : "Cadastre um fornecedor em Cadastros → Fornecedores.";
+    if (produtoId) {
+      const {data,error}=await window.crvFornecedores.consultaCompras().eq("produto_id",produtoId)
+        .not("custo_unitario","is",null).limit(1);
+      if (!error && consulta===consultaFornecedorEstoque && data?.length) {
+        const item=data[0];
+        ultimaCompra.textContent = "Último custo registrado: "+fmt(item.custo_unitario)+" · "+(item.fornecedor?.nome||"Sem fornecedor")+" · "+window.crvFornecedores.dia.format(new Date(item.criado_em));
+      }
+    }
   } catch {
     if (consulta === consultaFornecedorEstoque) mensagem.textContent =
       "Fornecedores indisponíveis. Você ainda pode movimentar o estoque sem fornecedor.";
@@ -2847,6 +2949,7 @@ function abrirComprasProduto(id) {
 }
 
 document.addEventListener("crv:permissoes-prontas", () => {
+  renderProdutos();
   const id = new URLSearchParams(location.search).get("historicoCompra");
   if (id) abrirComprasProduto(id);
 });
@@ -2859,15 +2962,15 @@ async function salvarMovimentacaoEstoqueProduto() {
   const quantidade = normalizarEstoque(document.getElementById("movEstoqueQuantidade").value);
   const novoEstoque = normalizarEstoque(document.getElementById("movEstoqueNovoTotal").value);
   const motivo = document.getElementById("movEstoqueMotivo").value.trim();
-  const fornecedor = tipo === "entrada" ? document.getElementById("movEstoqueFornecedor").value : "";
-  const custo = tipo === "entrada"
+  const fornecedor = tipo === "compra" ? document.getElementById("movEstoqueFornecedor").value : "";
+  const custo = tipo === "compra"
     ? window.crvFornecedores.campoValor(document.getElementById("movEstoqueCustoCompra").value) : null;
   const operador = obterOperadorAtualIdProdutos();
 
   movimentacaoEstoqueEmProcessamento = true;
   botao.disabled = true;
   try {
-    if (!operadorPodeMovimentarEstoqueProduto() ||
+    if (!podeRegistrarCompraEstoque() ||
         !await confirmarPermissaoAtualProdutos("editar", ["movimentar_estoque"]) ||
         operador !== obterOperadorAtualIdProdutos()) {
       await abrirAlertaProduto({ titulo: "Acesso não permitido", mensagem: "Este operador não possui permissão para movimentar estoque." });
@@ -2886,17 +2989,17 @@ async function salvarMovimentacaoEstoqueProduto() {
       return;
     }
 
-    if (registrandoPelaTelaCompras && !fornecedor && custo == null) {
+    if (tipo === "compra" && (!produto.ativo || custo == null)) {
       await abrirAlertaProduto({
         titulo: "Dados da compra",
-        mensagem: "Selecione um fornecedor ou informe o custo unitário para registrar a compra."
+        mensagem: "Selecione um produto ativo e informe o custo unitário real da compra. Para uma entrada sem compra, escolha Entrada manual."
       });
       return;
     }
 
     const parametrosComuns = { p_produto_id: produto.id, p_motivo: motivo, p_operador_id: operador };
     let resposta;
-    if (fornecedor || custo != null) {
+    if (tipo === "compra") {
       const dados = { ...parametrosComuns, p_fornecedor_id: fornecedor || null, p_quantidade: quantidade, p_custo: custo };
       const assinatura = JSON.stringify(dados);
       if (requisicaoCompraEstoque?.assinatura !== assinatura) {
@@ -2914,7 +3017,11 @@ async function salvarMovimentacaoEstoqueProduto() {
 
     if (resposta.error) throw resposta.error;
     requisicaoCompraEstoque = null;
-    produto.estoque = Number(resposta.data?.estoque_posterior ?? novoEstoque);
+    // Não substitua o estoque por zero se a RPC retornar sem estoque_posterior.
+    const estoqueRetornado = resposta.data?.estoque_posterior;
+    if (estoqueRetornado != null) produto.estoque = Number(estoqueRetornado);
+    else if (tipo === "ajuste") produto.estoque = novoEstoque;
+    else produto.estoque = Number(produto.estoque || 0) + (["compra", "entrada"].includes(tipo) ? quantidade : -quantidade);
     ["movEstoqueQuantidade", "movEstoqueNovoTotal", "movEstoqueMotivo", "movEstoqueCustoCompra", "movEstoqueFornecedor"]
       .forEach(id => { document.getElementById(id).value = ""; });
 
@@ -2922,6 +3029,9 @@ async function salvarMovimentacaoEstoqueProduto() {
     try {
       await carregarHistoricoEstoqueProduto();
       await carregarProdutos();
+      produtoMovimentacaoSelecionado = produtos.find(item => String(item.id) === String(produto.id)) || produto;
+      atualizarResumoMovimentacaoEstoque();
+      atualizarPrevisaoCompraEstoque();
       preencherFiltrosCategoriaProduto();
       renderProdutos();
     } catch {
@@ -2929,8 +3039,9 @@ async function salvarMovimentacaoEstoqueProduto() {
       return;
     }
     logProdutos("Movimentação de estoque registrada.", "success");
-    if (registrandoPelaTelaCompras) {
-      window.crvAvisoGlobal?.("Compra registrada e estoque atualizado.", "sucesso");
+    if (tipo === "compra") {
+      document.getElementById("movEstoqueMotivo").value = "Compra para reposição";
+      await abrirAlertaProduto({titulo:"Compra registrada", mensagem:"Estoque atualizado. Consulte o histórico em Compras."});
     }
   } catch (err) {
     await abrirAlertaProduto({
@@ -3372,6 +3483,7 @@ function setupMascarasProdutos() {
   aplicarMascaraEstoqueInput(document.getElementById("produtoEstoqueMinimo"));
   aplicarMascaraEstoqueInput(document.getElementById("movEstoqueQuantidade"));
   aplicarMascaraEstoqueInput(document.getElementById("movEstoqueNovoTotal"));
+  ["movEstoqueQuantidade","movEstoqueCustoCompra"].forEach(id => document.getElementById(id).addEventListener("input", atualizarPrevisaoCompraEstoque));
   aplicarMascaraCodigoBarrasInput(document.getElementById("produtoCodigo"));
   configurarConsultaProdutoEan();
 

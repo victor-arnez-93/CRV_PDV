@@ -13,7 +13,8 @@
   const filtroFornecedor = $("compraFiltroFornecedor");
   const tabela = $("comprasTableBody");
   const detalhe = $("modalDetalhe");
-  const modalNova = $("modalNovaCompra");
+  const filtroProduto = $("compraFiltroProduto");
+  const filtroCategoria = $("compraFiltroCategoria");
   const botoesCusto = document.querySelectorAll("[data-compra-custo]");
   const hoje = () => api.dataLocal.format(new Date());
   const normalizar = texto => String(texto ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").trim();
@@ -22,24 +23,14 @@
   const nomeFornecedor = item => item.fornecedor?.nome || "Sem fornecedor";
   const totalCentavos = item => item.custo_unitario == null ? null : Math.round(item.custo_unitario * 100) * item.quantidade;
 
-  let periodo = { inicio: hoje(), fim: hoje() };
+  let periodo = { inicio: hoje().slice(0,7) + "-01", fim: hoje() };
   let compras = [];
-  let produtos = [];
+  let catalogo = new Map();
   let custo = "todas";
   let limite = 50;
   let consulta = 0;
-  let consultaProdutos = 0;
+
   let carregadas = false;
-
-  function podeRegistrar() {
-    return api.pode("visualizar") && api.pode("editar") &&
-      window.crvOperadorPodeEspecial("movimentar_estoque") &&
-      window.crvFeatureAtiva?.("estoque_operacional") === true;
-  }
-
-  function atualizarAcaoCadastro() {
-    $("compraAcaoCadastro").hidden = !podeRegistrar();
-  }
 
   function rotuloPeriodo() {
     return periodo.inicio === periodo.fim
@@ -53,11 +44,18 @@
     inicioNav.disabled = !diaUnico;
     fimNav.disabled = !diaUnico || periodo.fim >= hoje();
     $("compraHoje").classList.toggle("active", emHoje);
-    $("compraHoje").setAttribute("aria-pressed", String(emHoje));
+    $("compraMes").classList.toggle("active", periodo.inicio === hoje().slice(0,7)+"-01" && periodo.fim === hoje());
+    $("compraTrimestre").classList.toggle("active", periodo.inicio === diasAtras(89) && periodo.fim === hoje());
+    for (const id of ["compraHoje","compraMes","compraTrimestre"]) $(id).setAttribute("aria-pressed",String($(id).classList.contains("active")));
     $("compraDataSelecionada").textContent = `${diaUnico ? "Data selecionada" : "Período selecionado"}: ${rotuloPeriodo()}`;
     formPeriodo.elements.inicio.max = formPeriodo.elements.fim.max = hoje();
     formPeriodo.elements.inicio.value = periodo.inicio;
     formPeriodo.elements.fim.value = periodo.fim;
+  }
+
+  function diasAtras(dias) {
+    const d = new Date(hoje()+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()-dias);
+    return d.toISOString().slice(0,10);
   }
 
   function selecionarPeriodo(inicio, fim = inicio) {
@@ -81,7 +79,10 @@
 
   function renderEstado(texto, repetir = false) {
     $("subtitleCompras").textContent = rotuloPeriodo();
-    ["comprasTotal", "comprasQuantidade", "comprasMedia", "comprasFornecedores", "comprasSemCusto", "comprasSemFornecedor"]
+    $("comprasNota").textContent = "Valores de aquisição registrados no estoque; não representam pagamentos ou saídas de caixa.";
+    for (const id of ["comprasGraficoTempo","comprasGraficoFornecedor"]) $(id).textContent = texto;
+    $("comprasCustosBody").innerHTML = `<tr><td colspan="6" class="table-empty">${escape(texto)}</td></tr>`;
+    ["comprasTotal", "comprasQuantidade", "comprasProdutos", "comprasFornecedores", "comprasSemCusto", "comprasSemFornecedor"]
       .forEach(id => { $(id).textContent = "—"; });
     tabela.innerHTML = `<tr><td colspan="8" class="table-empty">
       <i data-lucide="${repetir ? "alert-circle" : "inbox"}" width="28" height="28" aria-hidden="true"></i>
@@ -111,6 +112,7 @@
     const atual = ++consulta;
     carregadas = false;
     compras = [];
+    catalogo = new Map();
     if (!api.pode()) {
       renderEstado("Seu perfil precisa de acesso a Produtos para consultar compras.");
       return;
@@ -120,15 +122,36 @@
     const filtros = { ...periodo, empresaId };
     renderEstado("Carregando compras…");
     try {
-      const registros = await api.todas(() => api.consultaCompras(filtros));
+      const [registros, metadados] = await Promise.all([
+        api.todas(() => api.consultaCompras(filtros)),
+        api.todas(() => window.sb.from("produtos").select("id, nome, categoria")
+          .eq("empresa_id", empresaId).order("nome").order("id")).catch(() => null)
+      ]);
       if (atual !== consulta || api.empresa() !== empresaId || !api.pode()) return;
       compras = registros;
+      catalogo = new Map((metadados || []).map(p => [p.id,p]));
+      filtroCategoria.disabled = !metadados;
+      preencherFiltrosCatalogo();
       carregadas = true;
       preencherFornecedores();
       refiltrar();
     } catch {
       if (atual === consulta) renderEstado("Não foi possível carregar as compras. Confira a conexão.", true);
     }
+  }
+
+  function categoria(item) {
+    const valor=catalogo.get(item.produto_id)?.categoria;
+    return valor ? window.crvCategoriasCatalogo?.rotulos?.[valor] || valor : "Sem categoria";
+  }
+  function preencherFiltrosCatalogo() {
+    const anterior = filtroProduto.value, catAnterior = filtroCategoria.value;
+    filtroProduto.length = filtroCategoria.length = 1;
+    const nomes = new Map(compras.map(item => [item.produto_id, catalogo.get(item.produto_id)?.nome || item.produto_nome]));
+    [...nomes].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")).forEach(([id,nome])=>filtroProduto.add(new Option(nome,id)));
+    [...new Set(compras.map(categoria))].sort((a,b)=>a.localeCompare(b,"pt-BR")).forEach(cat=>filtroCategoria.add(new Option(cat,cat)));
+    filtroProduto.value = nomes.has(anterior) ? anterior : "";
+    filtroCategoria.value = !filtroCategoria.disabled && [...filtroCategoria.options].some(o=>o.value===catAnterior) ? catAnterior : "";
   }
 
   function comprasVisiveis() {
@@ -138,6 +161,8 @@
       const fornecedor = item.fornecedor_id || "sem_fornecedor";
       const comCusto = item.custo_unitario != null;
       return (!selecionado || selecionado === fornecedor) &&
+        (!filtroProduto.value || item.produto_id === filtroProduto.value) &&
+        (!filtroCategoria.value || categoria(item) === filtroCategoria.value) &&
         (custo === "todas" || comCusto === (custo === "com_custo")) &&
         (!busca || [item.produto_nome, nomeFornecedor(item), dinheiro(item.custo_unitario), moedaCentavos(totalCentavos(item))]
           .some(valor => normalizar(valor).includes(busca)));
@@ -149,12 +174,54 @@
     const total = apuradas.reduce((soma, item) => soma + totalCentavos(item), 0);
     const fornecedores = new Set(itens.map(item => item.fornecedor_id).filter(Boolean));
     $("subtitleCompras").textContent = `${itens.length} ${itens.length === 1 ? "entrada registrada" : "entradas registradas"} · ${rotuloPeriodo()}`;
-    $("comprasTotal").textContent = moedaCentavos(total);
+    $("comprasTotal").textContent = moedaCentavos(itens.length && !apuradas.length ? null : total);
     $("comprasQuantidade").textContent = itens.length;
-    $("comprasMedia").textContent = moedaCentavos(apuradas.length ? Math.round(total / apuradas.length) : null);
+    $("comprasProdutos").textContent = new Set(itens.map(item=>item.produto_id)).size;
+    $("comprasNota").textContent = "Valores de aquisição registrados no estoque; não representam pagamentos ou saídas de caixa." +
+      (filtroCategoria.disabled ? " Filtro por categoria temporariamente indisponível." : "") +
+      (itens.length > apuradas.length ? ` ${itens.length-apuradas.length} entrada(s) sem custo foram excluídas dos totais e gráficos.` : "");
     $("comprasFornecedores").textContent = fornecedores.size;
     $("comprasSemCusto").textContent = itens.length - apuradas.length;
     $("comprasSemFornecedor").textContent = itens.filter(item => !item.fornecedor_id).length;
+  }
+
+  function renderBarras(id, valores) {
+    const max = Math.max(1, ...valores.map(v=>v.total));
+    $(id).innerHTML = valores.length ? valores.map(v => `<div class="compras-barra-item">
+      <div><span>${escape(v.nome)}</span><strong>${moedaCentavos(v.total)}</strong></div>
+      <div class="compras-barra-trilho"><span style="width:${Math.max(0,v.total/max*100)}%"></span></div></div>`).join("") :
+      '<p class="compras-vazio">Nenhum custo registrado nos filtros.</p>';
+  }
+  function renderAnalises(itens) {
+    const tempo = new Map(), fornecedores = new Map(), grupos = new Map();
+    const porMes = (new Date(periodo.fim)-new Date(periodo.inicio))/86400000 > 31;
+    for (const item of itens) {
+      const grupo = grupos.get(item.produto_id) || [];
+      grupo.push(item); grupos.set(item.produto_id,grupo);
+      const total = totalCentavos(item);
+      if (total == null) continue;
+      const dia = api.dataLocal.format(new Date(item.criado_em));
+      const chave = porMes ? dia.slice(0,7) : dia;
+      tempo.set(chave,(tempo.get(chave)||0)+total);
+      const f = item.fornecedor_id || "sem_fornecedor";
+      const atual = fornecedores.get(f) || {nome:nomeFornecedor(item),total:0};
+      atual.total += total; fornecedores.set(f,atual);
+    }
+    renderBarras("comprasGraficoTempo",[...tempo].sort((a,b)=>a[0].localeCompare(b[0])).map(([dia,total])=>({nome:dia.split("-").reverse().join("/"),total})));
+    renderBarras("comprasGraficoFornecedor",[...fornecedores.values()].sort((a,b)=>b.total-a.total).slice(0,8));
+    const linhas = [...grupos].sort((a,b)=>a[1][0].produto_nome.localeCompare(b[1][0].produto_nome,"pt-BR")).map(([id,rows])=>{
+      const conhecidos = rows.filter(r=>r.custo_unitario!=null);
+      const ultimo = conhecidos[0], anterior = conhecidos[1];
+      const qtd = conhecidos.reduce((a,r)=>a+Number(r.quantidade),0);
+      const media = qtd ? conhecidos.reduce((a,r)=>a+totalCentavos(r),0)/qtd : null;
+      const menor = conhecidos.reduce((a,r)=>!a || Number(r.custo_unitario)<Number(a.custo_unitario)?r:a,null);
+      const delta = anterior && Number(anterior.custo_unitario)>0 ? (Number(ultimo.custo_unitario)/Number(anterior.custo_unitario)-1)*100 : null;
+      return `<tr><td><strong>${escape(catalogo.get(id)?.nome || rows[0].produto_nome)}</strong></td>
+      <td>${dinheiro(ultimo?.custo_unitario)}</td><td>${ultimo ? escape(api.dia.format(new Date(ultimo.criado_em))+" · "+nomeFornecedor(ultimo)) : "—"}</td>
+      <td>${moedaCentavos(media)}</td><td><span class="${delta>0?"compra-aumento":delta<0?"compra-reducao":""}">${delta==null?"—":(delta>0?"+":"")+delta.toLocaleString("pt-BR",{maximumFractionDigits:1})+"%"}</span></td>
+      <td>${menor ? dinheiro(menor.custo_unitario)+" · "+escape(nomeFornecedor(menor)) : "—"}</td></tr>`;
+    });
+    $("comprasCustosBody").innerHTML = linhas.join("") || '<tr><td colspan="6" class="table-empty">Nenhuma compra encontrada.</td></tr>';
   }
 
   function renderTabela(itens) {
@@ -191,6 +258,7 @@
     limite = 50;
     const itens = comprasVisiveis();
     renderResumo(itens);
+    renderAnalises(itens);
     renderTabela(itens);
   }
 
@@ -213,58 +281,8 @@
     detalhe.showModal();
   }
 
-  function renderProdutos() {
-    const busca = normalizar($("compraProdutoBusca").value);
-    const encontrados = produtos.filter(item => [item.nome, item.codigo, item.codigo_barras]
-      .some(campo => normalizar(campo).includes(busca)));
-    const lista = encontrados.slice(0, 35);
-    $("compraProdutoStatus").textContent = !lista.length
-      ? "Nenhum produto com estoque controlado encontrado."
-      : (encontrados.length > lista.length ? `Mostrando ${lista.length} de ${encontrados.length} produtos. Use a busca para localizar o item.` : "");
-    $("compraProdutos").innerHTML = lista.map(item => `
-      <a class="detalhe-item" href="produtos.html?entradaCompra=${encodeURIComponent(item.id)}">
-        <div><strong class="detalhe-item-nome">${escape(item.nome)}</strong>
-          ${item.codigo_barras || item.codigo ? `<div class="detalhe-item-qty">${escape(item.codigo_barras || item.codigo)}</div>` : ""}</div>
-        <i data-lucide="chevron-right" width="15" height="15" aria-hidden="true"></i>
-      </a>`).join("");
-    window.lucide?.createIcons();
-  }
-
-  async function abrirNovaCompra() {
-    if (!podeRegistrar()) return;
-    const atual = ++consultaProdutos;
-    const empresa = api.empresa();
-    const busca = $("compraProdutoBusca");
-    produtos = [];
-    busca.value = "";
-    busca.disabled = true;
-    $("compraProdutos").replaceChildren();
-    $("compraProdutoStatus").textContent = "Carregando produtos…";
-    modalNova.showModal();
-
-    try {
-      const registros = await api.todas(() => window.sb.from("produtos")
-        .select("id, nome, codigo, codigo_barras")
-        .eq("empresa_id", empresa)
-        .eq("controla_estoque", true)
-        .not("ativo", "is", false)
-        .order("nome").order("id"));
-
-      if (atual !== consultaProdutos || api.empresa() !== empresa || !modalNova.open || !podeRegistrar()) return;
-      produtos = registros;
-      busca.disabled = false;
-      renderProdutos();
-      busca.focus();
-    } catch {
-      if (atual === consultaProdutos) $("compraProdutoStatus").textContent = "Não foi possível carregar os produtos. Confira a conexão ou use Abrir Produtos.";
-    }
-  }
-
-  [detalhe, modalNova].forEach(dialogo => {
-    dialogo.querySelectorAll("[data-fechar]").forEach(botao => botao.addEventListener("click", () => dialogo.close()));
-    dialogo.addEventListener("click", event => { if (event.target === dialogo) dialogo.close(); });
-  });
-  modalNova.addEventListener("close", () => { consultaProdutos++; produtos = []; });
+  detalhe.querySelectorAll("[data-fechar]").forEach(botao => botao.addEventListener("click", () => detalhe.close()));
+  detalhe.addEventListener("click", event => { if(event.target === detalhe) detalhe.close(); });
   tabela.addEventListener("click", event => {
     const linha = event.target.closest("[data-compra-id]");
     const item = compras.find(compra => compra.id === linha?.dataset.compraId);
@@ -300,19 +318,19 @@
   filtroFornecedor.addEventListener("change", refiltrar);
   $("comprasMais").addEventListener("click", () => { limite += 50; renderTabela(comprasVisiveis()); });
   $("comprasRecarregar").addEventListener("click", carregarCompras);
-  $("novaCompra").addEventListener("click", abrirNovaCompra);
-  $("compraProdutoBusca").addEventListener("input", renderProdutos);
+  $("comprasAtualizar").addEventListener("click", carregarCompras);
+  $("compraMes").addEventListener("click",()=>selecionarPeriodo(hoje().slice(0,7)+"-01",hoje()));
+  $("compraTrimestre").addEventListener("click",()=>selecionarPeriodo(diasAtras(89),hoje()));
+  filtroProduto.addEventListener("change",refiltrar);
+  filtroCategoria.addEventListener("change",refiltrar);
 
   atualizarNavegacao();
   document.addEventListener("crv:permissoes-prontas", () => {
-    atualizarAcaoCadastro();
     carregarCompras();
   });
-  document.addEventListener("crv:config-pronta", atualizarAcaoCadastro);
   document.addEventListener("crv:operador-alterado", () => {
-    [detalhe, modalNova].forEach(dialogo => { if (dialogo.open) dialogo.close(); });
-    filtroFornecedor.value = "";
-    atualizarAcaoCadastro();
+    if(detalhe.open) detalhe.close();
+    filtroFornecedor.value = filtroProduto.value = filtroCategoria.value = "";
     carregarCompras();
   });
   setTimeout(() => {

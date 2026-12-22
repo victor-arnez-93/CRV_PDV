@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/produtos.css?v=cadastro-catalogo" />
-  <link rel="stylesheet" href="css/fornecedores.css?v=cadastro-catalogo" />
+  <link rel="stylesheet" href="css/fornecedores.css?v=gestao-compras" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -298,10 +298,28 @@
           <div class="modal-body forn-form">
             <div class="input-group"><label class="input-label" for="fornCampo-fornecedor_id">Fornecedor *</label><select class="input" id="fornCampo-fornecedor_id" name="fornecedor_id" required></select></div>
             <div class="input-group"><label class="input-label" for="fornCampo-titulo">Título *</label><input class="input" id="fornCampo-titulo" name="titulo" required minlength="2" maxlength="120" placeholder="Ex.: Reposição de bebidas"></div>
-            <div class="input-group forn-linha"><label class="input-label" for="fornCampo-itens">Itens e quantidades *</label><textarea class="input" id="fornCampo-itens" name="itens" rows="4" required maxlength="1000" placeholder="Ex.: 24 unidades de Brahma 300 ml"></textarea></div>
+            <div id="cotacaoLegadoItens" class="input-group forn-linha" hidden><label class="input-label" for="fornCampo-itens">Itens e quantidades (registro anterior)</label><textarea class="input" id="fornCampo-itens" name="itens" rows="4" maxlength="1000"></textarea></div>
+            <div id="cotacaoEstruturada" class="forn-linha">
+              <h4>Produtos e preços da proposta</h4>
+              <p class="forn-status">Monte a lista uma vez e use Adicionar proposta para comparar outros fornecedores com os mesmos produtos e quantidades.</p>
+              <div class="cotacao-adicionar" id="cotacaoAdicionarItens"><label class="input-group"><span class="input-label">Buscar produto do catálogo</span><input class="input" type="search" id="cotacaoBuscaProduto" placeholder="Nome ou código"></label>
+                <label class="input-group"><span class="input-label">Produto</span><select class="input" id="cotacaoProduto"></select></label>
+                <button class="btn-ghost" type="button" id="cotacaoAddItem"><i data-lucide="plus" width="14"></i> Adicionar</button>
+              </div>
+              <div id="cotacaoItensLista" class="cotacao-itens-lista"></div>
+              <div class="form-row cotacao-encargos">
+                <label class="input-group"><span class="input-label">Frete (R$)</span><input class="input" id="cotacaoFrete" inputmode="decimal" placeholder="0,00"></label>
+                <label class="input-group"><span class="input-label">Desconto (R$)</span><input class="input" id="cotacaoDesconto" inputmode="decimal" placeholder="0,00"></label>
+              </div>
+              <div class="form-row cotacao-encargos">
+                <label class="input-group"><span class="input-label">Prazo de entrega</span><input class="input" id="cotacaoEntrega" maxlength="60" placeholder="Ex.: 2 dias"></label>
+                <label class="input-group"><span class="input-label">Pagamento</span><input class="input" id="cotacaoPagamento" maxlength="60" placeholder="Ex.: PIX ou 30 dias"></label>
+              </div>
+              <div class="cotacao-total"><span>Total da proposta</span><strong id="cotacaoTotalCalculado">—</strong></div>
+            </div>
             <div class="input-group"><label class="input-label" for="fornCampo-situacao">Situação</label><select class="input" id="fornCampo-situacao" name="situacao"></select></div>
             <div class="input-group"><label class="input-label" for="fornCampo-validade">Validade da proposta</label><input class="input" type="date" id="fornCampo-validade" name="validade"></div>
-            <div class="input-group"><label class="input-label" for="fornCampo-valor">Valor cotado (R$)</label><input class="input" id="fornCampo-valor" name="valor" inputmode="decimal" placeholder="0,00" maxlength="17"></div>
+            <div class="input-group" id="cotacaoLegadoValor"><label class="input-label" for="fornCampo-valor">Valor cotado (R$)</label><input class="input" id="fornCampo-valor" name="valor" inputmode="decimal" placeholder="0,00" maxlength="17"></div>
             <div class="input-group forn-linha"><label class="input-label" for="fornCampo-condicoes">Condições da proposta</label><textarea class="input" rows="2" id="fornCampo-condicoes" name="condicoes" maxlength="600" placeholder="Frete, entrega e condições de pagamento"></textarea></div>
           </div>
           <p class="forn-status" data-status role="status"></p>
@@ -310,6 +328,14 @@
             <button class="btn-secondary" type="submit"><i data-lucide="save" width="15" height="15" aria-hidden="true"></i><span>Salvar cotação</span></button>
           </footer>
         </form>
+      </dialog>
+
+      <dialog class="modal card forn-dialog cotacao-comparativo" id="cotacaoComparativo" aria-labelledby="cotacaoComparativoTitulo">
+        <header><div><h3 id="cotacaoComparativoTitulo">Comparar propostas</h3><p id="cotacaoComparativoSub" class="forn-status"></p></div>
+          <button class="btn-ghost" type="button" id="cotacaoComparativoFechar" aria-label="Fechar">×</button></header>
+        <div id="cotacaoComparativoBody"></div>
+        <footer><button class="btn-ghost" type="button" id="cotacaoComparativoAdicionar"><i data-lucide="plus" width="14"></i> Adicionar proposta</button>
+          <button class="btn-ghost" type="button" onclick="document.getElementById('cotacaoComparativo').close()">Fechar</button></footer>
       </dialog>
 
       <dialog class="modal card forn-dialog" id="fornDetalhe" aria-labelledby="fornDetalheTitulo">
@@ -355,6 +381,6 @@
 
 <script src="js/core/fornecedores.js"></script>
 <script src="js/core/categorias-catalogo.js"></script>
-<script src="js/fornecedores.js?v=cadastro-catalogo"></script>
+<script src="js/fornecedores.js?v=gestao-compras"></script>
 </body>
 </html>

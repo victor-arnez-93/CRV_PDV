@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/fornecedores.css" />
-  <link rel="stylesheet" href="css/produtos.css?v=cadastro-catalogo" />
+  <link rel="stylesheet" href="css/produtos.css?v=gestao-compras" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -150,6 +150,9 @@
             <span>Categorias</span>
           </button>
 
+          <button class="btn-secondary" id="btnNovaCompraEstoque" type="button" hidden style="display:none;" onclick="abrirSeletorCompraEstoque()">
+            <i data-lucide="shopping-bag" width="16" height="16"></i><span>Nova compra</span>
+          </button>
           <button class="btn-primary" id="btnNovoItemCatalogo" onclick="abrirModalNovo()">
             <i data-lucide="plus" width="16" height="16"></i>
             <span id="btnNovoItemCatalogoTexto">Novo produto</span>
@@ -396,8 +399,9 @@
 
         <div class="form-row produto-controle-estoque-detalhes" id="produtoControleEstoqueDetalhes">
           <div class="input-group" id="produtoEstoqueGrupo">
-            <label class="input-label" for="produtoEstoque">Quantidade</label>
+            <label class="input-label" for="produtoEstoque">Quantidade em estoque</label>
             <input class="input" type="number" id="produtoEstoque" placeholder="Ex.: 24" min="0" step="1" />
+            <small class="produto-cadastro-ajuda" id="produtoEstoqueEdicaoAjuda" hidden>Para alterar o estoque, use Repor / movimentar abaixo.</small>
           </div>
           <div class="input-group">
             <label class="input-label" for="produtoEstoqueMinimo">Estoque mínimo</label>
@@ -421,6 +425,9 @@
           </div>
         </div>
 
+        <button class="btn-ghost" type="button" id="btnCompraEditarProduto" hidden style="display:none;" onclick="abrirCompraDoCadastroProduto()">
+          <i data-lucide="package-open" width="15" height="15"></i><span>Repor / movimentar estoque</span>
+        </button>
         <div class="input-group produto-motivo-ajuste" id="produtoMotivoAjusteGrupo" style="display:none;">
           <label class="input-label" for="produtoMotivoAjuste">Motivo da alteração do estoque *</label>
           <input class="input" type="text" id="produtoMotivoAjuste" aria-required="true" placeholder="Ex.: conferência de inventário"
@@ -526,7 +533,8 @@
         <div class="input-group">
           <label class="input-label" for="movEstoqueTipo">Movimentação *</label>
           <select class="input" id="movEstoqueTipo" onchange="atualizarFormularioMovimentacaoEstoque()">
-            <option value="entrada">Entrada</option>
+            <option value="compra">Compra / reposição</option>
+            <option value="entrada">Entrada manual (sem compra)</option>
             <option value="saida">Saída manual</option>
             <option value="perda">Perda</option>
             <option value="vencimento">Vencimento</option>
@@ -565,10 +573,14 @@
           <select class="input" id="movEstoqueFornecedor"><option value="">Sem fornecedor</option></select>
         </div>
         <div class="input-group">
-          <label class="input-label" for="movEstoqueCustoCompra">Custo unitário da compra (opcional)</label>
+          <label class="input-label" for="movEstoqueCustoCompra">Custo unitário da compra (R$)</label>
           <input class="input" id="movEstoqueCustoCompra" inputmode="decimal" maxlength="17" placeholder="0,00">
         </div>
       </div>
+      <div class="mov-estoque-resumo" id="movEstoquePrevisao" hidden>
+        <span>Estoque após entrada / total da compra</span><strong id="movEstoquePrevisaoValor">—</strong>
+      </div>
+      <p id="movEstoqueUltimaCompra" class="forn-status" hidden></p>
       <p id="movEstoqueCompraStatus" class="forn-status" role="status" hidden></p>
       <button class="btn-secondary mov-estoque-confirmar" id="btnConfirmarMovimentacaoEstoque" type="button" onclick="salvarMovimentacaoEstoqueProduto()">
         <i data-lucide="save" width="15" height="15"></i>
@@ -593,11 +605,20 @@
     </div>
 
     <div class="modal-footer">
-      <span id="movEstoqueVoltarCompras" hidden><a class="btn-ghost" href="compras.html">Voltar para Compras</a></span>
+      <a class="btn-ghost" href="compras.html" id="movEstoqueVoltarCompras" hidden>Conferir compras</a>
       <button class="btn-ghost" type="button" onclick="fecharModalMovimentacaoEstoque()">Fechar</button>
     </div>
   </div>
 </div>
+
+<dialog class="card forn-dialog" id="seletorCompraEstoque" aria-labelledby="seletorCompraTitulo">
+  <header><div><h3 id="seletorCompraTitulo">Nova compra</h3><p>Selecione o produto que chegou ao estoque.</p></div>
+    <button class="btn-ghost" type="button" onclick="document.getElementById('seletorCompraEstoque').close()" aria-label="Fechar">×</button></header>
+  <label class="input-group"><span class="input-label">Buscar produto</span>
+    <input class="input" id="buscaCompraEstoque" type="search" placeholder="Nome, categoria ou código de barras" oninput="renderSeletorCompraEstoque()"></label>
+  <p class="forn-status" id="statusSeletorCompra" role="status"></p>
+  <div id="listaSeletorCompra" class="seletor-compra-lista"></div>
+</dialog>
 
 <!-- MODAL: Confirmar exclusão -->
 <div class="modal-overlay" id="modalExcluir" style="display:none;">
@@ -695,7 +716,7 @@
 <script src="js/core/edge-functions.js"></script>
 <script src="js/core/fornecedores.js?v=compras"></script>
 <script src="js/core/categorias-catalogo.js?v=20261221-fix-catalogo"></script>
-<script src="js/produtos.js?v=20261221-fix-catalogo"></script>
+<script src="js/produtos.js?v=gestao-compras"></script>
 
 </body>
 </html>

@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="css/vendas.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="css/compras.css" />
+  <link rel="stylesheet" href="css/compras.css?v=gestao-compras" />
 </head>
 <body>
 
@@ -137,15 +137,17 @@
     </header>
 
     <main class="main-content compras-page">
-      <p class="compras-nota">Os valores representam o custo das entradas de estoque com custo informado.</p>
+
       <div class="page-header">
         <div>
-          <h2>Histórico de Compras</h2>
+          <h2>Gestão de Compras</h2>
           <p id="subtitleCompras">Carregando…</p>
           <div class="compras-navegacao" aria-label="Período de compras">
             <button class="filtro-btn" type="button" id="compraDiaAnterior">← Dia anterior</button>
             <button class="filtro-btn active" type="button" id="compraHoje" aria-pressed="true">Hoje</button>
             <button class="filtro-btn" type="button" id="compraDiaSeguinte" disabled>Dia seguinte →</button>
+            <button class="filtro-btn" type="button" id="compraMes">Este mês</button>
+            <button class="filtro-btn" type="button" id="compraTrimestre">Últimos 90 dias</button>
             <span id="compraDataSelecionada"></span>
             <button class="filtro-btn" type="button" id="compraPeriodo" aria-expanded="false" aria-controls="compraPeriodoForm">
               <i data-lucide="calendar-days" width="14" height="14" aria-hidden="true"></i> Período
@@ -158,16 +160,12 @@
             <p id="compraPeriodoAviso" role="status"></p>
           </form>
         </div>
-        <div id="compraAcaoCadastro" hidden>
-          <button class="btn-secondary" id="novaCompra" type="button">
-            <i data-lucide="plus" width="16" height="16" aria-hidden="true"></i><span>Nova Compra</span>
-          </button>
-        </div>
+        <button class="btn-ghost" id="comprasAtualizar" type="button"><i data-lucide="refresh-cw" width="15" height="15"></i> Atualizar</button>
       </div>
 
       <div class="vendas-resumo" aria-label="Resumo de compras filtradas">
         <div class="card resumo-card">
-          <div class="card-title"><i data-lucide="trending-up" width="13" height="13" aria-hidden="true"></i> Total comprado</div>
+          <div class="card-title"><i data-lucide="trending-up" width="13" height="13" aria-hidden="true"></i> Total com custo informado</div>
           <div class="card-value" id="comprasTotal">—</div>
         </div>
         <div class="card resumo-card">
@@ -175,8 +173,8 @@
           <div class="card-value" id="comprasQuantidade">—</div>
         </div>
         <div class="card resumo-card">
-          <div class="card-title"><i data-lucide="receipt" width="13" height="13" aria-hidden="true"></i> Média por entrada</div>
-          <div class="card-value" id="comprasMedia">—</div>
+          <div class="card-title"><i data-lucide="package" width="13" height="13" aria-hidden="true"></i> Produtos comprados</div>
+          <div class="card-value" id="comprasProdutos">—</div>
         </div>
         <div class="card resumo-card">
           <div class="card-title"><i data-lucide="truck" width="13" height="13" aria-hidden="true"></i> Fornecedores</div>
@@ -208,8 +206,22 @@
           <option value="">Todos os fornecedores</option>
           <option value="sem_fornecedor">Sem fornecedor</option>
         </select>
+        <select class="input compras-fornecedor" id="compraFiltroProduto" aria-label="Filtrar por produto"><option value="">Todos os produtos</option></select>
+        <select class="input compras-fornecedor" id="compraFiltroCategoria" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option></select>
       </div>
-
+      <p class="compras-nota" id="comprasNota">Valores de aquisição registrados no estoque; não representam pagamentos ou saídas de caixa.</p>
+      <div class="compras-graficos">
+        <section class="card compras-painel"><h3><i data-lucide="chart-no-axes-combined" width="17"></i> Evolução das compras</h3><p>Valor registrado por data</p><div id="comprasGraficoTempo" class="compras-barras"></div></section>
+        <section class="card compras-painel"><h3><i data-lucide="truck" width="17"></i> Compras por fornecedor</h3><p>Maiores valores no período</p><div id="comprasGraficoFornecedor" class="compras-barras"></div></section>
+      </div>
+      <section class="card compras-painel compras-precos">
+        <h3><i data-lucide="tags" width="17"></i> Custos por produto</h3>
+        <p>Último custo registrado, média ponderada e variação ante a compra anterior com custo, dentro dos filtros. Não confundir com preço de custo cadastrado.</p>
+        <div class="vendas-scroll-area compras-precos-scroll" role="region" aria-label="Custos por produto" tabindex="0">
+          <table class="vendas-table compras-precos-table"><thead><tr><th>Produto</th><th>Último custo</th><th>Data / fornecedor</th><th>Custo médio</th><th>Variação</th><th>Menor custo registrado</th></tr></thead><tbody id="comprasCustosBody"></tbody></table>
+        </div>
+      </section>
+      <h3 class="compras-historico-titulo">Histórico de compras</h3>
       <div class="card vendas-table-card">
         <div class="vendas-scroll-area" role="region" aria-label="Histórico de compras" tabindex="0">
           <table class="vendas-table">
@@ -250,29 +262,6 @@
     <div class="modal-body" id="modalDetalheBody"></div>
     <div class="modal-footer">
       <a id="compraHistoricoProduto" class="btn-ghost">Histórico do produto</a>
-      <button class="btn-ghost" type="button" data-fechar>Fechar</button>
-    </div>
-  </div>
-</dialog>
-
-<dialog class="modal-overlay compras-dialog" id="modalNovaCompra" aria-labelledby="novaCompraTitulo">
-  <div class="modal card">
-    <div class="modal-header">
-      <h3 id="novaCompraTitulo">Nova Compra</h3>
-      <button class="btn-ghost compras-fechar" type="button" data-fechar aria-label="Fechar">
-        <i data-lucide="x" width="16" height="16" aria-hidden="true"></i>
-      </button>
-    </div>
-    <div class="modal-body">
-      <label class="input-group">
-        <span class="input-label">Buscar produto</span>
-        <input class="input" id="compraProdutoBusca" type="search" placeholder="Nome ou código de barras" autocomplete="off">
-      </label>
-      <p id="compraProdutoStatus" role="status"></p>
-      <div id="compraProdutos" class="compras-produtos detalhe-itens"></div>
-    </div>
-    <div class="modal-footer">
-      <a class="btn-ghost" href="produtos.html">Abrir Produtos</a>
       <button class="btn-ghost" type="button" data-fechar>Fechar</button>
     </div>
   </div>
@@ -351,7 +340,8 @@
 <script src="js/app.js"></script>
 
 <script src="js/core/fornecedores.js"></script>
-<script src="js/compras.js"></script>
+<script src="js/core/categorias-catalogo.js"></script>
+<script src="js/compras.js?v=gestao-compras"></script>
 
 </body>
 </html>
