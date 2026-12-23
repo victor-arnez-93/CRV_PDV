@@ -160,25 +160,7 @@
 
 .produto-card .produto-actions { flex-wrap: wrap; }
 
-/* Cotações comparáveis — campos estruturados e tabela lado a lado. */
-#cotacaoDialog {width:min(840px,calc(100vw - 24px));}
-.cotacao-adicionar {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:8px;align-items:end;margin:12px 0;}
-.cotacao-adicionar[hidden] {display:none!important;}
-.cotacao-itens-lista {display:grid;gap:8px;margin:12px 0;}
-.cotacao-item-row {display:grid;grid-template-columns:minmax(115px,1fr) 85px 115px minmax(75px,auto) auto;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:8px;}
-.cotacao-item-row strong {overflow-wrap:anywhere;font-size:.86rem;}
-.cotacao-item-row [data-subtotal] {font-size:.84rem;white-space:nowrap;font-weight:600;}
-.cotacao-item-row label {margin:0;}
-.cotacao-encargos {margin-top:10px;}
-.cotacao-total {display:flex;justify-content:space-between;align-items:center;padding:12px;margin-top:12px;background:var(--bg-elevated);border-radius:8px;}
-.cotacao-total strong {font-size:1.2rem;color:var(--crv-orange);}
-.cotacao-comparativo {width:min(1100px,calc(100vw - 24px));}
-.cotacao-comparativo-scroll {overflow:auto;max-height:55dvh;}
-.cotacao-comparativo-scroll table {width:100%;border-collapse:collapse;}
-.cotacao-comparativo-scroll :is(th,td) {padding:10px;border-bottom:1px solid var(--border);vertical-align:top;text-align:left;min-width:150px;white-space:normal;}
-.cotacao-comparativo-scroll th:first-child {min-width:145px;}
-.cotacao-comparativo-scroll small {display:block;color:var(--text-muted);margin-top:4px;}
-.cotacao-comparativo-scroll .cotacao-melhor {color:var(--success,#22c55e);font-weight:700;}
-#cotacaoComparativoBody > p {margin-top:12px;}
-@media(max-width:620px){.cotacao-adicionar{grid-template-columns:1fr;}.cotacao-item-row{grid-template-columns:1fr 1fr;}.cotacao-item-row strong{grid-column:1/-1;}.cotacao-item-row [data-subtotal]{align-self:center;}}
-.cotacao-receber-link {display:block;margin:5px 0;white-space:normal;text-decoration:none;text-align:left;}
+
+/* Categoria sempre abaixo do tipo, inclusive em cards largos. */
+.fornecedores-page .forn-card .produto-badges { flex-direction: column; align-items: flex-start; gap: 5px; }
+.fornecedores-page .forn-card .produto-nome { min-height: 2.5em; }

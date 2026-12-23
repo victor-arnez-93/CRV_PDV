@@ -7,8 +7,8 @@
   <title>CRV PDV — Produtos e Serviços</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
-  <link rel="stylesheet" href="css/fornecedores.css" />
-  <link rel="stylesheet" href="css/produtos.css?v=gestao-compras" />
+  <link rel="stylesheet" href="css/fornecedores.css?v=compras-integradas" />
+  <link rel="stylesheet" href="css/produtos.css?v=compras-integradas" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -150,9 +150,7 @@
             <span>Categorias</span>
           </button>
 
-          <button class="btn-secondary" id="btnNovaCompraEstoque" type="button" hidden style="display:none;" onclick="abrirSeletorCompraEstoque()">
-            <i data-lucide="shopping-bag" width="16" height="16"></i><span>Nova compra</span>
-          </button>
+
           <button class="btn-primary" id="btnNovoItemCatalogo" onclick="abrirModalNovo()">
             <i data-lucide="plus" width="16" height="16"></i>
             <span id="btnNovoItemCatalogoTexto">Novo produto</span>
@@ -425,6 +423,22 @@
           </div>
         </div>
 
+        <div id="compraInicialGrupo" class="compra-inicial" hidden>
+          <div class="produto-toggle-row">
+            <div><label class="input-label" for="compraInicialAtiva">Registrar estoque inicial como compra</label>
+              <small class="produto-cadastro-ajuda">Usa a quantidade e o custo unitário informados acima.</small></div>
+            <label class="toggle"><input type="checkbox" id="compraInicialAtiva"><span class="toggle-slider"></span></label>
+          </div>
+          <div id="compraInicialDetalhes" hidden>
+            <div class="input-group">
+              <label class="input-label" for="compraInicialFornecedor">Fornecedor (opcional)</label>
+              <div class="compra-fornecedor-linha"><select class="input" id="compraInicialFornecedor"><option value="">Sem fornecedor</option></select>
+                <button class="btn-ghost" type="button" onclick="abrirFornecedorRapido('compraInicialFornecedor')" aria-label="Novo fornecedor" title="Novo fornecedor"><i data-lucide="plus" width="15"></i> Novo</button></div>
+              <small class="produto-cadastro-ajuda" id="compraInicialStatus" role="status"></small>
+            </div>
+            <div class="compra-inicial-total"><span>Total da aquisição</span><strong id="compraInicialTotal">—</strong></div>
+          </div>
+        </div>
         <button class="btn-ghost" type="button" id="btnCompraEditarProduto" hidden style="display:none;" onclick="abrirCompraDoCadastroProduto()">
           <i data-lucide="package-open" width="15" height="15"></i><span>Repor / movimentar estoque</span>
         </button>
@@ -570,7 +584,8 @@
       <div class="form-row" id="movEstoqueCompraGrupo" hidden>
         <div class="input-group">
           <label class="input-label" for="movEstoqueFornecedor">Fornecedor da compra (opcional)</label>
-          <select class="input" id="movEstoqueFornecedor"><option value="">Sem fornecedor</option></select>
+          <div class="compra-fornecedor-linha"><select class="input" id="movEstoqueFornecedor"><option value="">Sem fornecedor</option></select>
+            <button class="btn-ghost" id="movEstoqueNovoFornecedor" type="button" onclick="abrirFornecedorRapido('movEstoqueFornecedor')" title="Novo fornecedor"><i data-lucide="plus" width="15"></i> Novo</button></div>
         </div>
         <div class="input-group">
           <label class="input-label" for="movEstoqueCustoCompra">Custo unitário da compra (R$)</label>
@@ -612,12 +627,24 @@
 </div>
 
 <dialog class="card forn-dialog" id="seletorCompraEstoque" aria-labelledby="seletorCompraTitulo">
-  <header><div><h3 id="seletorCompraTitulo">Nova compra</h3><p>Selecione o produto que chegou ao estoque.</p></div>
+  <header><div><h3 id="seletorCompraTitulo">Nova compra</h3><p>Escolha um produto para repor ou cadastre um novo.</p></div>
     <button class="btn-ghost" type="button" onclick="document.getElementById('seletorCompraEstoque').close()" aria-label="Fechar">×</button></header>
   <label class="input-group"><span class="input-label">Buscar produto</span>
     <input class="input" id="buscaCompraEstoque" type="search" placeholder="Nome, categoria ou código de barras" oninput="renderSeletorCompraEstoque()"></label>
   <p class="forn-status" id="statusSeletorCompra" role="status"></p>
   <div id="listaSeletorCompra" class="seletor-compra-lista"></div>
+  <footer><button type="button" class="btn-ghost" onclick="document.getElementById('seletorCompraEstoque').close()">Cancelar</button>
+    <button class="btn-secondary" id="seletorCompraNovo" type="button" onclick="abrirNovoProdutoCompra()"><i data-lucide="plus" width="15"></i> Novo produto</button></footer>
+</dialog>
+
+<dialog class="card forn-dialog" id="fornecedorRapidoDialog" aria-labelledby="fornecedorRapidoTitulo">
+  <form id="fornecedorRapidoForm">
+    <header><div><h3 id="fornecedorRapidoTitulo">Novo fornecedor</h3><p>Cadastre o nome agora. Complete os demais dados em Fornecedores.</p></div>
+      <button class="btn-ghost" type="button" onclick="document.getElementById('fornecedorRapidoDialog').close()" aria-label="Fechar"><i data-lucide="x" width="16"></i></button></header>
+    <label class="input-group"><span class="input-label">Nome *</span><input class="input" name="nome" required minlength="2" maxlength="120" placeholder="Ex.: Distribuidora de bebidas"></label>
+    <p class="forn-status" id="fornecedorRapidoStatus" role="status"></p>
+    <footer><button class="btn-ghost" type="button" onclick="document.getElementById('fornecedorRapidoDialog').close()">Cancelar</button><button class="btn-secondary" type="submit"><i data-lucide="save" width="15"></i> Salvar fornecedor</button></footer>
+  </form>
 </dialog>
 
 <!-- MODAL: Confirmar exclusão -->
@@ -714,9 +741,9 @@
 
 <!-- JS DA PÁGINA -->
 <script src="js/core/edge-functions.js"></script>
-<script src="js/core/fornecedores.js?v=compras"></script>
+<script src="js/core/fornecedores.js?v=compras-integradas"></script>
 <script src="js/core/categorias-catalogo.js?v=20261221-fix-catalogo"></script>
-<script src="js/produtos.js?v=gestao-compras"></script>
+<script src="js/produtos.js?v=compras-integradas"></script>
 
 </body>
 </html>

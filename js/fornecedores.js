@@ -3,30 +3,18 @@
   const $ = id => document.getElementById(id);
   const api = window.crvFornecedores;
   const { escape, dinheiro } = api;
-  const situacoes = { rascunho: "Rascunho", solicitado: "Solicitado", recebido: "Recebido", aprovado: "Aprovado", arquivado: "Arquivado" };
   const cadastros = $("fornCadastros");
-  const cotacoes = $("fornCotacoes");
   const status = $("fornStatus");
   const fornecedorDialog = $("fornecedorDialog");
-  const cotacaoDialog = $("cotacaoDialog");
   const historico = $("fornecedorHistorico");
   const detalheDialog = $("fornDetalhe");
   const fornecedorForm = $("fornecedorForm");
-  const cotacaoForm = $("cotacaoForm");
   let lista = [];
-  let orcamentos = [];
   let registro;
   let consultaHistorico;
   let geracao = 0;
   let dadosProntos = false;
-  let aba = "cadastros";
   let filtroSituacao = "todos";
-  let cotacaoEstruturada = null;
-  let cotacaoBaseComparativo = null;
-  const comparativo = $("cotacaoComparativo");
-  const PREFIXO_COTACAO = "CRVQ1:";
-  const valorCampo = valor => valor == null ? "" : Number(valor).toFixed(2).replace(".",",");
-  const emCentavos = valor => Math.round(Number(valor)*100);
   const chaveVisao = "crv-fornecedores-visualizacao";
   const ordem = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
   let visao = "cards";
@@ -39,9 +27,6 @@
   const normalizar = texto => String(texto ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   const digitos = texto => String(texto ?? "").replace(/\D/g, "");
   const limpaDocumento = texto => String(texto ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const opcoesSituacao = Object.entries(situacoes).map(([valor, rotulo]) => '<option value="' + valor + '">' + rotulo + "</option>").join("");
-  $("cotacaoFiltroSituacao").insertAdjacentHTML("beforeend", opcoesSituacao);
-  cotacaoForm.elements.situacao.innerHTML = opcoesSituacao;
 
   const categoriasCatalogo = window.crvCategoriasCatalogo;
   const outraCategoria = "__outra__";
@@ -105,14 +90,6 @@
       : `(${ddd}`);
   }
 
-  function mascaraValor(valor) {
-    const texto = String(valor || "").replace(/[^\d,]/g, "");
-    const [inteiro, ...decimal] = texto.split(",");
-    if (!texto) return "";
-    const unidade = (inteiro.replace(/^0+(?=\d)/, "").slice(0, 10) || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-    return decimal.length ? unidade + "," + decimal.join("").slice(0, 2) : unidade;
-  }
-
   function aplicarMascara(campo, formatar, caractere = /[A-Z0-9+]/gi) {
     campo.value = formatar(campo.value);
     campo.addEventListener("input", () => {
@@ -138,7 +115,6 @@
   aplicarMascara(camposForn.cpf, mascaraCpf);
   aplicarMascara(camposForn.rg, mascaraRg);
   aplicarMascara(camposForn.whatsapp, mascaraTelefone);
-  aplicarMascara(cotacaoForm.elements.valor, mascaraValor, /[0-9,]/g);
 
   function atualizarDocumento() {
     const pessoaFisica = $("fornTipoDocumento").value === "cpf";
@@ -186,7 +162,6 @@
     categoriasPersonalizadas = personalizadas.value || [];
     if (produtos.status === "rejected" || personalizadas.status === "rejected") empresaCatalogo = null;
     if (fornecedorDialog.open) preencherCategoriasCadastro($("fornCampo-categoria").value);
-    if (cotacaoDialog.open) { sugerirCotacao(); preencherProdutosCotacao(); }
   }
 
   function itensDaCategoria(categoria) {
@@ -215,29 +190,12 @@
       : "Ex.: produtos fornecidos, pedido mínimo e dias de entrega.";
   }
 
-  function sugerirCotacao() {
-    const fornecedor = lista.find(item => item.id === cotacaoForm.elements.fornecedor_id.value);
-    const itens = itensDaCategoria(fornecedor?.categoria);
-    cotacaoForm.elements.titulo.placeholder = fornecedor?.categoria
-      ? `Ex.: Reposição de ${rotuloCategoria(fornecedor.categoria).toLowerCase()}`
-      : "Ex.: Reposição de estoque";
-    cotacaoForm.elements.itens.placeholder = itens.length
-      ? `Ex.: 24 un. de ${itens[0]}${itens[1] ? "\n12 un. de " + itens[1] : ""}`
-      : "Ex.: 24 unidades de um produto e 12 unidades de outro";
-  }
-
   $("fornTipoDocumento").addEventListener("change", atualizarDocumento);
   $("fornCampo-categoria").addEventListener("change", () => {
     atualizarCategoria();
     if (!$("fornCategoriaOutra").disabled) $("fornCategoriaOutra").focus();
   });
   $("fornCategoriaOutra").addEventListener("input", atualizarCategoria);
-  cotacaoForm.elements.fornecedor_id.addEventListener("change", sugerirCotacao);
-
-  function opcoesFornecedor(registros) {
-    return registros.map(item => '<option value="' + escape(item.id) + '">' + escape(item.nome) +
-      (item.ativo ? "" : " (inativo)") + "</option>").join("");
-  }
 
   function icone(nome) {
     return `<i data-lucide="${nome}" width="15" height="15" aria-hidden="true"></i>`;
@@ -248,20 +206,17 @@
     return `aria-label="${rotulo}" title="${rotulo}"`;
   }
 
-  function vinculosContato(item, mensagem = "", nome = item.nome) {
+  function vinculosContato(item) {
+    const nome = item.nome;
     let telefone = digitos(item.whatsapp);
     if (!String(item.whatsapp || "").trim().startsWith("+") && [10, 11].includes(telefone.length)) telefone = "55" + telefone;
-    const texto = mensagem ? "?text=" + encodeURIComponent(mensagem) : "";
     const whatsapp = /^[1-9]\d{9,14}$/.test(telefone)
       ? `<a class="produto-btn" ${rotuloAcao("WhatsApp", nome)} target="_blank" rel="noopener noreferrer"
-          href="https://wa.me/${telefone}${texto}">${icone("message-circle")}</a>`
-      : "";
-    const corpoEmail = mensagem
-      ? "?subject=" + encodeURIComponent("Solicitação de cotação") + "&amp;body=" + encodeURIComponent(mensagem)
+          href="https://wa.me/${telefone}">${icone("message-circle")}</a>`
       : "";
     const email = /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(item.email || "")
       ? `<a class="produto-btn" ${rotuloAcao("E-mail", nome)}
-          href="mailto:${encodeURIComponent(item.email).replace("%40", "@")}${corpoEmail}">${icone("mail")}</a>`
+          href="mailto:${encodeURIComponent(item.email).replace("%40", "@")}">${icone("mail")}</a>`
       : "";
     return whatsapp + email;
   }
@@ -275,7 +230,7 @@
     return `<article class="produto-card forn-card">
       <div><div class="produto-badges">
         <span class="produto-tipo-badge">${icone(imagem)} ${tipo}</span>
-        ${categoria ? `<span class="produto-categoria" title="${escape(categoria)}">${escape(categoria)}</span>` : ""}
+        <span class="produto-categoria" title="${escape(categoria || "Sem categoria")}">${escape(categoria || "Sem categoria")}</span>
       </div></div>
       <div class="produto-nome" title="${escape(nome)}">${escape(nome)}</div>
       ${corpo}
@@ -332,14 +287,12 @@
         || (numero.length >= 3 && digitos(item.whatsapp).includes(numero));
     }).sort((a, b) => direcao * ordem.compare(a.nome, b.nome));
 
-    const podeCriar = api.pode("criar");
     const podeEditar = api.pode("editar");
     const linhas = visiveis.map(item => {
       const categoria = rotuloCategoria(item.categoria);
       const telefone = mascaraTelefone(item.whatsapp);
       const acoes = botao("ver", item, "Ver fornecedor", "eye") +
         botao("historico", item, "Histórico de compras", "history") +
-        (item.ativo && podeCriar ? botao("cotar", item, "Nova cotação", "clipboard-plus") : "") +
         (podeEditar ? botao("editar", item, "Editar fornecedor", "pencil") : "");
       if (visao === "lista") {
         const contato = item.contato ? `<strong>${escape(item.contato)}</strong>` : "";
@@ -357,235 +310,6 @@
     renderLista($("fornecedoresLista"), [
       ["Fornecedor", "col-item"], ["Contato", "forn-col-contato"], ["Situação", "forn-col-situacao"], ["Ações", "col-acoes"]
     ], linhas, lista.length ? "Nenhum fornecedor corresponde aos filtros." : "Nenhum fornecedor cadastrado.", "Lista de fornecedores", "truck");
-    window.lucide?.createIcons();
-  }
-
-  // Usa o campo de itens já persistido pela RPC existente; cotações antigas continuam legíveis.
-  function lerCotacao(item) {
-    if (!String(item?.itens || "").startsWith(PREFIXO_COTACAO)) return null;
-    try {
-      const q = JSON.parse(item.itens.slice(PREFIXO_COTACAO.length));
-      if (typeof q.g !== "string" || !Array.isArray(q.i) || !q.i.length ||
-          q.i.some(i => !Array.isArray(i) || typeof i[0]!=="string" || typeof i[1]!=="string" || !Number.isInteger(i[2]) || i[2]<=0 || !(i[3]===null || Number.isFinite(i[3]) && i[3]>=0))) return null;
-      if (![q.f,q.d].every(v=>Number.isFinite(v)&&v>=0)) return null;
-      return q;
-    } catch { return null; }
-  }
-  function mesmaCesta(a,b) {
-    const chave = q => JSON.stringify(q.i.map(i=>[i[0],i[2]]).sort((x,y)=>x[0].localeCompare(y[0])));
-    return a && b && a.g === b.g && chave(a) === chave(b);
-  }
-  function totalCotacao(q) {
-    if (!q?.i.length || q.i.some(i=>i[3]===null || !Number.isFinite(i[3]) || i[3]<0)) return null;
-    return q.i.reduce((t,i)=>t+emCentavos(i[3])*i[2],0)+emCentavos(q.f)-emCentavos(q.d);
-  }
-  function propostaComparavel(p) {
-    const total=totalCotacao(lerCotacao(p));
-    return ["recebido","aprovado"].includes(p.situacao) &&
-      (!p.validade || p.validade>=api.dataLocal.format(new Date())) &&
-      Number.isSafeInteger(total) && total>=0;
-  }
-  function propostasDaCotacao(item) {
-    const q = lerCotacao(item);
-    return q ? orcamentos.filter(p=>mesmaCesta(q,lerCotacao(p))) : [];
-  }
-  function textoItens(item) {
-    const q = lerCotacao(item);
-    return q ? q.i.map(i=>`${i[2]} × ${i[1]}${i[3]==null?"":" · "+dinheiro(i[3])+"/un."}`).join("\n") : item.itens;
-  }
-  function preencherProdutosCotacao() {
-    const busca = normalizar($("cotacaoBuscaProduto").value);
-    const sel = $("cotacaoProduto");
-    const anterior = sel.value;
-    sel.replaceChildren(new Option("Selecione um produto",""));
-    produtosCatalogo.filter(p=>p.ativo && p.controla_estoque && [p.nome,p.codigo,p.codigo_barras].some(v=>normalizar(v).includes(busca))).slice(0,100)
-      .forEach(p=>sel.add(new Option(p.nome+" · "+(p.codigo_barras||p.codigo||"Sem código"),p.id)));
-    if ([...sel.options].some(o=>o.value===anterior)) sel.value=anterior;
-  }
-  function renderItensCotacao() {
-    const q = cotacaoEstruturada;
-    if (!q) return;
-    $("cotacaoAdicionarItens").hidden = q.bloqueado;
-    $("cotacaoItensLista").innerHTML = q.i.length ? q.i.map((i,n)=>`<div class="cotacao-item-row" data-index="${n}">
-      <strong>${escape(i[1])}</strong>
-      <label class="input-group"><span class="input-label">Qtd.</span><input class="input" type="number" min="1" max="999999" step="1" data-qtd value="${i[2]}" ${q.bloqueado?"readonly":""}></label>
-      <label class="input-group"><span class="input-label">Preço un. (R$)</span><input class="input" inputmode="decimal" data-preco value="${escape(valorCampo(i[3]))}" placeholder="Aguardando"></label>
-      <span data-subtotal>${i[3]==null?"—":dinheiro(i[2]*i[3])}</span>
-      ${q.bloqueado?"":'<button class="btn-ghost" type="button" data-remover aria-label="Remover produto">×</button>'}
-    </div>`).join(""):'<p class="forn-status">Adicione os produtos que deseja cotar.</p>';
-    atualizarTotalCotacao();
-  }
-  function lerFormularioCotacao() {
-    if (!cotacaoEstruturada) return null;
-    const q = cotacaoEstruturada;
-    const linhas = [...$("cotacaoItensLista").querySelectorAll("[data-index]")];
-    q.i = q.i.map((i,n)=>{
-      const linha = linhas[n];
-      const qtd = Number(linha.querySelector("[data-qtd]").value), preco = api.campoValor(linha.querySelector("[data-preco]").value);
-      return [i[0],i[1],qtd,preco];
-    });
-    q.f = api.campoValor($("cotacaoFrete").value) ?? 0;
-    q.d = api.campoValor($("cotacaoDesconto").value) ?? 0;
-    q.e = $("cotacaoEntrega").value.trim();
-    q.p = $("cotacaoPagamento").value.trim();
-    return q;
-  }
-  function atualizarTotalCotacao() {
-    const q = lerFormularioCotacao();
-    if (!q) return;
-    const total = totalCotacao(q);
-    $("cotacaoTotalCalculado").textContent = total==null || !Number.isFinite(total) || total<0 ? "—" : dinheiro(total/100);
-    cotacaoForm.elements.valor.value = total==null || !Number.isFinite(total) || total<0 ? "" : valorCampo(total/100);
-    $("cotacaoItensLista").querySelectorAll("[data-index]").forEach((linha,n)=>{
-      const i=q.i[n]; linha.querySelector("[data-subtotal]").textContent=Number.isFinite(i[3]) && Number.isInteger(i[2]) && i[2]>0 ? dinheiro(i[2]*i[3]) : "—";
-    });
-  }
-  function iniciarCotacaoEstruturada(item, base) {
-    const q = lerCotacao(item);
-    const legado = Boolean(item && !q);
-    $("cotacaoEstruturada").hidden = legado;
-    $("cotacaoLegadoItens").hidden = $("cotacaoLegadoValor").hidden = !legado;
-    cotacaoForm.elements.itens.required = legado;
-    cotacaoForm.elements.titulo.readOnly = Boolean(base || q);
-    cotacaoEstruturada = legado ? null : q ? {...q, bloqueado:true} : base ?
-      {g:base.g,i:base.i.map(i=>[i[0],i[1],i[2],null]),f:0,d:0,e:"",p:"",bloqueado:true} :
-      {g:crypto.randomUUID(),i:[],f:0,d:0,e:"",p:"",bloqueado:false};
-    if (legado) return;
-    $("cotacaoBuscaProduto").value="";
-    preencherProdutosCotacao();
-    $("cotacaoFrete").value=valorCampo(cotacaoEstruturada.f);
-    $("cotacaoDesconto").value=valorCampo(cotacaoEstruturada.d);
-    $("cotacaoEntrega").value=cotacaoEstruturada.e||"";
-    $("cotacaoPagamento").value=cotacaoEstruturada.p||"";
-    renderItensCotacao();
-  }
-  $("cotacaoBuscaProduto").addEventListener("input",preencherProdutosCotacao);
-  $("cotacaoAddItem").addEventListener("click",()=>{
-    const q=lerFormularioCotacao();
-    const p=produtosCatalogo.find(p=>p.id===$("cotacaoProduto").value);
-    if (!q || q.bloqueado || !p || q.i.some(i=>i[0]===p.id)) return;
-    q.i.push([p.id,p.nome,1,null]);
-    renderItensCotacao();
-  });
-  $("cotacaoItensLista").addEventListener("input",atualizarTotalCotacao);
-  $("cotacaoItensLista").addEventListener("click",event=>{
-    const b=event.target.closest("[data-remover]");
-    const q=lerFormularioCotacao();
-    if (!b || !q || q.bloqueado) return;
-    q.i.splice(Number(b.closest("[data-index]").dataset.index),1);renderItensCotacao();
-  });
-  ["cotacaoFrete","cotacaoDesconto"].forEach(id=>$(id).addEventListener("input",atualizarTotalCotacao));
-
-  function adicionarProposta(item) {
-    const base = lerCotacao(item);
-    if (!base || !api.pode("criar")) return;
-    const usados = new Set(propostasDaCotacao(item).map(p=>p.fornecedor_id));
-    const disponiveis = lista.filter(f=>f.ativo && !usados.has(f.id));
-    if (!disponiveis.length) { status.textContent="Não há outro fornecedor ativo disponível para esta cotação."; return; }
-    if (comparativo.open) comparativo.close();
-    abrir(cotacaoForm,null,"",item);
-  }
-  function abrirComparativo(item) {
-    const base = lerCotacao(item);
-    if (!base || !api.pode()) return;
-    cotacaoBaseComparativo=item;
-    const propostas=propostasDaCotacao(item);
-    const elegiveis=propostas.filter(propostaComparavel);
-    const menor=elegiveis.length?Math.min(...elegiveis.map(p=>totalCotacao(lerCotacao(p)))):null;
-    const maior=elegiveis.length?Math.max(...elegiveis.map(p=>totalCotacao(lerCotacao(p)))):null;
-    const fornecedor=p=>lista.find(f=>f.id===p.fornecedor_id)?.nome||"Fornecedor";
-    $("cotacaoComparativoTitulo").textContent=item.titulo;
-    $("cotacaoComparativoSub").textContent=`${base.i.length} produto(s) · ${propostas.length} proposta(s)`+(elegiveis.length>1?` · Diferença entre maior e menor: ${dinheiro((maior-menor)/100)}`:"");
-    const tabela=`<div class="forn-tabela cotacao-comparativo-scroll"><table><thead><tr><th>Produto / condição</th>${propostas.map(p=>`<th>${escape(fornecedor(p))}</th>`).join("")}</tr></thead><tbody>
-      ${base.i.map(i=>{
-        const precos=elegiveis.map(p=>lerCotacao(p).i.find(r=>r[0]===i[0])?.[3]).filter(v=>v!=null);
-        const baixo=precos.length?Math.min(...precos):null;
-        return `<tr><th>${escape(i[1])}<br><small>${i[2]} un.</small></th>${propostas.map(p=>{
-          const r=lerCotacao(p).i.find(r=>r[0]===i[0]);
-          return `<td>${r[3]==null?"—":dinheiro(r[3])+"/un."+" · "+dinheiro(r[3]*r[2])}${precos.length>1 && r[3]===baixo && elegiveis.includes(p)?'<small class="cotacao-melhor">Menor unitário</small>':""}</td>`;
-        }).join("")}</tr>`;
-      }).join("")}
-      ${[["Frete",q=>dinheiro(q.f)],["Desconto",q=>dinheiro(q.d)],["Pagamento",q=>q.p||"—"],["Entrega",q=>q.e||"—"]].map(([nome,fn])=>`<tr><th>${nome}</th>${propostas.map(p=>`<td>${escape(fn(lerCotacao(p)))}</td>`).join("")}</tr>`).join("")}
-      <tr><th>Total final</th>${propostas.map(p=>{const total=totalCotacao(lerCotacao(p));return `<td><strong>${total==null?"—":dinheiro(total/100)}</strong>${elegiveis.length>1 && elegiveis.includes(p)&&total===menor?'<small class="cotacao-melhor">Menor total</small>':""}</td>`;}).join("")}</tr>
-      <tr><th>Situação / validade</th>${propostas.map(p=>`<td>${escape(situacoes[p.situacao]||p.situacao)}<br><small>${escape(p.validade?.split("-").reverse().join("/")||"Sem validade")}</small></td>`).join("")}</tr>
-      <tr><th>Condições adicionais</th>${propostas.map(p=>`<td>${escape(p.condicoes||"—")}</td>`).join("")}</tr>
-      <tr><th>Solicitar cotação</th>${propostas.map(p=>{
-        const contato=lista.find(f=>f.id===p.fornecedor_id);
-        const mensagem="Olá! Gostaria de cotar os seguintes produtos:\n"+base.i.map(i=>i[2]+" × "+i[1]).join("\n")+"\nInforme preço unitário, frete, desconto, prazo e condições de pagamento.";
-        return `<td>${contato?.ativo ? vinculosContato(contato,mensagem,p.titulo) || "Sem contato" : "—"}</td>`;
-      }).join("")}</tr>
-      <tr><th>Receber produtos</th>${propostas.map(p=>{
-        const q=lerCotacao(p);
-        if(p.situacao!=="aprovado" || !propostaComparavel(p) || !api.pode("editar") || !window.crvOperadorPodeEspecial?.("movimentar_estoque") || !window.crvFeatureAtiva?.("estoque_operacional")) return "<td>—</td>";
-        return `<td>${q.i.map(i=>{
-          const qs=new URLSearchParams({entradaCompra:i[0],cotacaoFornecedor:p.fornecedor_id,cotacaoQuantidade:String(i[2]),cotacaoCusto:String(i[3]),cotacaoRef:p.id});
-          return `<a class="btn-ghost cotacao-receber-link" href="produtos.html?${escape(qs.toString())}">${escape(i[1])}</a>`;
-        }).join("")}</td>`;
-      }).join("")}</tr>
-      <tr><th>Proposta</th>${propostas.map(p=>`<td>${api.pode("editar")?`<button class="btn-ghost" type="button" data-cotacao-editar="${escape(p.id)}">Editar / aprovar</button>`:"—"}</td>`).join("")}</tr>
-    </tbody></table></div><p class="forn-status">Menor preço considera somente propostas recebidas ou aprovadas, completas e não vencidas. O recebimento é confirmado em Produtos, item a item; revise o custo efetivo (incluindo frete/desconto, quando aplicável). Aprovar não movimenta estoque nem registra recebimento. Não repita itens já recebidos.</p>`;
-    $("cotacaoComparativoBody").innerHTML=tabela;
-    $("cotacaoComparativoAdicionar").hidden=!api.pode("criar") || !lista.some(f=>f.ativo&&!propostas.some(p=>p.fornecedor_id===f.id));
-    comparativo.showModal();
-    window.lucide?.createIcons();
-  }
-  $("cotacaoComparativoFechar").onclick=()=>comparativo.close();
-  $("cotacaoComparativoAdicionar").onclick=()=>cotacaoBaseComparativo&&adicionarProposta(cotacaoBaseComparativo);
-  $("cotacaoComparativoBody").addEventListener("click",e=>{
-    const id=e.target.closest("[data-cotacao-editar]")?.dataset.cotacaoEditar;
-    const p=orcamentos.find(item=>item.id===id);
-    if(!p||!api.pode("editar"))return;
-    comparativo.close();abrir(cotacaoForm,p);
-  });
-
-  function renderCotacoes() {
-    if (!dadosProntos) return;
-    const fornecedor = $("cotacaoFiltroFornecedor").value;
-    const situacao = $("cotacaoFiltroSituacao").value;
-    const busca = normalizar($("buscaCotacao").value);
-    const contatos = new Map(lista.map(item => [item.id, item]));
-    const podeEditar = api.pode("editar");
-
-    const gruposVistos = new Set();
-    const linhas = orcamentos.filter(item => {
-      if (fornecedor && item.fornecedor_id !== fornecedor) return false;
-      if (situacao && item.situacao !== situacao) return false;
-      return !busca || [item.titulo, textoItens(item), item.condicoes, contatos.get(item.fornecedor_id)?.nome]
-        .some(campo => normalizar(campo).includes(busca));
-    }).filter(item => {
-      const q=lerCotacao(item);
-      if(!q)return true;
-      if(gruposVistos.has(q.g))return false;
-      gruposVistos.add(q.g);return true;
-    }).map(item => {
-      const contato = contatos.get(item.fornecedor_id);
-      const estruturada = lerCotacao(item);
-      const propostas = estruturada ? propostasDaCotacao(item) : [];
-      const quantidadePropostas = propostas.length;
-      const fornecedorNome = estruturada ? propostas.map(p=>contatos.get(p.fornecedor_id)?.nome||"Fornecedor").join(", ") : contato?.nome || "Fornecedor";
-      const validade = estruturada ? "Por proposta" : item.validade ? item.validade.split("-").reverse().join("/") : "";
-      const comparaveis=propostas.filter(propostaComparavel);
-      const menor=comparaveis.length?Math.min(...comparaveis.map(p=>totalCotacao(lerCotacao(p))))/100:null;
-      const valor = estruturada ? (menor==null?"Aguardando preços":"Menor: "+dinheiro(menor)) : dinheiro(item.valor);
-      const estado = estruturada ? badge(propostas.some(p=>p.situacao==="aprovado")?"Aprovada":comparaveis.length+" proposta(s) válida(s)", propostas.some(p=>p.situacao==="aprovado")?"success":"info") : badge(situacoes[item.situacao], item.situacao === "aprovado" ? "success" : "info");
-      const acoes = botao("verCotacao", item, estruturada ? "Comparar propostas" : "Ver cotação", estruturada ? "chart-no-axes-combined" : "eye") +
-        (estruturada && api.pode("criar") ? botao("adicionarProposta",item,"Adicionar proposta de outro fornecedor","plus") : "") +
-        (podeEditar && !estruturada ? botao("editarCotacao", item, "Editar cotação", "pencil") : "");
-      if (visao === "lista") {
-        return `<tr>
-          <td class="produto-tabela-nome"><strong>${escape(item.titulo)}</strong><small>${escape(fornecedorNome)}${estruturada ? " · "+quantidadePropostas+" proposta(s)" : " · Registro anterior"}</small></td>
-          <td>${estado}</td><td>${escape(validade || "—")}</td>
-          <td class="produto-tabela-preco">${valor}</td>
-          <td class="col-acoes"><div class="produto-actions">${acoes}</div></td>
-        </tr>`;
-      }
-      const corpo = `<div class="produto-custo-info">${escape(fornecedorNome)}${estruturada ? " · "+quantidadePropostas+" proposta(s)" : " · Registro anterior"}</div>` +
-        (estruturada || item.valor != null ? `<div class="produto-preco">${valor}</div>` : "");
-      return card(item.titulo, "Cotação", "clipboard-list", "", corpo, estado, acoes);
-    });
-    renderLista($("cotacoesLista"), [
-      ["Cotação", "col-item"], ["Situação", "forn-col-situacao"], ["Validade", ""], ["Valor / menor total", ""], ["Ações", "col-acoes"]
-    ], linhas, orcamentos.length ? "Nenhuma cotação corresponde aos filtros." : "Nenhuma cotação cadastrada.", "Lista de cotações", "clipboard-list");
     window.lucide?.createIcons();
   }
 
@@ -609,43 +333,22 @@
     ], vinculosContato(item));
   }
 
-  function verCotacao(item) {
-    if (lerCotacao(item)) return abrirComparativo(item);
-    const contato = lista.find(f => f.id === item.fornecedor_id);
-    const mensagem = "Olá! Poderia enviar uma cotação para os itens abaixo?\n\n" + item.itens +
-      "\n\nPor favor, informe o preço, o prazo de entrega e as condições de pagamento.";
-    mostrarDetalhes(item.titulo, [
-      ["Fornecedor", contato?.nome], ["Situação", situacoes[item.situacao]],
-      ["Validade", item.validade?.split("-").reverse().join("/")], ["Valor", item.valor == null ? "" : dinheiro(item.valor)],
-      ["Itens e quantidades", item.itens], ["Condições da proposta", item.condicoes]
-    ], contato?.ativo ? vinculosContato(contato, mensagem, item.titulo) : "");
-  }
-
   function atualizarResumo() {
     const resumo = $("fornResumo");
     if (!dadosProntos) return;
     const ativos = lista.filter(item => item.ativo).length;
-    const totalCotacoes = new Set(orcamentos.map(o=>lerCotacao(o)?.g||o.id)).size;
-    resumo.textContent = aba === "cadastros"
-      ? `${lista.length} ${lista.length === 1 ? "fornecedor cadastrado" : "fornecedores cadastrados"} · ${ativos} ${ativos === 1 ? "ativo" : "ativos"}`
-      : `${totalCotacoes} ${totalCotacoes === 1 ? "cotação cadastrada" : "cotações cadastradas"} · ${orcamentos.length} proposta(s)`;
-    $("fornTotal").textContent = lista.length;
-    $("fornTotalCotacoes").textContent = totalCotacoes;
+    resumo.textContent = `${lista.length} ${lista.length === 1 ? "fornecedor cadastrado" : "fornecedores cadastrados"} · ${ativos} ${ativos === 1 ? "ativo" : "ativos"}`;
   }
 
   async function carregar() {
     const atual = ++geracao;
-    const filtroAnterior = $("cotacaoFiltroFornecedor").value;
     const categoriaAnterior = $("filtroCategoriaFornecedor").value;
     dadosProntos = false;
     $("fornResumo").textContent = "Carregando cadastros…";
-    $("fornTotal").textContent = $("fornTotalCotacoes").textContent = "—";
     lista = [];
-    orcamentos = [];
     $("fornecedoresLista").replaceChildren();
-    $("cotacoesLista").replaceChildren();
-    $("cotacaoFiltroFornecedor").length = $("filtroCategoriaFornecedor").length = 1;
-    $("novoFornecedor").disabled = $("novaCotacao").disabled = true;
+    $("filtroCategoriaFornecedor").length = 1;
+    $("novoFornecedor").disabled = true;
     if (!api.pode()) {
       $("fornResumo").textContent = "Acesso ao cadastro";
       status.textContent = "Seu perfil precisa de acesso a Produtos para consultar fornecedores.";
@@ -654,25 +357,16 @@
     status.textContent = "Carregando fornecedores…";
     carregarCatalogoFornecedor();
     try {
-      const [fornecedores, novasCotacoes] = await Promise.all([
-        api.listar(),
-        api.todas(() => window.sb.from("fornecedor_cotacoes").select("*").eq("empresa_id", api.empresa())
-          .order("criado_em", { ascending: false }).order("id", { ascending: false }))
-      ]);
+      const fornecedores = await api.listar();
       if (atual !== geracao || !api.pode()) return;
       lista = fornecedores;
-      orcamentos = novasCotacoes;
       dadosProntos = true;
       const categorias = [...new Set(lista.map(item => rotuloCategoria(item.categoria)).filter(Boolean))].sort(ordem.compare);
       categorias.forEach(categoria => $("filtroCategoriaFornecedor").add(new Option(categoria, categoria)));
       if (categorias.includes(categoriaAnterior)) $("filtroCategoriaFornecedor").value = categoriaAnterior;
-      $("cotacaoFiltroFornecedor").insertAdjacentHTML("beforeend", opcoesFornecedor(lista));
-      if (lista.some(item => item.id === filtroAnterior)) $("cotacaoFiltroFornecedor").value = filtroAnterior;
       atualizarResumo();
       renderFornecedores();
-      renderCotacoes();
       $("novoFornecedor").disabled = !api.pode("criar");
-      $("novaCotacao").disabled = !api.pode("criar") || !lista.some(item => item.ativo);
       status.textContent = "";
     } catch {
       if (atual === geracao) {
@@ -682,45 +376,24 @@
     }
   }
 
-  function abrir(form, item, fornecedorId = "", baseItem = null) {
-    const cotacao = form === cotacaoForm;
+  function abrir(form, item) {
     if (!api.pode(item ? "editar" : "criar")) return;
     registro = { id: item?.id || crypto.randomUUID(), existente: Boolean(item), form };
     form.reset();
     form.querySelector("[data-status]").textContent = "";
-    const titulo = cotacao ? $("cotacaoTitulo") : $("fornecedorTitulo");
-    titulo.textContent = cotacao
-      ? (item ? "Editar cotação" : "Nova cotação")
-      : (item ? "Editar fornecedor" : "Novo fornecedor");
-    if (!cotacao) {
-      $("fornTipoDocumento").value = item?.cpf || item?.rg ? "cpf" : "cnpj";
-      preencherCategoriasCadastro(item?.categoria);
-      atualizarDocumento();
-    } else {
-      const usados = baseItem ? new Set(propostasDaCotacao(baseItem).map(p=>p.fornecedor_id)) : new Set();
-      const fornecedores = lista.filter(f => (f.ativo && !usados.has(f.id)) || f.id === item?.fornecedor_id);
-      form.elements.fornecedor_id.disabled = false;
-      form.elements.fornecedor_id.innerHTML = '<option value="">Selecione</option>' + opcoesFornecedor(fornecedores);
-      form.elements.fornecedor_id.value = item?.fornecedor_id || fornecedorId || "";
-      if (item?.id) form.elements.fornecedor_id.disabled = true;
-    }
-
+    $("fornecedorTitulo").textContent = item ? "Editar fornecedor" : "Novo fornecedor";
+    $("fornTipoDocumento").value = item?.cpf || item?.rg ? "cpf" : "cnpj";
+    preencherCategoriasCadastro(item?.categoria);
+    atualizarDocumento();
     for (const campo of form.elements) {
       if (!campo.name || !item || !(campo.name in item)) continue;
       if (campo.type === "checkbox") campo.checked = item[campo.name];
-      else if (campo.name === "valor") campo.value = item.valor == null ? "" : Number(item.valor).toFixed(2).replace(".", ",");
       else campo.value = item[campo.name] ?? "";
     }
-    if (cotacao) {
-      if (baseItem) form.elements.titulo.value=baseItem.titulo;
-      iniciarCotacaoEstruturada(item,lerCotacao(baseItem));
-      sugerirCotacao();
-    } else {
-      camposForn.cnpj.value = mascaraCnpj(camposForn.cnpj.value);
-      camposForn.cpf.value = mascaraCpf(camposForn.cpf.value);
-      camposForn.rg.value = mascaraRg(camposForn.rg.value);
-      camposForn.whatsapp.value = mascaraTelefone(camposForn.whatsapp.value);
-    }
+    camposForn.cnpj.value = mascaraCnpj(camposForn.cnpj.value);
+    camposForn.cpf.value = mascaraCpf(camposForn.cpf.value);
+    camposForn.rg.value = mascaraRg(camposForn.rg.value);
+    camposForn.whatsapp.value = mascaraTelefone(camposForn.whatsapp.value);
     form.closest("dialog").showModal();
   }
 
@@ -730,56 +403,34 @@
     const formStatus = form.querySelector("[data-status]");
     const confirmar = form.querySelector('[type="submit"]');
     const salvo = registro;
-    const cotacao = form === cotacaoForm;
     if (salvo?.form !== form || confirmar.disabled || !api.pode(salvo.existente ? "editar" : "criar")) return;
     const dados = Object.fromEntries([...new FormData(form)].map(([chave, valor]) => [chave, valor.trim()]));
-    if (cotacao) {
-      dados.fornecedor_id = form.elements.fornecedor_id.value;
-      if (cotacaoEstruturada) {
-        const q = lerFormularioCotacao();
-        if (!q.i.length || q.i.some(i=>!Number.isInteger(i[2])||i[2]<1||i[2]>999999||Number.isNaN(i[3])) || !Number.isFinite(q.f) || !Number.isFinite(q.d)) {
-          formStatus.textContent="Adicione produtos e informe quantidades inteiras e preços válidos (ex.: 12,50).";return;
-        }
-        const total=totalCotacao(q);
-        if (total!=null && (!Number.isSafeInteger(total)||total<0||total>999999999999)) {formStatus.textContent="Confira o valor total e o desconto.";return;}
-        if (["recebido","aprovado"].includes(dados.situacao) && total==null) {formStatus.textContent="Informe todos os preços para marcar como recebida ou aprovada.";return;}
-        const {g,i,f,d,e,p}=q;
-        dados.itens=PREFIXO_COTACAO+JSON.stringify({g,i,f,d,e,p});
-        if (dados.itens.length>1000) {formStatus.textContent="Esta proposta excede o limite de itens do cadastro atual. Divida a cotação em grupos menores.";return;}
-        dados.valor=total==null?null:total/100;
-      } else dados.valor = api.campoValor(dados.valor);
-      if (Number.isNaN(dados.valor)) {
-        formStatus.textContent = "Informe o valor no formato 150,00.";
-        return;
-      }
-    } else {
-      dados.ativo = form.elements.ativo.checked;
-      dados.categoria = categoriaDoFormulario();
-      dados.cnpj = limpaDocumento(dados.cnpj);
-      dados.cpf = digitos(dados.cpf);
-      dados.rg = limpaDocumento(dados.rg);
-      dados.whatsapp = normalizarTelefone(dados.whatsapp);
+    dados.ativo = form.elements.ativo.checked;
+    dados.categoria = categoriaDoFormulario();
+    dados.cnpj = limpaDocumento(dados.cnpj);
+    dados.cpf = digitos(dados.cpf);
+    dados.rg = limpaDocumento(dados.rg);
+    dados.whatsapp = normalizarTelefone(dados.whatsapp);
 
-      if (dados.cnpj && !/^[A-Z0-9]{12}[0-9]{2}$/.test(dados.cnpj)) {
-        formStatus.textContent = "Informe um CNPJ de 14 posições com os dois últimos caracteres numéricos.";
-        camposForn.cnpj.focus();
-        return;
-      }
-      if (dados.cpf && dados.cpf.length !== 11) {
-        formStatus.textContent = "Informe os 11 dígitos do CPF.";
-        camposForn.cpf.focus();
-        return;
-      }
-      if (dados.rg && dados.rg.length < 3) {
-        formStatus.textContent = "Confira o número do RG.";
-        camposForn.rg.focus();
-        return;
-      }
-      if (dados.whatsapp && !/^(?:[0-9]{10,11}|\+[1-9][0-9]{9,14})$/.test(dados.whatsapp)) {
-        formStatus.textContent = "Informe o número com DDD, ou inclua + e o código do país.";
-        camposForn.whatsapp.focus();
-        return;
-      }
+    if (dados.cnpj && !/^[A-Z0-9]{12}[0-9]{2}$/.test(dados.cnpj)) {
+      formStatus.textContent = "Informe um CNPJ de 14 posições com os dois últimos caracteres numéricos.";
+      camposForn.cnpj.focus();
+      return;
+    }
+    if (dados.cpf && dados.cpf.length !== 11) {
+      formStatus.textContent = "Informe os 11 dígitos do CPF.";
+      camposForn.cpf.focus();
+      return;
+    }
+    if (dados.rg && dados.rg.length < 3) {
+      formStatus.textContent = "Confira o número do RG.";
+      camposForn.rg.focus();
+      return;
+    }
+    if (dados.whatsapp && !/^(?:[0-9]{10,11}|\+[1-9][0-9]{9,14})$/.test(dados.whatsapp)) {
+      formStatus.textContent = "Informe o número com DDD, ou inclua + e o código do país.";
+      camposForn.whatsapp.focus();
+      return;
     }
 
     confirmar.disabled = true;
@@ -788,14 +439,12 @@
       const parametros = {
         p_id: salvo.id, p_dados: dados, p_operador_id: api.operador(), p_edicao: salvo.existente
       };
-      const { error } = cotacao
-        ? await window.sb.rpc("crv_salvar_fornecedor", { ...parametros, p_tipo: "cotacao" })
-        : await window.sb.rpc("crv_salvar_cadastro_fornecedor", parametros);
+      const { error } = await window.sb.rpc("crv_salvar_cadastro_fornecedor", parametros);
       if (error) throw error;
       if (registro === salvo) {
         form.closest("dialog").close();
         await carregar();
-        if (!status.textContent) status.textContent = cotacao ? "Cotação salva." : "Fornecedor salvo.";
+        if (!status.textContent) status.textContent = "Fornecedor salvo.";
       }
     } catch (erro) {
       if (registro === salvo) formStatus.textContent = erro.code === "42501"
@@ -849,20 +498,6 @@
     botao.setAttribute("aria-pressed", String(ativo));
   }
 
-  const abas = document.querySelectorAll("[data-forn-aba]");
-  abas.forEach(botaoAba => {
-    botaoAba.addEventListener("click", () => {
-      aba = botaoAba.dataset.fornAba;
-      cotacoes.hidden = aba !== "cotacoes";
-      cadastros.hidden = aba !== "cadastros";
-      document.querySelectorAll("[data-forn-acao-aba]").forEach(acao => {
-        acao.hidden = acao.dataset.fornAcaoAba !== aba;
-      });
-      abas.forEach(b => marcar(b, b === botaoAba));
-      atualizarResumo();
-    });
-  });
-
   const filtros = document.querySelectorAll("[data-forn-situacao]");
   filtros.forEach(botaoFiltro => {
     botaoFiltro.addEventListener("click", () => {
@@ -884,11 +519,10 @@
       }
       botoesVisao.forEach(b => marcar(b, b.dataset.fornVisao === visao));
       renderFornecedores();
-      renderCotacoes();
     });
   });
 
-  [fornecedorDialog, cotacaoDialog, historico, detalheDialog].forEach(dialogo => {
+  [fornecedorDialog, historico, detalheDialog].forEach(dialogo => {
     dialogo.querySelectorAll("[data-fechar]").forEach(b => b.addEventListener("click", () => dialogo.close()));
     dialogo.addEventListener("close", () => {
       if (dialogo.open) return;
@@ -900,7 +534,6 @@
       if (dialogo === historico) consultaHistorico = null;
       else {
         if (registro?.form === dialogo.querySelector("form")) registro = null;
-        if (dialogo === cotacaoDialog) cotacaoForm.elements.fornecedor_id.disabled = false;
       }
     });
   });
@@ -908,14 +541,9 @@
   $("buscaFornecedor").addEventListener("input", renderFornecedores);
   $("filtroCategoriaFornecedor").addEventListener("change", renderFornecedores);
   $("ordenarFornecedor").addEventListener("change", renderFornecedores);
-  $("buscaCotacao").addEventListener("input", renderCotacoes);
-  $("cotacaoFiltroFornecedor").addEventListener("change", renderCotacoes);
-  $("cotacaoFiltroSituacao").addEventListener("change", renderCotacoes);
   $("novoFornecedor").addEventListener("click", () => abrir(fornecedorForm));
-  $("novaCotacao").addEventListener("click", () => abrir(cotacaoForm));
   $("fornHistoricoMais").addEventListener("click", carregarHistorico);
   fornecedorForm.addEventListener("submit", salvar);
-  cotacaoForm.addEventListener("submit", salvar);
   $("fornecedoresLista").addEventListener("click", event => {
     const acao = event.target.closest("[data-acao]");
     const item = lista.find(f => f.id === acao?.dataset.id);
@@ -923,20 +551,11 @@
     if (acao.dataset.acao === "ver") verFornecedor(item);
     if (acao.dataset.acao === "editar") abrir(fornecedorForm, item);
     if (acao.dataset.acao === "historico") abrirHistorico(item);
-    if (acao.dataset.acao === "cotar") abrir(cotacaoForm, null, item.id);
-  });
-  $("cotacoesLista").addEventListener("click", event => {
-    const acao = event.target.closest("[data-acao]");
-    const item = orcamentos.find(c => c.id === acao?.dataset.id);
-    if (!item || !api.pode()) return;
-    if (acao.dataset.acao === "verCotacao") verCotacao(item);
-    if (acao.dataset.acao === "editarCotacao") abrir(cotacaoForm, item);
-    if (acao.dataset.acao === "adicionarProposta") adicionarProposta(item);
   });
   document.addEventListener("crv:permissoes-prontas", carregar);
   document.addEventListener("crv:operador-alterado", () => {
-    [fornecedorDialog, cotacaoDialog, historico, detalheDialog, comparativo].forEach(dialogo => { if (dialogo.open) dialogo.close(); });
-    registro = consultaHistorico = cotacaoEstruturada = cotacaoBaseComparativo = null;
+    [fornecedorDialog, historico, detalheDialog].forEach(dialogo => { if (dialogo.open) dialogo.close(); });
+    registro = consultaHistorico = null;
     empresaCatalogo = null; produtosCatalogo = [];
     carregar();
   });

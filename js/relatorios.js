@@ -1496,7 +1496,7 @@ function abrirSeletorTipoRelatorio(formato) {
     tipos.push({
       codigo: "compras",
       titulo: "Compras e fornecedores",
-      descricao: "Reposições, custo unitário e total de compras por fornecedor."
+      descricao: "Aquisições, custos por produto e totais por fornecedor."
     });
   }
 
@@ -1530,6 +1530,7 @@ function abrirSeletorTipoRelatorio(formato) {
           <label for="relatorioComprasFornecedor">Fornecedor</label>
           <select class="input" id="relatorioComprasFornecedor">
             <option value="">Todos os fornecedores</option>
+            <option value="sem_fornecedor">Sem fornecedor</option>
           </select>
           <p data-status-fornecedores role="status" hidden></p>
         </div>

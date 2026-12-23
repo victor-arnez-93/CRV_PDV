@@ -41,7 +41,8 @@ window.crvFornecedores = (() => {
     let consulta = window.sb.from("compras_fornecedor").select(
       "id, criado_em, produto_id, produto_nome, fornecedor_id, quantidade, custo_unitario, fornecedor:fornecedores(nome)"
     ).eq("empresa_id", empresaId);
-    if (fornecedor) consulta = consulta.eq("fornecedor_id", fornecedor);
+    if (fornecedor === "sem_fornecedor") consulta = consulta.is("fornecedor_id", null);
+    else if (fornecedor) consulta = consulta.eq("fornecedor_id", fornecedor);
     if (inicio) consulta = consulta.gte("criado_em", inicio + "T00:00:00-03:00");
     if (fim) {
       const diaSeguinte = new Date(fim + "T00:00:00Z");

@@ -25,7 +25,8 @@ let produtoMovimentacaoSelecionado = null;
 let movimentacaoEstoqueEmProcessamento = false;
 let requisicaoCompraEstoque = null;
 const entradaCompraSolicitada = new URLSearchParams(location.search).get("entradaCompra");
-const permissoesParaEntradaCompra = entradaCompraSolicitada ? new Promise(resolve => {
+const novaCompraSolicitada = new URLSearchParams(location.search).get("novaCompra") === "1";
+const permissoesParaEntradaCompra = (entradaCompraSolicitada || novaCompraSolicitada) ? new Promise(resolve => {
   document.addEventListener("crv:permissoes-prontas", resolve, { once: true });
 }) : null;
 let consultaFornecedorEstoque = 0;
@@ -1015,6 +1016,7 @@ function atualizarFormularioPorTipoItem({
   toggleComboProdutos();
   atualizarMotivoAjusteProduto();
   limparConsultaProdutoEan();
+  atualizarCompraInicial();
 }
 
 function atualizarMotivoAjusteProduto() {
@@ -1059,6 +1061,7 @@ function sincronizarTogglesCatalogo() {
   }
 
   rapido.disabled = !ativo.checked;
+  atualizarCompraInicial();
 }
 
 function toggleCategoriaOutros() {
@@ -1116,7 +1119,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const pronto = await aguardarContextoSistema();
 
   if (!pronto) {
-  if (entradaCompraSolicitada) {
+  if (entradaCompraSolicitada || novaCompraSolicitada) {
     abrirAlertaProduto({ titulo: "Operação online", mensagem: "Conecte-se à internet para registrar uma compra." });
   }
   logProdutos("Modo offline/cache ativado para produtos.", "warn");
@@ -1147,26 +1150,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     lucide.createIcons();
   }
 
-  if (entradaCompraSolicitada) {
+  if (entradaCompraSolicitada || novaCompraSolicitada) {
     await permissoesParaEntradaCompra;
-    if (!window.crvOperadorPodeModulo("produtos", "editar") || !featureProdutosAtiva("estoque_operacional")) {
+    if (!podeRegistrarCompraEstoque()) {
       abrirAlertaProduto({ titulo: "Entrada indisponível", mensagem: "Este perfil ou segmento não pode registrar compras pelo estoque." });
       return;
     }
-    await abrirModalMovimentacaoEstoque(entradaCompraSolicitada, true);
-    const params=new URLSearchParams(location.search);
-    if (produtoMovimentacaoSelecionado?.id===entradaCompraSolicitada && params.has("cotacaoRef")) {
-      const qtd=Number(params.get("cotacaoQuantidade")), custo=Number(params.get("cotacaoCusto"));
-      if (Number.isSafeInteger(qtd) && qtd>0 && Number.isFinite(custo) && custo>=0 && custo<=9999999999.99) {
-        document.getElementById("movEstoqueQuantidade").value=qtd;
-        document.getElementById("movEstoqueCustoCompra").value=custo.toFixed(2).replace(".",",");
-        document.getElementById("movEstoqueMotivo").value="Reposição de cotação aprovada";
-        atualizarPrevisaoCompraEstoque();
-        await carregarFornecedoresMovimentacao(params.get("cotacaoFornecedor"));
-        // Retira os parâmetros da URL para evitar reabrir o recebimento num refresh.
-        history.replaceState(null,"",location.pathname);
-      }
-    }
+    if (novaCompraSolicitada) abrirSeletorCompraEstoque();
+    else await abrirModalMovimentacaoEstoque(entradaCompraSolicitada, true);
+    history.replaceState(null, "", location.pathname);
   }
 });
 
@@ -1177,6 +1169,8 @@ document.addEventListener("crv:config-pronta", () => {
 
 document.addEventListener("crv:operador-alterado", () => {
   document.getElementById("seletorCompraEstoque")?.close();
+  document.getElementById("fornecedorRapidoDialog")?.close();
+  fecharModal();
   fecharModalMovimentacaoEstoque();
   renderProdutos();
 });
@@ -1419,13 +1413,12 @@ async function carregarProdutos() {
 
     logProdutos("Buscando produtos do Supabase...");
 
-    const { data, error } = await sb
+    const data = await window.crvFornecedores.todas(() => sb
       .from("produtos")
       .select("*")
       .eq("empresa_id", empresaId)
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
+      .order("created_at", { ascending: false }).order("id", { ascending: false }));
+    if (obterEmpresaId() !== empresaId) return;
 
     produtos = Array.isArray(data)
       ? data.map(produto => ({
@@ -1722,12 +1715,6 @@ function renderProdutos() {
     botaoNovo.style.display = podeCriar ? "" : "none";
   }
 
-  const botaoCompra = document.getElementById("btnNovaCompraEstoque");
-  if (botaoCompra) {
-    const disponivel = podeRegistrarCompraEstoque() && tipoAbaAtivo === "produto";
-    botaoCompra.hidden = !disponivel;
-    botaoCompra.style.display = disponivel ? "inline-flex" : "none";
-  }
   const lista = getProdutosFiltrados();
 
   const itensDaAba = produtos.filter(produto => {
@@ -1912,12 +1899,12 @@ function renderProdutos() {
 // ======================================================
 // MODAL NOVO
 // ======================================================
-function abrirModalNovo() {
+function abrirModalNovo(modoCompra = false) {
   if (typeof crvOperadorPodeModulo !== "function"
       || !crvOperadorPodeModulo("produtos", "criar")) return;
   codigoConsultadoEan = "";
   const titulo = document.getElementById("modalProdutoTitulo");
-  const tipoInicial = tipoAbaAtivo === "taxa_outro"
+  const tipoInicial = modoCompra ? "produto" : tipoAbaAtivo === "taxa_outro"
     ? "taxa"
     : normalizarTipoItemCatalogo(tipoAbaAtivo);
 
@@ -1925,6 +1912,7 @@ function abrirModalNovo() {
     titulo.textContent = tiposItemCatalogo[tipoInicial].tituloNovo;
   }
 
+  resetCompraInicial();
   document.getElementById("produtoId").value = "";
   document.getElementById("produtoTipoItem").value = tipoInicial;
   document.getElementById("produtoNome").value = "";
@@ -1960,6 +1948,10 @@ function abrirModalNovo() {
     modal.style.display = "flex";
   }
 
+  if (modoCompra && podeCriarCompraInicial()) {
+    document.getElementById("compraInicialAtiva").checked = true;
+    atualizarCompraInicial();
+  }
   const focoInicial = tipoInicial === "produto" ? "produtoCodigo" : "produtoNome";
   document.getElementById(focoInicial)?.focus();
 
@@ -1991,6 +1983,7 @@ async function abrirModalEditar(id) {
   document.getElementById("modalProdutoTitulo").textContent =
     tiposItemCatalogo[tipoItem].tituloEditar;
 
+  resetCompraInicial();
   document.getElementById("produtoId").value = produto.id;
   document.getElementById("produtoTipoItem").value = tipoItem;
   document.getElementById("produtoNome").value = produto.nome;
@@ -2042,6 +2035,7 @@ async function duplicarProduto(id) {
   document.getElementById("modalProdutoTitulo").textContent =
     tiposItemCatalogo[tipoItem].tituloDuplicar;
 
+  resetCompraInicial();
   document.getElementById("produtoId").value = "";
   document.getElementById("produtoTipoItem").value = tipoItem;
 
@@ -2101,6 +2095,7 @@ function toggleComboProdutos() {
   const wrap = document.getElementById("comboProdutosWrap");
 
   if (!categoria || !wrap) return;
+  atualizarCompraInicial();
 
   if (tipoItem === "produto" && categoria.value === "combos") {
     wrap.style.display = "block";
@@ -2405,6 +2400,23 @@ async function persistirProduto() {
   }
   const ativo = document.getElementById("produtoAtivo")?.checked === true;
   const produtoRapido = ativo && document.getElementById("produtoRapido")?.checked === true;
+  const compraInicial = !id && document.getElementById("compraInicialAtiva").checked;
+  const fornecedorInicial = compraInicial ? document.getElementById("compraInicialFornecedor").value : "";
+  const operadorCompraInicial = obterOperadorAtualIdProdutos();
+  const empresaCompraInicial = obterEmpresaId();
+  if (compraInicial && (!podeCriarCompraInicial() || !ativo || !controlaEstoque || tipoItem !== "produto" || categoria === "combos"
+      || !await confirmarPermissaoAtualProdutos("editar", ["movimentar_estoque"])
+      || operadorCompraInicial !== obterOperadorAtualIdProdutos())) {
+    return abrirAlertaProduto({titulo:"Compra inicial indisponível", mensagem:"A compra inicial exige produto ativo com estoque controlado e permissão de movimentação."});
+  }
+  if (compraInicial && (!Number.isSafeInteger(estoque) || estoque < 1 || estoque > 2147483647
+      || !document.getElementById("produtoPrecoCusto").value.trim() || !Number.isFinite(precoCusto))) {
+    return abrirAlertaProduto({titulo:"Dados da compra", mensagem:"Informe a quantidade adquirida e o custo unitário da compra."});
+  }
+  if (compraInicial && document.getElementById("compraInicialFornecedor").dataset.carregando === "1") {
+    return abrirAlertaProduto({titulo:"Aguarde", mensagem:"Aguarde o carregamento dos fornecedores."});
+  }
+  const idDuplicidade = id || (compraInicial ? (idCompraInicial ||= crypto.randomUUID()) : "");
 
   if (!nome) {
     await abrirAlertaProduto({
@@ -2450,7 +2462,7 @@ async function persistirProduto() {
   const nomeExistente = produtos.find(produto => {
     return (
       String(produto.nome || "").trim().toLowerCase() === nome.trim().toLowerCase() &&
-      String(produto.id) !== String(id)
+      String(produto.id) !== String(idDuplicidade)
     );
   });
 
@@ -2472,7 +2484,7 @@ async function persistirProduto() {
 
   try {
     const produtoValido = await validarProdutoDuplicadoBanco({
-      id,
+      id: idDuplicidade,
       nome,
       codigo
     });
@@ -2531,6 +2543,15 @@ async function persistirProduto() {
 
       logProdutos(`${configuracaoTipo.singular} atualizado.`, "success");
 
+    } else if (compraInicial) {
+      if (operadorCompraInicial !== obterOperadorAtualIdProdutos() || empresaCompraInicial !== obterEmpresaId() || idCompraInicial !== idDuplicidade) throw new Error("O contexto do cadastro mudou. Reabra o formulário.");
+      const { error } = await sb.rpc("crv_cadastrar_produto_com_compra", {
+        p_produto_id: idDuplicidade, p_produto: payload, p_fornecedor_id: fornecedorInicial || null,
+        p_quantidade: estoque, p_operador_id: operadorCompraInicial
+      });
+      if (error?.code === "PGRST202") throw new Error("A atualização SQL da compra inicial ainda não foi aplicada ao Supabase.");
+      if (error) throw error;
+      logProdutos("Produto criado e compra inicial registrada.", "success");
     } else {
       const { data: produtoCriado, error } = await sb
         .from("produtos")
@@ -2580,19 +2601,147 @@ function podeRegistrarCompraEstoque() {
     && featureProdutosAtiva("estoque_operacional");
 }
 
+let idCompraInicial = null;
+let consultaCompraInicial = 0;
+let fornecedorRapidoContexto = null;
+
+function podeCriarCompraInicial() {
+  return podeRegistrarCompraEstoque() && window.crvOperadorPodeModulo("produtos","criar");
+}
+
+function resetCompraInicial() {
+  idCompraInicial = null;
+  consultaCompraInicial++;
+  const campo = document.getElementById("compraInicialAtiva");
+  campo.checked = false;
+  const seletor = document.getElementById("compraInicialFornecedor");
+  seletor.replaceChildren(new Option("Sem fornecedor",""));
+  seletor.dataset.carregando = "0";
+  seletor.dataset.carregado = "0";
+  document.getElementById("compraInicialStatus").textContent = "";
+  document.getElementById("compraInicialDetalhes").hidden = true;
+}
+function atualizarCompraInicial() {
+  const grupo = document.getElementById("compraInicialGrupo");
+  const campo = document.getElementById("compraInicialAtiva");
+  const detalhes = document.getElementById("compraInicialDetalhes");
+  const disponivel = !document.getElementById("produtoId").value && podeCriarCompraInicial() &&
+    document.getElementById("produtoTipoItem").value === "produto" &&
+    document.getElementById("produtoCategoria").value !== "combos" &&
+    document.getElementById("produtoControlaEstoque").checked &&
+    document.getElementById("produtoAtivo").checked;
+  grupo.hidden = !disponivel;
+  if (!disponivel) campo.checked = false;
+  detalhes.hidden = !campo.checked;
+  const labelQtd = document.querySelector('label[for="produtoEstoque"]');
+  const labelCusto = document.querySelector('label[for="produtoPrecoCusto"]');
+  if (labelQtd) labelQtd.textContent = campo.checked ? "Quantidade adquirida *" : "Quantidade em estoque";
+  if (labelCusto) labelCusto.textContent = campo.checked ? "Preço de custo (R$) *" : "Preço de custo (R$)";
+  if (!campo.checked) return;
+  const seletor = document.getElementById("compraInicialFornecedor");
+  if (seletor.dataset.carregado !== "1" && seletor.dataset.carregando !== "1") carregarFornecedoresCompraInicial();
+  const custo = document.getElementById("produtoPrecoCusto").value;
+  const qtd = normalizarEstoque(document.getElementById("produtoEstoque").value);
+  document.getElementById("compraInicialTotal").textContent = custo.trim() && qtd ? fmt(normalizarPreco(custo)*qtd) : "—";
+}
+
+async function carregarFornecedoresCompraInicial(preferido = "") {
+  const token = ++consultaCompraInicial;
+  const seletor = document.getElementById("compraInicialFornecedor");
+  const status = document.getElementById("compraInicialStatus");
+  seletor.dataset.carregando = "1";
+  seletor.disabled = true;
+  status.textContent = "Carregando fornecedores…";
+  try {
+    const lista = await window.crvFornecedores.listar(true);
+    if (token !== consultaCompraInicial) return;
+    seletor.replaceChildren(new Option("Sem fornecedor",""), ...lista.map(f=>new Option(f.nome,f.id)));
+    seletor.value = lista.some(f=>f.id===preferido) ? preferido : "";
+    status.textContent = lista.length ? "" : "Nenhum fornecedor ativo cadastrado.";
+  } catch {
+    if (token !== consultaCompraInicial) return;
+    status.textContent = "Não foi possível consultar fornecedores. Você pode registrar sem fornecedor.";
+  } finally {
+    if (token === consultaCompraInicial) {
+      seletor.dataset.carregando = "0";
+      seletor.dataset.carregado = "1";
+      seletor.disabled = false;
+    }
+  }
+}
+
+function abrirFornecedorRapido(alvo) {
+  if (!["compraInicialFornecedor","movEstoqueFornecedor"].includes(alvo) || !window.crvFornecedores.pode("criar") || !sistemaOnline()) return;
+  const dialogo = document.getElementById("fornecedorRapidoDialog");
+  const form = document.getElementById("fornecedorRapidoForm");
+  if (form.querySelector('[type="submit"]').disabled) return;
+  fornecedorRapidoContexto = { alvo, id: crypto.randomUUID(), empresa: obterEmpresaId(), operador: obterOperadorAtualIdProdutos() };
+  form.reset();
+  document.getElementById("fornecedorRapidoStatus").textContent = "";
+  dialogo.showModal();
+  form.elements.nome.focus();
+  window.lucide?.createIcons();
+}
+
+async function salvarFornecedorRapido(event) {
+  event.preventDefault();
+  const ctx = fornecedorRapidoContexto, form = event.currentTarget;
+  const dialogo = document.getElementById("fornecedorRapidoDialog");
+  const status = document.getElementById("fornecedorRapidoStatus");
+  const botao = form.querySelector('[type="submit"]');
+  const nome = form.elements.nome.value.trim();
+  const atual = () => fornecedorRapidoContexto === ctx && dialogo.open &&
+    ctx.empresa === obterEmpresaId() && ctx.operador === obterOperadorAtualIdProdutos();
+  if (!ctx || !atual() || botao.disabled) return;
+  if (nome.length < 2) {status.textContent = "Informe o nome do fornecedor."; return;}
+  botao.disabled = true;
+  status.textContent = "Salvando…";
+  try {
+    if (!await confirmarPermissaoAtualProdutos("criar") || !atual()) throw new Error("Acesso não permitido.");
+    const lista = await window.crvFornecedores.listar();
+    if (!atual()) return;
+    const existente = lista.find(f=>f.nome.trim().toLocaleLowerCase("pt-BR") === nome.toLocaleLowerCase("pt-BR"));
+    if (existente && !existente.ativo) throw new Error("Este fornecedor está inativo. Reative-o no cadastro de Fornecedores.");
+    let id = existente?.id;
+    if (!id) {
+      id = ctx.id;
+      const {error} = await sb.rpc("crv_salvar_cadastro_fornecedor", {
+        p_id:id,p_operador_id:ctx.operador,p_edicao:false,
+        p_dados:{nome,categoria:"",cnpj:"",cpf:"",rg:"",contato:"",whatsapp:"",email:"",observacoes:"",ativo:true}
+      });
+      if (error) throw error;
+    }
+    if (!atual()) return;
+    dialogo.close();
+    if (ctx.alvo === "compraInicialFornecedor") await carregarFornecedoresCompraInicial(id);
+    else await carregarFornecedoresMovimentacao(id);
+  } catch (erro) {
+    if (atual()) status.textContent = erro.message || "Não foi possível salvar o fornecedor.";
+  } finally {botao.disabled = false;}
+}
+
 function abrirSeletorCompraEstoque() {
   if (!podeRegistrarCompraEstoque()) return;
   if (!sistemaOnline()) return abrirAlertaProduto({titulo:"Operação online", mensagem:"Conecte-se para registrar compras."});
   document.getElementById("buscaCompraEstoque").value = "";
+  document.getElementById("seletorCompraNovo").hidden = !podeCriarCompraInicial();
   renderSeletorCompraEstoque();
   document.getElementById("seletorCompraEstoque").showModal();
   document.getElementById("buscaCompraEstoque").focus();
 }
 
+function abrirNovoProdutoCompra() {
+  if (!podeCriarCompraInicial()) return;
+  const busca = document.getElementById("buscaCompraEstoque").value.trim();
+  document.getElementById("seletorCompraEstoque").close();
+  abrirModalNovo(true);
+  if (/^(?:\d{8}|\d{12,14})$/.test(busca)) document.getElementById("produtoCodigo").value = busca;
+}
+
 function renderSeletorCompraEstoque() {
   const normalizar = v => String(v ?? "").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().trim();
   const busca = normalizar(document.getElementById("buscaCompraEstoque").value);
-  const encontrados = produtos.filter(p => p.ativo && itemControlaEstoque(p) && [p.nome,p.codigo_barras,p.codigo,p.categoria].some(v => normalizar(v).includes(busca)));
+  const encontrados = produtos.filter(p => p.ativo && itemControlaEstoque(p) && obterTipoItemProduto(p) === "produto" && [p.nome,p.codigo_barras,p.codigo,p.categoria].some(v => normalizar(v).includes(busca))).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
   const lista = document.getElementById("listaSeletorCompra");
   lista.replaceChildren();
   document.getElementById("statusSeletorCompra").textContent = encontrados.length ? `${encontrados.length} produto(s)${encontrados.length > 100 ? " · refine a busca para ver os demais" : ""}` : "Nenhum produto ativo com estoque controlado.";
@@ -2660,6 +2809,7 @@ async function abrirModalMovimentacaoEstoque(id, modoCompra = false) {
   document.getElementById("movEstoqueAcao").textContent = modoCompra ? "Registrar compra" : "Registrar movimentação";
   document.getElementById("movEstoqueVoltarCompras").hidden = !modoCompra;
   document.getElementById("movEstoqueCustoCompra").value = "";
+  document.getElementById("movEstoqueNovoFornecedor").hidden = !window.crvFornecedores.pode("criar");
   carregarFornecedoresMovimentacao();
 
   document.getElementById("movEstoqueProdutoId").value = produto.id;
@@ -2870,6 +3020,7 @@ async function carregarFornecedoresMovimentacao(preferido = "") {
   const mensagem = document.getElementById("movEstoqueCompraStatus");
   seletor.replaceChildren(new Option("Sem fornecedor", ""));
   seletor.disabled = true;
+  seletor.dataset.carregando = "1";
   mensagem.textContent = "Carregando fornecedores…";
   const ultimaCompra = document.getElementById("movEstoqueUltimaCompra");
   ultimaCompra.textContent = "";
@@ -2879,8 +3030,9 @@ async function carregarFornecedoresMovimentacao(preferido = "") {
     if (consulta !== consultaFornecedorEstoque) return;
     fornecedores.forEach(item => seletor.add(new Option(item.nome, item.id)));
     seletor.disabled = false;
+    seletor.dataset.carregando = "0";
     if (preferido && fornecedores.some(f=>f.id===preferido)) seletor.value=preferido;
-    mensagem.textContent = preferido && !seletor.value ? "Fornecedor da proposta indisponível. Confira antes de registrar." : fornecedores.length ? "" : "Cadastre um fornecedor em Cadastros → Fornecedores.";
+    mensagem.textContent = preferido && !seletor.value ? "Fornecedor indisponível. Confira antes de registrar." : fornecedores.length ? "" : "Nenhum fornecedor ativo cadastrado.";
     if (produtoId) {
       const {data,error}=await window.crvFornecedores.consultaCompras().eq("produto_id",produtoId)
         .not("custo_unitario","is",null).limit(1);
@@ -2890,8 +3042,10 @@ async function carregarFornecedoresMovimentacao(preferido = "") {
       }
     }
   } catch {
-    if (consulta === consultaFornecedorEstoque) mensagem.textContent =
-      "Fornecedores indisponíveis. Você ainda pode movimentar o estoque sem fornecedor.";
+    if (consulta === consultaFornecedorEstoque) {
+      seletor.dataset.carregando = "0";
+      mensagem.textContent = "Fornecedores indisponíveis. Você ainda pode movimentar o estoque sem fornecedor.";
+    }
   }
 }
 
@@ -2966,6 +3120,7 @@ async function salvarMovimentacaoEstoqueProduto() {
   const custo = tipo === "compra"
     ? window.crvFornecedores.campoValor(document.getElementById("movEstoqueCustoCompra").value) : null;
   const operador = obterOperadorAtualIdProdutos();
+  if (tipo === "compra" && document.getElementById("movEstoqueFornecedor").dataset.carregando === "1") return abrirAlertaProduto({titulo:"Aguarde", mensagem:"Aguarde o carregamento dos fornecedores."});
 
   movimentacaoEstoqueEmProcessamento = true;
   botao.disabled = true;
@@ -3172,6 +3327,7 @@ function fecharModal() {
   }
 
   produtoEstoqueOriginal = null;
+  resetCompraInicial();
 }
 
 // ======================================================
@@ -3479,6 +3635,9 @@ async function consultarProdutoEan() {
 function setupMascarasProdutos() {
   aplicarMascaraMoedaInput(document.getElementById("produtoPreco"));
   aplicarMascaraMoedaInput(document.getElementById("produtoPrecoCusto"));
+  ["produtoPrecoCusto","produtoEstoque"].forEach(id=>document.getElementById(id).addEventListener("input", atualizarCompraInicial));
+  document.getElementById("compraInicialAtiva").addEventListener("change", atualizarCompraInicial);
+  document.getElementById("fornecedorRapidoForm").addEventListener("submit", salvarFornecedorRapido);
   aplicarMascaraEstoqueInput(document.getElementById("produtoEstoque"));
   aplicarMascaraEstoqueInput(document.getElementById("produtoEstoqueMinimo"));
   aplicarMascaraEstoqueInput(document.getElementById("movEstoqueQuantidade"));
