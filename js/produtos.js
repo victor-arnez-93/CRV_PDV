@@ -945,6 +945,28 @@ function atualizarCabecalhoCatalogo() {
   }
 }
 
+function ajustarAbasCatalogo(salvar=false) {
+  const empresa = obterEmpresaId();
+  if (!empresa) return;
+  const chave = "crv-pdv-abas-"+empresa;
+  const servicos = document.getElementById("mostrarServicos");
+  const taxas = document.getElementById("mostrarTaxas");
+  try {
+    if (salvar) localStorage.setItem(chave,JSON.stringify([servicos.checked,taxas.checked]));
+    else {
+      const escolhas = JSON.parse(localStorage.getItem(chave)||"[]");
+      servicos.checked = escolhas[0] !== false;
+      taxas.checked = escolhas[1] !== false;
+    }
+  } catch { if (!salvar) servicos.checked=taxas.checked=true; }
+  const barra = document.querySelector(".catalogo-tabs");
+  const botao = tipo=>barra.querySelector('[data-tipo-catalogo="'+tipo+'"]');
+  botao("servico").hidden=!servicos.checked;
+  botao("taxa_outro").hidden=!taxas.checked;
+  barra.style.setProperty("--abas",String(1+Number(servicos.checked)+Number(taxas.checked)));
+  if (botao(tipoAbaAtivo)?.hidden) setTipoCatalogo(botao("produto"),"produto");
+}
+
 function setTipoCatalogo(botao, tipo) {
   tipoAbaAtivo = tipo === "taxa_outro"
     ? "taxa_outro"
@@ -1087,7 +1109,19 @@ function sincronizarTogglesCatalogo() {
   atualizarCompraInicial();
 }
 
+function medirCategoriaSelecionada() {
+  const campo=document.getElementById("produtoCategoria");
+  const caixa=campo.closest(".categoria-leitura");
+  if (!caixa) return;
+  const janela=caixa.querySelector("span");
+  const texto=janela.firstElementChild;
+  campo.title=texto.textContent=campo.selectedOptions[0]?.textContent.trim()||"";
+  const excesso=texto.scrollWidth-janela.clientWidth;
+  caixa.classList.toggle("rolar",excesso>1 && janela.clientWidth>0);
+  texto.style.setProperty("--fim", -Math.max(0,excesso)+"px");
+}
 function toggleCategoriaOutros() {
+  if (typeof requestAnimationFrame==="function") requestAnimationFrame(medirCategoriaSelecionada);
   const categoria = document.getElementById("produtoCategoria");
   const wrap = document.getElementById("categoriaOutrosWrap");
   const input = document.getElementById("produtoCategoriaOutros");
@@ -1137,6 +1171,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   logProdutos("Inicializando...");
 
   setupMascarasProdutos();
+  if (window.ResizeObserver) new ResizeObserver(medirCategoriaSelecionada).observe(document.getElementById("produtoCategoria"));
   atualizarCabecalhoCatalogo();
 
   const pronto = await aguardarContextoSistema();
@@ -1159,6 +1194,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   return;
 }
 
+  ajustarAbasCatalogo();
   await carregarTipoNegocioProdutos();
   await carregarCategoriasPersonalizadasProdutos();
   await carregarProdutos();

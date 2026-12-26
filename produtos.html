@@ -6,9 +6,9 @@
   <script src="js/core/boot.js"></script>
   <title>CRV PDV — Produtos e Serviços</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/main.css?v=trama3" />
   <link rel="stylesheet" href="css/fornecedores.css?v=compras-integradas" />
-  <link rel="stylesheet" href="css/produtos.css?v=categorias-2" />
+  <link rel="stylesheet" href="css/produtos.css?v=catalogo-3" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -305,13 +305,13 @@
 
           <div class="input-group">
             <label class="input-label" for="produtoCategoria">Categoria do item</label>
-            <select class="input" id="produtoCategoria" onchange="toggleCategoriaOutros(); toggleComboProdutos();">
+            <div class="categoria-leitura"><select class="input" id="produtoCategoria" onchange="toggleCategoriaOutros(); toggleComboProdutos();">
               <option value="">Sem categoria</option>
               <option value="bebidas">Bebidas</option>
               <option value="alimentos">Alimentos</option>
               <option value="combos">Combos</option>
               <option value="outros">Outros</option>
-            </select>
+            </select><span aria-hidden="true"><span></span></span></div>
           </div>
         </div>
 
@@ -504,6 +504,12 @@
     </div>
 
     <div class="modal-body">
+      <fieldset id="abasVisiveis">
+        <legend>Abas visíveis neste navegador</legend>
+        <label><input type="checkbox" checked disabled> Produtos</label>
+        <label><input type="checkbox" id="mostrarServicos" onchange="ajustarAbasCatalogo(true)"> Serviços</label>
+        <label><input type="checkbox" id="mostrarTaxas" onchange="ajustarAbasCatalogo(true)"> Taxas e outros</label>
+      </fieldset>
       <form id="formCategoriaCatalogo" onsubmit="event.preventDefault(); gravarCategoriaPainel()">
         <label class="input-group"><span class="input-label">Tipo de item</span>
           <select class="input" id="filtroTipoCategoriaProduto" onchange="trocarTipoPainel()">
@@ -517,7 +523,7 @@
         <button type="submit" class="btn-secondary">Cadastrar</button>
       </form>
       <small class="produto-cadastro-ajuda" id="avisoCategoria" role="status"></small>
-      <small class="produto-cadastro-ajuda">Categorias padrão são fixas. Desativar uma personalizada remove a opção de novos cadastros e preserva os itens existentes.</small>
+      <small class="produto-cadastro-ajuda">As abas acima controlam a visualização. A lista abaixo organiza os itens. Só as categorias personalizadas permitem desativação nesta versão.</small>
       <div class="categorias-produto-lista" id="listaCategoriasPersonalizadasProduto"></div>
     </div>
 
@@ -749,7 +755,7 @@
 <script src="js/core/edge-functions.js"></script>
 <script src="js/core/fornecedores.js?v=compras-integradas"></script>
 <script src="js/core/categorias-catalogo.js?v=20261221-fix-catalogo"></script>
-<script src="js/produtos.js?v=categorias-2"></script>
+<script src="js/produtos.js?v=catalogo-3"></script>
 
 </body>
 </html>
