@@ -79,3 +79,50 @@ window.crvCategoriasCatalogo = {
   assistencia_tecnica: ["servicos", "produtos", "outros"]
 }
 };
+
+// Classificação atual para consultas. Nunca altera o registro comercial.
+window.crvTrilha = (() => {
+  const {rotulos,porSegmento}=window.crvCategoriasCatalogo;
+  const nome=c=>Object.hasOwn(rotulos,c)?rotulos[c]:c;
+  function resolver(dados,segmento) {
+    const indice=new Map(dados.map(d=>[d.tipo+"|"+d.chave,d]));
+    const base=porSegmento[segmento]||porSegmento.comercio_geral;
+    return (chave,tipo="produto")=>{
+      if(!chave) return "";
+      const linha=indice.get(tipo+"|"+chave);
+      const rotulo=linha?.rotulo||nome(chave);
+      let pai=linha?.pai;
+      if(!pai && linha?.grupo==null && tipo==="produto" && (base.includes(chave)||!linha)){
+        const normal=String(chave).toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replace(/ /g,"_");
+        if(["bebidas_alcoolicas","refrigerantes","cafes","bebidas_quentes"].includes(normal)) pai="bebidas";
+        if(["lanches","salgados","salgadinhos","salgadinho","petiscos","porcoes","doces","bolos","paes","pratos","sobremesas","frios","laticinios","congelados"].includes(normal)) pai="alimentos";
+        if(!base.includes(pai)) pai=null;
+      }
+      const titulo=pai?(indice.get(tipo+"|"+pai)?.rotulo||nome(pai)):linha?.grupo;
+      return titulo?titulo+" › "+rotulo:rotulo;
+    };
+  }
+  async function carregar(empresa){
+    const segmento=window.CRV_CONFIG?.segmento||window.CRV_CONFIG?.empresa?.tipo_negocio;
+    try {
+      const {data,error}=await window.sb.from("crv_catalogo_exibicao").select("tipo,chave,rotulo,grupo,pai").eq("empresa_id",empresa);
+      if(!error && data) return resolver(data,segmento);
+    } catch {}
+    return resolver([],segmento);
+  }
+  async function porProduto(empresa,ids) {
+    const mapa=new Map();
+    const chaves=[...new Set(ids.filter(Boolean))];
+    if(!chaves.length)return mapa;
+    const trilha=await carregar(empresa);
+    try {
+      for(let i=0;i<chaves.length;i+=100){
+        const {data,error}=await window.sb.from("produtos").select("id,categoria,tipo_item").eq("empresa_id",empresa).in("id",chaves.slice(i,i+100));
+        if(error)break;
+        for(const p of data) mapa.set(p.id,trilha(p.categoria,p.tipo_item||"produto"));
+      }
+    } catch {}
+    return mapa;
+  }
+  return {resolver,carregar,porProduto};
+})();

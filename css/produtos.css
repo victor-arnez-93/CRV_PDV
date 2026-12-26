@@ -2826,3 +2826,34 @@
 #destinoCategoria {min-width:0;max-width:100%;height:auto;padding-block:10px;}
 #previaCategoria {font-size:.85rem;font-weight:600;line-height:1.4;padding:10px;border-radius:10px;background:var(--bg-elevated);}
 #edicaoMassaResumo {overflow-wrap:anywhere;min-width:0;}
+
+/* Dois níveis, com os mesmos controles do cadastro. */
+#modalProduto .trilha-item {grid-template-columns:minmax(0,.78fr) minmax(0,1fr) minmax(0,1.24fr);gap:8px;}
+#modalProduto .trilha-item .input {padding-inline:8px;}
+#modalProduto .trilha-item .input-label {font-size:.73rem;letter-spacing:.025em;}
+#modalProduto .trilha-item :disabled {opacity:.65;}
+#resumoTrilha:empty,#formCategoriaCatalogo [hidden] {display:none!important;}
+#resumoTrilha {overflow-wrap:anywhere;line-height:1.4;}
+#formCategoriaCatalogo {grid-template-columns:1fr 1fr 1.25fr auto;gap:10px;}
+#formCategoriaCatalogo:has(#caixaPai:not([hidden])) {grid-template-columns:repeat(2,minmax(0,1fr));}
+#formCategoriaCatalogo:has(#caixaPai:not([hidden])) button {grid-column:1/-1;justify-self:end;}
+#formCategoriaCatalogo select,#editarRotulo select {min-width:0;width:100%;height:44px;box-sizing:border-box;padding:6px 10px;}
+#modalCategoriasProduto .modal-categorias-produto {max-width:min(860px,96vw);}
+.subcategorias-painel {flex:1 0 100%;min-width:0;}
+.subcategorias-painel > summary {cursor:pointer;font-size:.84rem;color:var(--text-muted);padding-block:4px;}
+#listaCategoriasPersonalizadasProduto .subcategorias-painel .categoria-produto-item {border-radius:0;border:0;border-top:1px solid var(--border);margin:4px 0 0 10px;padding:10px 0 6px 10px;background:transparent;}
+@media(min-width:769px) {
+  #modalProduto .modal-item-catalogo {max-width:1040px;}
+  #modalProduto .produto-cadastro-corpo {grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);}
+}
+@media(max-width:940px){
+  #modalProduto .trilha-item {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #modalProduto .trilha-item .input-group:first-child {grid-column:1/-1;}
+}
+@media(max-width:768px){
+  #formCategoriaCatalogo {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #modalProduto .trilha-item {grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:500px){
+  #formCategoriaCatalogo,#formCategoriaCatalogo:has(#caixaPai:not([hidden])) {grid-template-columns:minmax(0,1fr);}
+}

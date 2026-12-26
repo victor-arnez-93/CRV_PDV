@@ -126,14 +126,14 @@
     const filtros = { ...periodo, empresaId };
     renderEstado("Carregando compras…");
     try {
-      const [registros, metadados] = await Promise.all([
+      const [registros, metadados, trilha] = await Promise.all([
         api.todas(() => api.consultaCompras(filtros)),
         api.todas(() => window.sb.from("produtos").select("id, nome, categoria, preco")
-          .eq("empresa_id", empresaId).order("nome").order("id")).catch(() => null)
+          .eq("empresa_id", empresaId).order("nome").order("id")).catch(() => null), window.crvTrilha?.carregar(empresaId)
       ]);
       if (atual !== consulta || api.empresa() !== empresaId || !api.pode()) return;
       compras = registros;
-      catalogo = new Map((metadados || []).map(p => [p.id,p]));
+      catalogo = new Map((metadados || []).map(p => [p.id,{...p,trilha:trilha?.(p.categoria)}]));
       filtroCategoria.disabled = !metadados;
       preencherFiltrosCatalogo();
       carregadas = true;
@@ -145,7 +145,9 @@
   }
 
   function categoria(item) {
-    const valor=catalogo.get(item.produto_id)?.categoria;
+    const p=catalogo.get(item.produto_id);
+    if(p?.trilha)return p.trilha;
+    const valor=p?.categoria;
     return valor ? window.crvCategoriasCatalogo?.rotulos?.[valor] || valor : "Sem categoria";
   }
   function preencherFiltrosCatalogo() {
@@ -153,7 +155,7 @@
     filtroProduto.length = filtroCategoria.length = 1;
     const nomes = new Map(compras.map(item => [item.produto_id, catalogo.get(item.produto_id)?.nome || item.produto_nome]));
     [...nomes].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")).forEach(([id,nome])=>filtroProduto.add(new Option(nome,id)));
-    [...new Set(compras.map(categoria))].sort((a,b)=>a.localeCompare(b,"pt-BR")).forEach(cat=>filtroCategoria.add(new Option(cat,cat)));
+    [...new Set(compras.flatMap(i=>[categoria(i),categoria(i).split(" › ")[0]]))].sort((a,b)=>a.localeCompare(b,"pt-BR")).forEach(cat=>filtroCategoria.add(new Option(cat,cat)));
     filtroProduto.value = nomes.has(anterior) ? anterior : "";
     filtroCategoria.value = !filtroCategoria.disabled && [...filtroCategoria.options].some(o=>o.value===catAnterior) ? catAnterior : "";
   }
@@ -166,7 +168,7 @@
       const comCusto = item.custo_unitario != null;
       return (!selecionado || selecionado === fornecedor) &&
         (!filtroProduto.value || item.produto_id === filtroProduto.value) &&
-        (!filtroCategoria.value || categoria(item) === filtroCategoria.value) &&
+        (!filtroCategoria.value || categoria(item) === filtroCategoria.value || categoria(item).startsWith(filtroCategoria.value+" › ")) &&
         (custo === "todas" || comCusto === (custo === "com_custo")) &&
         (!busca || [item.produto_nome, nomeFornecedor(item), categoria(item), dinheiro(item.custo_unitario), moedaCentavos(totalCentavos(item))]
           .some(valor => normalizar(valor).includes(busca)));

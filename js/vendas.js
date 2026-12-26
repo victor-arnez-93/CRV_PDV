@@ -450,6 +450,7 @@ async function carregarVendas() {
   try {
     let vendas = [];
     let itens = [];
+    let classificacaoAtual=new Map();
 
     if (
       window.APP_STATUS?.online &&
@@ -519,6 +520,7 @@ if (idsVendas.length) {
   if (erroItens) throw erroItens;
 
   itensSupabase = itensData || [];
+  classificacaoAtual=await window.crvTrilha?.porProduto(empresaId,itensSupabase.map(i=>i.produto_id))||new Map();
 }
 
       vendas = Array.isArray(vendasSupabase) ? vendasSupabase : [];
@@ -574,6 +576,7 @@ if (idsVendas.length) {
         offline: v.offline === true,
         itens: itensVenda.map(i => ({
           nome: i.nome || "Produto",
+          classificacao:classificacaoAtual.get(i.produto_id)||"",
           quantidade: Number(i.quantidade || 0),
           preco: Number(i.preco || 0),
           origem: i.origem || null,
@@ -802,7 +805,7 @@ let passaTexto = !texto;
 if (!passaTexto) {
 
   const itensTexto = v.itens
-    .map(i => String(i.nome || "").toLowerCase())
+    .map(i => [i.nome,i.classificacao].filter(Boolean).join(" ").toLowerCase())
     .join(" ");
 
   const categoriaEncontrada =
@@ -811,7 +814,7 @@ if (!passaTexto) {
   if (categoriaEncontrada) {
 
     passaTexto =
-      categoriaEncontrada.some(termo =>
+      itensTexto.includes(texto) || categoriaEncontrada.some(termo =>
         itensTexto.includes(termo)
       );
 
@@ -1005,7 +1008,7 @@ ${vendaTemJogoVendas(venda) || vendaEhComandaVendas(venda) ? `
       ${(venda.itens.length ? venda.itens : [{ nome: venda.descricao || "Venda", quantidade: 1, preco: venda.total }]).map(i => `
         <div class="detalhe-item">
           <div>
-            <div class="detalhe-item-nome">${escaparHTMLVendas(i.nome)}</div>
+            <div class="detalhe-item-nome">${escaparHTMLVendas(i.nome)}${i.classificacao?`<br><small>Categoria atual · ${escaparHTMLVendas(i.classificacao)}</small>`:""}</div>
             <div class="detalhe-item-qty">x${i.quantidade} · ${fmt(i.preco)} un.</div>
           </div>
           <span class="detalhe-item-val">${fmt(i.preco * i.quantidade)}</span>

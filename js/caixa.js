@@ -1577,7 +1577,9 @@ async function carregarProdutos() {
 
     if (error) throw error;
 
-    catalogoItensCaixa = Array.isArray(data) ? data : [];
+    const classificar=await window.crvTrilha?.carregar(empresaId);
+    if(empresaId!==obterEmpresaId())return;
+    catalogoItensCaixa = Array.isArray(data) ? data.map(p=>({...p,trilhaCatalogo:classificar?.(p.categoria,p.tipo_item||"produto")||p.categoria})) : [];
     produtos = catalogoItensCaixa.filter(produto => {
       return produto.ativo === true;
     });
@@ -2543,7 +2545,7 @@ function renderTodosProdutosCaixa(termoBusca = "") {
     const nome = String(produto.nome || "").toLowerCase();
     const codigo = String(produto.codigo || "").toLowerCase();
     const codigoBarras = String(produto.codigo_barras || "").toLowerCase();
-    const categoria = String(produto.categoria || "").toLowerCase();
+    const categoria = String(produto.trilhaCatalogo || produto.categoria || "").toLowerCase();
     const passaTipo = itemCombinaFiltroTipoCaixa(produto, filtroTipoModalCaixa);
 
     return (
@@ -2604,7 +2606,7 @@ function renderTodosProdutosCaixa(termoBusca = "") {
             </span>
 
             <span class="produto-caixa-categoria">
-              ${produto.categoria || "Sem categoria"}
+              ${escaparHTMLCaixa(produto.trilhaCatalogo || produto.categoria || "Sem categoria")}
             </span>
           </div>
         </div>
@@ -2982,7 +2984,7 @@ function montarMapaProdutosBloqueadosCaixa() {
 
   itensCadastrados.forEach(produto => {
     const nome = String(produto.nome || "");
-    const categoria = String(produto.categoria || "");
+    const categoria = String(produto.trilhaCatalogo || produto.categoria || "");
 
     const tokens = [
       ...obterTokensProdutoCaixa(nome),

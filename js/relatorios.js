@@ -229,6 +229,7 @@ async function carregarDados() {
     let itens = [];
     let caixas = [];
     let produtos = [];
+    let classificacaoAtual=new Map();
     let empresa = null;
 
     if (
@@ -300,6 +301,9 @@ vendas = Array.isArray(vendasSupabase)
         ? caixasSupabase
         : [];
 
+      classificacaoAtual=await window.crvTrilha?.porProduto(empresaId,itens.map(i=>i.produto_id))||new Map();
+      const trilha=await window.crvTrilha?.carregar(empresaId);
+      produtos=produtos.map(p=>({...p,categoria:trilha?.(p.categoria,p.tipo_item||"produto")||p.categoria}));
       await crvOfflineDB.salvarCache("relatorios_vendas", vendas);
       await crvOfflineDB.salvarCache("relatorios_itens", itens);
       await crvOfflineDB.salvarCache("relatorios_caixas", caixas);
@@ -338,7 +342,7 @@ vendas = Array.isArray(vendasSupabase)
         itensPorVenda.set(vendaId, []);
       }
 
-      itensPorVenda.get(vendaId).push(item);
+      itensPorVenda.get(vendaId).push({...item,classificacao:classificacaoAtual.get(item.produto_id)||""});
     });
 
     vendasData = (vendas || []).map(venda => {
@@ -712,7 +716,7 @@ function renderProdutosEstoqueBaixo() {
     <div class="estoque-baixo-item">
       <div>
         <strong>${produto.nome || "Produto"}</strong>
-        <small>${produto.categoria || "Sem categoria"}</small>
+        <small>${escaparHTMLRelatorio(produto.categoria || "Sem categoria")}</small>
       </div>
 
       <span>${Number(produto.estoque || 0)} ${produto.unidade_venda || "un"} · mín. ${Number(produto.estoque_minimo ?? 5)}</span>
@@ -972,12 +976,14 @@ function montarRankingProdutos(vendas) {
       if (!mapa[chave]) {
         mapa[chave] = {
           nome: nomeFormatado,
+          classificacao:item.classificacao||"",
           qtd: 0,
           total: 0,
           lucro: 0
         };
       }
 
+      if(mapa[chave].classificacao!==(item.classificacao||""))mapa[chave].classificacao="Várias classificações";
       mapa[chave].qtd += Number(item.quantidade || 0);
       mapa[chave].total += Number(item.preco || 0) * Number(item.quantidade || 0);
       mapa[chave].lucro += Number(item.lucro_total || 0);
@@ -1011,7 +1017,7 @@ function renderTopProdutos(vendas) {
       <div class="top-rank">${index + 1}</div>
       <div class="top-produto-info">
         <div class="top-produto-nome">${p.nome}</div>
-        <div class="top-produto-qtd">${p.qtd} unidade(s)</div>
+        <div class="top-produto-qtd">${p.qtd} unidade(s)${p.classificacao?" · "+escaparHTMLRelatorio(p.classificacao):""}</div>
       </div>
       <div class="top-bar-wrap">
         <div class="top-bar" style="width:${((p.qtd / max) * 100).toFixed(1)}%"></div>
@@ -1991,6 +1997,24 @@ function exportarPDFFinanceiro() {
   `);
 }
 
+function classificacoesRelatorio(vendas){
+  const grupos=new Map();
+  const pais=new Set(vendas.flatMap(v=>(v.itens||[]).filter(i=>i.classificacao?.includes(" › ")).map(i=>i.classificacao.split(" › ")[0])));
+  for(const venda of vendas) for(const item of venda.itens||[]){
+    if(itemEhPagamentoJogo(item))continue;
+    const caminho=item.classificacao||"Sem classificação";
+    const registros=[pais.has(caminho)?caminho+" (diretos)":caminho];
+    if(pais.has(caminho) || caminho.includes(" › ")) registros.push(caminho.split(" › ")[0]+" (total do grupo)");
+    for(const chave of registros){
+      const linha=grupos.get(chave)||{nome:chave,qtd:0,total:0};
+      const qtd=Number(item.quantidade||0);
+      linha.qtd+=qtd;linha.total+=qtd*Number(item.preco||0);
+      grupos.set(chave,linha);
+    }
+  }
+  return [...grupos.values()].sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
+}
+
 function exportarPDFVendasProdutos() {
   const vendas = getVendasFiltradas();
   if (!vendas.length) return mostrarModalAviso("Sem vendas para exportar.");
@@ -2005,9 +2029,13 @@ function exportarPDFVendasProdutos() {
         <td>${escaparHTMLRelatorio(venda.descricao || venda.origem || "Venda")}</td><td class="right">${fmt(venda.total)}</td>
       </tr>`).join("")}
     </tbody></table>
+    <h2>Classificação atual dos itens</h2>
+    <p>Valores brutos antes de descontos. Os subtotais incluem as subcategorias.</p>
+    <table><thead><tr><th>Categoria</th><th>Quantidade</th><th>Valor bruto</th></tr></thead>
+    <tbody>${classificacoesRelatorio(vendas).map(c=>`<tr><td>${escaparHTMLRelatorio(c.nome)}</td><td>${c.qtd}</td><td>${fmt(c.total)}</td></tr>`).join("")}</tbody></table>
     <h2>Produtos e itens</h2>
-    <table><thead><tr><th>Item</th><th class="right">Qtd.</th><th class="right">Recebimentos</th><th class="right">Lucro</th></tr></thead><tbody>
-      ${ranking.map(item => `<tr><td>${escaparHTMLRelatorio(item.nome)}</td><td class="right">${item.qtd}</td><td class="right">${fmt(item.total)}</td><td class="right">${fmt(item.lucro)}</td></tr>`).join("")}
+    <table><thead><tr><th>Item</th><th>Categoria atual</th><th class="right">Qtd.</th><th class="right">Recebimentos</th><th class="right">Lucro</th></tr></thead><tbody>
+      ${ranking.map(item => `<tr><td>${escaparHTMLRelatorio(item.nome)}</td><td>${escaparHTMLRelatorio(item.classificacao||"—")}</td><td class="right">${item.qtd}</td><td class="right">${fmt(item.total)}</td><td class="right">${fmt(item.lucro)}</td></tr>`).join("")}
     </tbody></table>
   `);
 }
@@ -2088,11 +2116,15 @@ function exportarExcelVendasProdutos() {
   XLSX.utils.book_append_sheet(wb, wsVendas, "Vendas");
 
   const ranking = montarRankingProdutos(vendas).sort((a, b) => b.total - a.total);
-  const linhasItens = [["Item", "Quantidade", "Recebimentos", "Lucro"], ...ranking.map(item => [item.nome, item.qtd, item.total, item.lucro])];
+  const linhasItens = [["Item", "Quantidade", "Recebimentos", "Lucro","Categoria atual"], ...ranking.map(item => [item.nome, item.qtd, item.total, item.lucro,item.classificacao||"—"])];
   const wsItens = XLSX.utils.aoa_to_sheet(linhasItens);
-  wsItens["!cols"] = [{ wch: 38 }, { wch: 14 }, { wch: 18 }, { wch: 18 }];
+  wsItens["!cols"] = [{ wch: 38 }, { wch: 14 }, { wch: 18 }, { wch: 18 }, {wch:34}];
   aplicarEstilosBasicosExcel(wsItens, { headerRow: 1, moedaColunasPorIndice: [2, 3] });
   XLSX.utils.book_append_sheet(wb, wsItens, "Produtos e itens");
+  const categorias=XLSX.utils.aoa_to_sheet([["Categoria atual","Quantidade","Bruto antes de descontos"],...classificacoesRelatorio(vendas).map(c=>[c.nome,c.qtd,c.total])]);
+  categorias["!cols"]=[{wch:48},{wch:16},{wch:26}];
+  aplicarEstilosBasicosExcel(categorias,{headerRow:1,moedaColunasPorIndice:[2]});
+  XLSX.utils.book_append_sheet(wb,categorias,"Categorias e subtotais");
   XLSX.writeFile(wb, `relatorio_vendas_produtos_${nomeFantasiaRelatorio}_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
@@ -2693,7 +2725,7 @@ function exportarPDFCompleto() {
           ${produtosData.slice(0, 5).map(produto => `
             <tr>
               <td>${produto.nome}</td>
-              <td>${produto.categoria || "-"}</td>
+              <td>${escaparHTMLRelatorio(produto.categoria || "-")}</td>
               <td class="right">${produto.estoque}</td>
             </tr>
           `).join("")}

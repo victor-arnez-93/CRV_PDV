@@ -34,6 +34,7 @@
   let categoriasPersonalizadas = [];
   let empresaCatalogo = null;
 
+  let trilhaFornecedor;
   function rotuloCategoria(valor) {
     const categoria = String(valor ?? "").trim();
     return categoria && Object.hasOwn(categoriasCatalogo.rotulos, categoria)
@@ -139,7 +140,7 @@
     sugestoes.map(rotuloCategoria).filter(Boolean).forEach(categoria => categorias.set(normalizar(categoria), categoria));
     const select = $("fornCampo-categoria");
     select.replaceChildren(new Option("Selecione uma categoria", ""));
-    [...categorias.values()].sort(ordem.compare).forEach(categoria => select.add(new Option(categoria, categoria)));
+    [...categorias.values()].sort(ordem.compare).forEach(categoria => select.add(new Option(trilhaFornecedor?.(sugestoes.find(v=>rotuloCategoria(v)===categoria))||categoria, categoria)));
     select.add(new Option("Outra categoria", outraCategoria));
     select.value = selecionada === outraCategoria ? outraCategoria : (categorias.get(normalizar(rotuloCategoria(selecionada))) || "");
     atualizarCategoria();
@@ -151,13 +152,14 @@
     empresaCatalogo = empresa;
     produtosCatalogo = [];
     categoriasPersonalizadas = [];
-    const [produtos, personalizadas] = await Promise.allSettled([
+    const [produtos, personalizadas, trilha] = await Promise.allSettled([
       api.todas(() => window.sb.from("produtos").select("id, nome, categoria, codigo, codigo_barras, ativo, controla_estoque")
         .eq("empresa_id", empresa).eq("tipo_item", "produto").order("nome").order("id")),
       api.todas(() => window.sb.from("categorias_catalogo_personalizadas").select("id, nome")
-        .eq("empresa_id", empresa).eq("tipo_item", "produto").eq("ativo", true).order("nome").order("id"))
+        .eq("empresa_id", empresa).eq("tipo_item", "produto").eq("ativo", true).order("nome").order("id")),window.crvTrilha?.carregar(empresa)
     ]);
     if (empresaCatalogo !== empresa || api.empresa() !== empresa || !api.pode()) return;
+    trilhaFornecedor=trilha.value;
     produtosCatalogo = produtos.value || [];
     categoriasPersonalizadas = personalizadas.value || [];
     if (produtos.status === "rejected" || personalizadas.status === "rejected") empresaCatalogo = null;

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "crv-pdv-caixa";
-const CACHE_NAME = `${CACHE_PREFIX}-v27-compras-integradas`;
+const CACHE_NAME = `${CACHE_PREFIX}-v28-hierarquia`;
 
 const APP_SHELL = [
   "./caixa.html",
@@ -23,6 +23,7 @@ const APP_SHELL = [
   "./js/auth.js",
   "./js/app.js",
   "./js/caixa.js",
+  "./js/core/categorias-catalogo.js",
   "./js/core/comandas-caixa.js",
   "./css/comandas-caixa.css",
   "./js/core/preferencias-caixa.js",

@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css?v=trama3" />
   <link rel="stylesheet" href="css/fornecedores.css?v=compras-integradas" />
-  <link rel="stylesheet" href="css/produtos.css?v=catalogo-8" />
+  <link rel="stylesheet" href="css/produtos.css?v=hierarquia-1" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -292,28 +292,25 @@
       <section class="produto-cadastro-secao" aria-labelledby="produtoIdentificacaoTitulo">
         <h4 id="produtoIdentificacaoTitulo">Identificação</h4>
 
-        <div class="form-row">
+        <div class="form-row trilha-item">
           <div class="input-group">
-            <label class="input-label" for="produtoTipoItem">Tipo do item *</label>
-            <select class="input" id="produtoTipoItem" aria-required="true" onchange="atualizarFormularioPorTipoItem({ aplicarPadraoEstoque: true })">
-              <option value="produto">Produto</option>
-              <option value="servico">Serviço</option>
-              <option value="taxa">Taxa</option>
-              <option value="outro">Outro item</option>
+            <label class="input-label" for="produtoTipoItem">Tipo *</label>
+            <select class="input" id="produtoTipoItem" onchange="atualizarFormularioPorTipoItem({aplicarPadraoEstoque:true,categoriaAtual:''})">
+              <option value="produto">Produto</option><option value="servico">Serviço</option>
+              <option value="taxa">Taxa</option><option value="outro">Outro item</option>
             </select>
           </div>
-
           <div class="input-group">
-            <label class="input-label" for="produtoCategoria">Categoria do item</label>
-            <div class="categoria-leitura"><select class="input" id="produtoCategoria" onchange="toggleCategoriaOutros(); toggleComboProdutos();">
-              <option value="">Sem categoria</option>
-              <option value="bebidas">Bebidas</option>
-              <option value="alimentos">Alimentos</option>
-              <option value="combos">Combos</option>
-              <option value="outros">Outros</option>
-            </select><span aria-hidden="true"><span></span></span></div>
+            <label class="input-label" for="categoriaRaiz">Categoria</label>
+            <select class="input" id="categoriaRaiz" onchange="alterarTrilha(true)"></select>
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="categoriaFilha">Subcategoria</label>
+            <select class="input" id="categoriaFilha" onchange="alterarTrilha(false)"></select>
           </div>
         </div>
+        <input type="hidden" id="produtoCategoria">
+        <small id="resumoTrilha" aria-live="polite" class="produto-cadastro-ajuda"></small>
 
         <div class="input-group categoria-outros-wrap" id="categoriaOutrosWrap" style="display:none;">
           <label class="input-label" for="produtoCategoriaOutros">Nome da categoria</label>
@@ -496,7 +493,7 @@
     <div class="modal-header">
       <div>
         <h3>Gerenciar categorias</h3>
-        <small>Escolha o tipo de item para consultar ou criar categorias.</small>
+        <small>Cadastre uma categoria ou escolha a qual categoria a nova subcategoria pertence.</small>
       </div>
       <button class="btn-ghost" type="button" onclick="fecharModalCategoriasProduto()" aria-label="Fechar">
         <i data-lucide="x" width="16" height="16"></i>
@@ -517,23 +514,26 @@
             <option value="taxa">Taxas</option><option value="outro">Outros itens</option>
           </select>
         </label>
-        <label class="input-group"><span class="input-label">Nova categoria</span>
-          <input id="nomeCategoriaPainel" class="input" required maxlength="40" placeholder="Ex. Salgadinhos">
+        <label class="input-group"><span class="input-label">Cadastrar</span>
+          <select class="input" id="nivelNovo" onchange="nivelCadastro()"><option value="raiz">Categoria</option><option value="filha">Subcategoria</option></select>
+        </label>
+        <label class="input-group" id="caixaPai" hidden><span class="input-label">Categoria principal</span><select class="input" id="novoPai"></select></label>
+        <label class="input-group"><span class="input-label">Nome</span>
+          <input id="nomeCategoriaPainel" class="input" required maxlength="40" placeholder="Ex. Alimentos">
         </label>
         <button type="submit" class="btn-secondary">Cadastrar</button>
       </form>
       <small class="produto-cadastro-ajuda" id="avisoCategoria" role="status"></small>
-      <small class="produto-cadastro-ajuda">Editar altera o nome e o grupo em Produtos. Desativar impede novos usos. Só é possível excluir categorias sem itens vinculados.</small>
+      <small class="produto-cadastro-ajuda">Desativar preserva os cadastros existentes. Para remover uma categoria, transfira primeiro os itens e as subcategorias.</small>
       <div id="statusCategorias" role="group" aria-label="Filtrar categorias por situação">
         <button type="button" class="btn-ghost" data-status="ativa" onclick="filtrarSituacaoCategoria(this)">Ativas</button>
         <button type="button" class="btn-ghost" data-status="inativa" onclick="filtrarSituacaoCategoria(this)">Inativas</button>
         <button type="button" class="btn-ghost" data-status="excluida" onclick="filtrarSituacaoCategoria(this)">Excluídas</button>
       </div>
-      <small class="produto-cadastro-ajuda">Cada item conta apenas na categoria salva em seu cadastro. Abra a lista de itens para conferir ou editar a classificação.</small>
+      <small class="produto-cadastro-ajuda">O total da categoria inclui as subcategorias. Abra os itens vinculados para conferir a classificação.</small>
       <form id="editarRotulo" hidden onsubmit="event.preventDefault(); confirmarRotulo()">
-        <label>Nome em Produtos<input class="input" id="rotuloEscolhido" required maxlength="80"></label>
-        <label>Grupo opcional<input class="input" id="grupoEscolhido" maxlength="40" list="gruposConhecidos" placeholder="Ex. Alimentos"></label>
-        <datalist id="gruposConhecidos"></datalist>
+        <label>Nome<input class="input" id="rotuloEscolhido" required maxlength="80"></label>
+        <label>Categoria principal<select class="input" id="grupoEscolhido"></select></label>
         <button class="btn-secondary">Salvar</button><button type="button" class="btn-ghost" onclick="this.form.hidden=true">Cancelar</button>
       </form>
       <small class="produto-cadastro-ajuda" id="estadoPreferencias"></small>
@@ -767,8 +767,8 @@
 <!-- JS DA PÁGINA -->
 <script src="js/core/edge-functions.js"></script>
 <script src="js/core/fornecedores.js?v=compras-integradas"></script>
-<script src="js/core/categorias-catalogo.js?v=20261221-fix-catalogo"></script>
-<script src="js/produtos.js?v=catalogo-8"></script>
+<script src="js/core/categorias-catalogo.js?v=hierarquia-1"></script>
+<script src="js/produtos.js?v=hierarquia-1"></script>
 
 </body>
 </html>
