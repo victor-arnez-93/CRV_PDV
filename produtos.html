@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/fornecedores.css?v=compras-integradas" />
-  <link rel="stylesheet" href="css/produtos.css?v=origem-estoque-1" />
+  <link rel="stylesheet" href="css/produtos.css?v=categorias-2" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -495,8 +495,8 @@
   <div class="modal card modal-categorias-produto">
     <div class="modal-header">
       <div>
-        <h3>Categorias personalizadas</h3>
-        <small>As categorias agrupam itens para facilitar a busca. Aqui você pode consultar e desativar as personalizadas. As categorias padrão ficam no cadastro do item.</small>
+        <h3>Gerenciar categorias</h3>
+        <small>Escolha o tipo de item para consultar ou criar categorias.</small>
       </div>
       <button class="btn-ghost" type="button" onclick="fecharModalCategoriasProduto()" aria-label="Fechar">
         <i data-lucide="x" width="16" height="16"></i>
@@ -504,20 +504,20 @@
     </div>
 
     <div class="modal-body">
-      <p class="produto-cadastro-ajuda">Para criar uma categoria, abra um item, escolha “Outros” em Categoria do item, digite um nome (ex. Congelados) e salve. Ela ficará disponível para outros itens do mesmo tipo.</p>
-      <div class="categorias-produto-filtros">
-        <label class="input-group">
-          <span class="input-label">Tipo de item</span>
-          <select class="input" id="filtroTipoCategoriaProduto" onchange="renderCategoriasPersonalizadasProduto()">
-            <option value="todos">Todos</option>
-            <option value="produto">Produtos</option>
-            <option value="servico">Serviços</option>
-            <option value="taxa">Taxas</option>
-            <option value="outro">Outros itens</option>
+      <form id="formCategoriaCatalogo" onsubmit="event.preventDefault(); gravarCategoriaPainel()">
+        <label class="input-group"><span class="input-label">Tipo de item</span>
+          <select class="input" id="filtroTipoCategoriaProduto" onchange="trocarTipoPainel()">
+            <option value="produto">Produtos</option><option value="servico">Serviços</option>
+            <option value="taxa">Taxas</option><option value="outro">Outros itens</option>
           </select>
         </label>
-      </div>
-
+        <label class="input-group"><span class="input-label">Nova categoria</span>
+          <input id="nomeCategoriaPainel" class="input" required maxlength="40" placeholder="Ex. Salgadinhos">
+        </label>
+        <button type="submit" class="btn-secondary">Cadastrar</button>
+      </form>
+      <small class="produto-cadastro-ajuda" id="avisoCategoria" role="status"></small>
+      <small class="produto-cadastro-ajuda">Categorias padrão são fixas. Desativar uma personalizada remove a opção de novos cadastros e preserva os itens existentes.</small>
       <div class="categorias-produto-lista" id="listaCategoriasPersonalizadasProduto"></div>
     </div>
 
@@ -749,7 +749,7 @@
 <script src="js/core/edge-functions.js"></script>
 <script src="js/core/fornecedores.js?v=compras-integradas"></script>
 <script src="js/core/categorias-catalogo.js?v=20261221-fix-catalogo"></script>
-<script src="js/produtos.js?v=origem-estoque-1"></script>
+<script src="js/produtos.js?v=categorias-2"></script>
 
 </body>
 </html>

@@ -1544,3 +1544,15 @@ html[data-theme="dark"] .comandas-header > :first-child {
   .app-shell.sidebar-collapsed .nav-section-toggle { display: none; }
   .app-shell.sidebar-collapsed .nav-item-recolhido { display: flex; }
 }
+
+/* Trama discreta sobre a cor do tema, sem alterar as áreas de clique. */
+.app-shell :is(.sidebar,.topbar) {
+  --fio-painel:rgba(255,255,255,.033);
+  background-image:linear-gradient(118deg,rgba(213,165,75,.055),transparent 52%),
+    repeating-linear-gradient(135deg,var(--fio-painel) 0 1px,transparent 1px 6px);
+}
+[data-theme="light"] .app-shell :is(.sidebar,.topbar) {
+  --fio-painel:rgba(29,51,83,.04);
+  background-image:linear-gradient(118deg,rgba(53,116,194,.055),transparent 52%),
+    repeating-linear-gradient(135deg,var(--fio-painel) 0 1px,transparent 1px 6px);
+}

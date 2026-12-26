@@ -975,14 +975,21 @@ function preencherCategoriasModalProduto(tipo, valorAtual = "") {
   if (!selectCategoria) return;
 
   const categorias = obterCategoriasDoTipoItem(tipo);
+  if (tipo === "produto") {
+    const ordem = categorias.slice();
+    const indice = v => ordem.indexOf(grupoProduto(v)) >= 0 ? ordem.indexOf(grupoProduto(v)) : ordem.indexOf(v);
+    categorias.sort((a,b) => indice(a)-indice(b) || Number(Boolean(grupoProduto(a)))-Number(Boolean(grupoProduto(b))));
+  }
   const valorNormalizado = String(valorAtual || "");
+  const anterior = produtos.find(p=>String(p.id)===document.getElementById("produtoId").value);
+  if (anterior && obterTipoItemProduto(anterior)===tipo && anterior.categoria===valorNormalizado && !categorias.includes(valorNormalizado)) categorias.push(valorNormalizado);
   const valorEhPadrao = categorias.includes(valorNormalizado);
 
   selectCategoria.innerHTML = `
     <option value="">Sem categoria</option>
     ${categorias.map(categoria => `
       <option value="${escaparHTMLProduto(categoria)}">
-        ${escaparHTMLProduto(categoriaLabel[categoria] || categoria)}
+        ${escaparHTMLProduto(categoriaParaExibir(categoria,tipo))}
       </option>
     `).join("")}
   `;
@@ -1241,6 +1248,8 @@ function preencherFiltrosCategoriaProduto() {
 
   const categoriasCadastradas = produtos
     .filter(produto => itemPertenceAbaCatalogo(produto))
+    .filter(produto => !categoriasPersonalizadasProdutos.some(c =>
+      !c.ativo && c.tipo_item === obterTipoItemProduto(produto) && c.nome === produto.categoria))
     .map(produto => String(produto.categoria || "").trim())
     .filter(Boolean);
 
@@ -1253,8 +1262,8 @@ function preencherFiltrosCategoriaProduto() {
     filtroCategoria.innerHTML = `
       <option value="todas">Todas as categorias</option>
       ${categorias.map(categoria => `
-        <option value="${categoria}">
-          ${categoriaLabel[categoria] || categoria}
+        <option value="${escaparHTMLProduto(categoria)}">
+          ${escaparHTMLProduto(categoriaParaExibir(categoria,tipoAbaAtivo))}
         </option>
       `).join("")}
     `;
@@ -1279,7 +1288,6 @@ async function carregarCategoriasPersonalizadasProdutos() {
       .from("categorias_catalogo_personalizadas")
       .select("id, empresa_id, tipo_item, nome, ativo, criado_em, atualizado_em")
       .eq("empresa_id", obterEmpresaId())
-      .eq("ativo", true)
       .order("nome", { ascending: true });
 
     if (error) throw error;
@@ -1325,7 +1333,8 @@ function abrirModalCategoriasProduto() {
   const modal = document.getElementById("modalCategoriasProduto");
   if (!modal) return;
 
-  renderCategoriasPersonalizadasProduto();
+  document.getElementById("filtroTipoCategoriaProduto").value = tiposDaAbaCatalogo()[0];
+  trocarTipoPainel();
   modal.style.display = "flex";
 
   if (window.lucide) lucide.createIcons();
@@ -1336,47 +1345,95 @@ function fecharModalCategoriasProduto() {
   if (modal) modal.style.display = "none";
 }
 
+const chaveCategoria = valor => String(valor || "").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu,"").replace(/[_ ]+/g," ");
+function grupoProduto(valor) {
+  const chave = chaveCategoria(valor);
+  if (["lanches","salgados","salgadinhos","salgadinho","petiscos","porcoes","doces","bolos","paes","pratos","sobremesas","frios","laticinios","congelados"].includes(chave)) return "alimentos";
+  if (["bebidas alcoolicas","refrigerantes","cafes","bebidas quentes"].includes(chave)) return "bebidas";
+  return "";
+}
+function categoriaParaExibir(valor,tipo) {
+  const grupo = tipo === "produto" && grupoProduto(valor);
+  const nome = Object.hasOwn(categoriaLabel,valor) ? categoriaLabel[valor] : valor;
+  return grupo && obterCategoriasDoSegmento().includes(grupo) ? categoriaLabel[grupo]+" › "+nome : nome;
+}
+let categoriaOcupada = false;
+function trocarTipoPainel() {
+  document.getElementById("nomeCategoriaPainel").value = "";
+  document.getElementById("avisoCategoria").textContent = "";
+  renderCategoriasPersonalizadasProduto();
+}
 function renderCategoriasPersonalizadasProduto() {
+  const tipo = document.getElementById("filtroTipoCategoriaProduto").value;
   const lista = document.getElementById("listaCategoriasPersonalizadasProduto");
-  const filtro = String(
-    document.getElementById("filtroTipoCategoriaProduto")?.value || "todos"
-  );
-
-  if (!lista) return;
-
-  const categorias = categoriasPersonalizadasProdutos.filter(categoria => {
-    return categoria.ativo !== false &&
-      (filtro === "todos" || categoria.tipo_item === filtro);
-  });
-
-  if (!categorias.length) {
-    lista.innerHTML = `
-      <div class="categorias-produto-vazio">
-        <i data-lucide="tags" width="28" height="28"></i>
-        <p>Nenhuma categoria personalizada cadastrada.</p>
-        <small>Ela será criada automaticamente quando “Outros” for preenchido no cadastro de um item.</small>
-      </div>
-    `;
-  } else {
-    lista.innerHTML = categorias.map(categoria => `
-      <div class="categoria-produto-item">
-        <div>
-          <strong>${escaparHTMLProduto(categoria.nome)}</strong>
-          <span>${escaparHTMLProduto(tiposItemCatalogo[categoria.tipo_item]?.singular || categoria.tipo_item)}</span>
-        </div>
-        <button
-          class="produto-btn danger"
-          type="button"
-          title="Desativar categoria"
-          onclick="desativarCategoriaPersonalizadaProduto('${categoria.id}')"
-        >
-          <i data-lucide="trash-2" width="13" height="13"></i>
-        </button>
-      </div>
-    `).join("");
+  const padrao = (tipo === "produto" ? obterCategoriasDoSegmento() : categoriasPorTipoItem[tipo] || []).filter(v=>v!=="outros");
+  const extras = categoriasPersonalizadasProdutos.filter(c=>c.tipo_item===tipo);
+  const linhas = [...padrao.map(nome=>({nome,ativo:true})),...extras];
+  linhas.sort((a,b)=>Number(b.ativo)-Number(a.ativo)||categoriaParaExibir(a.nome,tipo).localeCompare(categoriaParaExibir(b.nome,tipo),"pt-BR"));
+  lista.replaceChildren();
+  document.querySelector("#formCategoriaCatalogo button").disabled = categoriaOcupada || !window.crvOperadorPodeModulo?.("produtos","criar");
+  for (const item of linhas) {
+    const linha = document.createElement("div");
+    linha.className = "categoria-produto-item";
+    const total = produtos.filter(p=>obterTipoItemProduto(p)===tipo && p.categoria===item.nome).length;
+    const origem = !item.id ? "Padrão" : item.ativo ? "Personalizada · Ativa" : "Personalizada · Inativa";
+    linha.innerHTML = `<div><strong>${escaparHTMLProduto(categoriaParaExibir(item.nome,tipo))}</strong><span>${origem} · ${total} ${total===1?"item":"itens"}</span></div>`;
+    if (item.id && window.crvOperadorPodeModulo?.("produtos","editar")) {
+      const acao = document.createElement("button");
+      acao.type="button";
+      acao.className="btn-ghost";
+      acao.disabled=categoriaOcupada;
+      acao.textContent=item.ativo?"Desativar":"Reativar";
+      acao.onclick=()=>gravarCategoriaPainel(item);
+      linha.append(acao);
+    }
+    lista.append(linha);
   }
+  if (!linhas.length) lista.textContent="Nenhuma categoria para este tipo. Cadastre a primeira acima.";
+}
 
-  if (window.lucide) lucide.createIcons();
+async function gravarCategoriaPainel(item=null) {
+  if (categoriaOcupada) return;
+  const campo = document.getElementById("nomeCategoriaPainel");
+  const seletor = document.getElementById("filtroTipoCategoriaProduto");
+  const aviso = document.getElementById("avisoCategoria");
+  const tipo = seletor.value;
+  const nome = item ? item.nome : campo.value.trim().replace(/\s+/g," ");
+  const acao = item ? "editar" : "criar";
+  if (!window.crvOperadorPodeModulo?.("produtos",acao)) return;
+  if (!item && (nome.length<2 || /[<>&]/.test(nome))) {
+    aviso.textContent="Use de 2 a 40 caracteres, sem os sinais <, > ou &."; return;
+  }
+  if (!item && ([...obterCategoriasDoTipoItem(tipo),"todas","Sem categoria"].some(v=>[v,categoriaLabel[v]].some(x=>chaveCategoria(x)===chaveCategoria(nome))) ||
+      categoriasPersonalizadasProdutos.some(c=>c.tipo_item===tipo && chaveCategoria(c.nome)===chaveCategoria(nome)))) {
+    aviso.textContent="Essa categoria já existe. Se estiver inativa, use Reativar.";return;
+  }
+  categoriaOcupada=true;
+  campo.disabled=seletor.disabled=true;
+  aviso.textContent="Aguarde…";
+  renderCategoriasPersonalizadasProduto();
+  try {
+    if (!sistemaOnline() || !featureProdutosAtiva("categorias_personalizadas") || !await confirmarPermissaoAtualProdutos(acao)) throw new Error("Confira a conexão e a permissão para gerenciar categorias.");
+    if (item?.ativo) {
+      aviso.textContent="";
+      await desativarCategoriaPersonalizadaProduto(item.id);
+      if (!item.ativo) aviso.textContent="Categoria desativada.";
+    } else {
+      const salvo = await salvarCategoriaPersonalizadaProduto(nome,tipo);
+      await carregarCategoriasPersonalizadasProdutos();
+      if (!categoriasPersonalizadasProdutos.some(c=>c.tipo_item===tipo && c.ativo && chaveCategoria(c.nome)===chaveCategoria(salvo))) throw new Error("O banco não confirmou a ativação. Confira a lista antes de tentar novamente.");
+      if (!item) campo.value="";
+      aviso.textContent=categoriaParaExibir(salvo,tipo)+" disponível no cadastro.";
+    }
+    preencherFiltrosCategoriaProduto();
+    renderProdutos();
+  } catch (erro) {
+    aviso.textContent=erro.message || "Não foi possível atualizar a categoria.";
+  } finally {
+    categoriaOcupada=false;
+    campo.disabled=seletor.disabled=false;
+    renderCategoriasPersonalizadasProduto();
+  }
 }
 
 async function desativarCategoriaPersonalizadaProduto(id) {
@@ -1519,14 +1576,15 @@ function produtoCombinaComCategoria(produto, categoriaFiltro) {
 
   const categoria = String(produto.categoria || "").toLowerCase();
 
-  if (categoria === categoriaFiltro) return true;
+  if (categoria === categoriaFiltro.toLowerCase()) return true;
+  if (obterTipoItemProduto(produto)==="produto" && grupoProduto(categoria)===categoriaFiltro) return true;
 
   const nome = String(produto.nome || "")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-  const termos = categoriasInteligentesProdutos[categoriaFiltro] || [];
+  const termos = Object.hasOwn(categoriasInteligentesProdutos,categoriaFiltro) ? categoriasInteligentesProdutos[categoriaFiltro] : [];
 
   return termos.some(termo => {
     const termoNormalizado = String(termo || "")
@@ -2475,6 +2533,12 @@ async function persistirProduto() {
     return;
   }
 
+  if (categoriaSelecionada === "outros" && /[<>&]/.test(categoria)) {
+    return abrirAlertaProduto({titulo:"Categoria inválida",mensagem:"Informe um nome sem os sinais <, > ou &."});
+  }
+  if (categoriaSelecionada === "outros" && categoriasPersonalizadasProdutos.some(c=>c.tipo_item===tipoItem && !c.ativo && chaveCategoria(c.nome)===chaveCategoria(categoria))) {
+    return abrirAlertaProduto({titulo:"Categoria inativa",mensagem:"Reative a categoria em Gerenciar categorias antes de usá-la."});
+  }
   if (categoriaSelecionada === "outros" && (!categoria || categoria === "outros")) {
     await abrirAlertaProduto({
       titulo: "Informe a categoria",
