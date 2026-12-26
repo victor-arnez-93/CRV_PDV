@@ -2749,3 +2749,17 @@
   .categoria-leitura.rolar > span span {white-space:normal;flex:1;overflow-wrap:anywhere;}
   .categoria-leitura.rolar select {color:var(--text-primary)!important;}
 }
+
+#listaCategoriasPersonalizadasProduto .categoria-produto-item {flex-wrap:wrap;}
+#listaCategoriasPersonalizadasProduto nav,.ver-excluidas {display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+#listaCategoriasPersonalizadasProduto nav button {padding:7px 10px;}
+#listaCategoriasPersonalizadasProduto nav button:disabled {opacity:.55;}
+.ver-excluidas {font-size:.84rem;margin-block:8px;}
+.ver-excluidas input {width:16px;height:16px;accent-color:var(--crv-orange);}
+#editarRotulo:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto auto;gap:8px;align-items:end;padding:12px;border:1px solid var(--border-focus);border-radius:12px;}
+#editarRotulo label {min-width:0;font-size:.82rem;}
+#editarRotulo input {margin-top:5px;}
+@media(max-width:768px){
+  #editarRotulo:not([hidden]) {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #editarRotulo label {grid-column:1/-1;}
+}

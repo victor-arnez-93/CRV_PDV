@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css?v=trama3" />
   <link rel="stylesheet" href="css/fornecedores.css?v=compras-integradas" />
-  <link rel="stylesheet" href="css/produtos.css?v=catalogo-3" />
+  <link rel="stylesheet" href="css/produtos.css?v=catalogo-4" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -523,7 +523,15 @@
         <button type="submit" class="btn-secondary">Cadastrar</button>
       </form>
       <small class="produto-cadastro-ajuda" id="avisoCategoria" role="status"></small>
-      <small class="produto-cadastro-ajuda">As abas acima controlam a visualização. A lista abaixo organiza os itens. Só as categorias personalizadas permitem desativação nesta versão.</small>
+      <small class="produto-cadastro-ajuda">Editar altera o nome e o grupo em Produtos. Desativar impede novos usos. Só é possível excluir categorias sem itens vinculados.</small>
+      <label class="ver-excluidas"><input type="checkbox" id="verExcluidas" onchange="renderCategoriasPersonalizadasProduto()"> Mostrar excluídas</label>
+      <form id="editarRotulo" hidden onsubmit="event.preventDefault(); confirmarRotulo()">
+        <label>Nome em Produtos<input class="input" id="rotuloEscolhido" required maxlength="80"></label>
+        <label>Grupo opcional<input class="input" id="grupoEscolhido" maxlength="40" list="gruposConhecidos" placeholder="Ex. Alimentos"></label>
+        <datalist id="gruposConhecidos"></datalist>
+        <button class="btn-secondary">Salvar</button><button type="button" class="btn-ghost" onclick="this.form.hidden=true">Cancelar</button>
+      </form>
+      <small class="produto-cadastro-ajuda" id="estadoPreferencias"></small>
       <div class="categorias-produto-lista" id="listaCategoriasPersonalizadasProduto"></div>
     </div>
 
@@ -755,7 +763,7 @@
 <script src="js/core/edge-functions.js"></script>
 <script src="js/core/fornecedores.js?v=compras-integradas"></script>
 <script src="js/core/categorias-catalogo.js?v=20261221-fix-catalogo"></script>
-<script src="js/produtos.js?v=catalogo-3"></script>
+<script src="js/produtos.js?v=catalogo-4"></script>
 
 </body>
 </html>
