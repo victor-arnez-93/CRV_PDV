@@ -1449,14 +1449,14 @@ async function salvarExibicao(item,tipo,estado,rotulo,grupo){
   categoriaOcupada=true;
   try {
     if(!window.crvOperadorPodeModulo("produtos",acao) || !await confirmarPermissaoAtualProdutos(acao)) throw new Error("Sem permissão para essa alteração.");
-    if(estado==="excluida" && !await abrirAlertaProduto({titulo:"Excluir categoria?",mensagem:"A categoria ficará em Mostrar excluídas e poderá ser restaurada.",textoConfirmar:"Excluir",mostrarCancelar:true})) return;
+    if(estado==="excluida" && !await abrirAlertaProduto({titulo:"Excluir categoria?",mensagem:"A categoria ficará em Excluídas e poderá ser restaurada.",textoConfirmar:"Excluir",mostrarCancelar:true})) return;
     if(operador!==obterOperadorAtualIdProdutos()) return;
     const {error}=await sb.rpc("crv_exibir_categoria",{p_tipo:tipo,p_chave:item.nome,p_estado:estado,p_rotulo:rotulo??antigo?.rotulo??null,p_grupo:grupo??antigo?.grupo??null,p_operador:operador});
     if(error) throw error;
     await lerAjustesCategorias();
     if(ajusteDe(tipo,item.nome)?.estado!==estado || !ajustesProntos) throw new Error("Recarregue a página para conferir a alteração.");
     document.getElementById("editarRotulo").hidden=true;
-    aviso.textContent="Alteração salva.";
+    aviso.textContent=estado==="inativa"?"Categoria desativada. Consulte Inativas para reativar.":estado==="excluida"?"Categoria excluída. Consulte Excluídas para restaurar.":"Alteração salva. Consulte Ativas.";
     preencherFiltrosCategoriaProduto();renderProdutos();
   } catch(e){aviso.textContent=e.message;}
   finally {categoriaOcupada=false;renderCategoriasPersonalizadasProduto();}
@@ -1464,10 +1464,21 @@ async function salvarExibicao(item,tipo,estado,rotulo,grupo){
 let categoriaOcupada = false;
 function trocarTipoPainel() {
   document.getElementById("editarRotulo").hidden=true;
-  document.getElementById("verExcluidas").checked=false;
+  filtroSituacaoCategoria="ativa";
   document.getElementById("nomeCategoriaPainel").value = "";
   document.getElementById("avisoCategoria").textContent = "";
   renderCategoriasPersonalizadasProduto();
+}
+let filtroSituacaoCategoria="ativa";
+function filtrarSituacaoCategoria(botao) {
+  filtroSituacaoCategoria=botao.dataset.status;
+  document.getElementById("editarRotulo").hidden=true;
+  document.getElementById("avisoCategoria").textContent="";
+  renderCategoriasPersonalizadasProduto();
+}
+function situacaoCategoria(tipo,item) {
+  const estado=ajusteDe(tipo,item.nome)?.estado;
+  return estado==="excluida" ? estado : item.ativo && estado!=="inativa" ? "ativa" : "inativa";
 }
 function renderCategoriasPersonalizadasProduto() {
   const tipo = document.getElementById("filtroTipoCategoriaProduto").value;
@@ -1482,13 +1493,20 @@ function renderCategoriasPersonalizadasProduto() {
   linhas.sort((a,b)=>Number(b.ativo)-Number(a.ativo)||categoriaParaExibir(a.nome,tipo).localeCompare(categoriaParaExibir(b.nome,tipo),"pt-BR"));
   lista.replaceChildren();
   document.querySelector("#formCategoriaCatalogo button").disabled = categoriaOcupada || !window.crvOperadorPodeModulo?.("produtos","criar");
+  const nomes={ativa:"Ativas",inativa:"Inativas",excluida:"Excluídas"};
+  for(const botao of document.querySelectorAll("#statusCategorias button")){
+    const chave=botao.dataset.status;
+    botao.setAttribute("aria-pressed",String(chave===filtroSituacaoCategoria));
+    botao.textContent=nomes[chave]+" ("+linhas.filter(l=>situacaoCategoria(tipo,l)===chave).length+")";
+  }
   for (const item of linhas) {
+    if(situacaoCategoria(tipo,item)!==filtroSituacaoCategoria) continue;
     const linha = document.createElement("div");
     linha.className = "categoria-produto-item";
-    const total = produtos.filter(p=>obterTipoItemProduto(p)===tipo && p.categoria===item.nome).length;
+    const vinculados = produtos.filter(p=>obterTipoItemProduto(p)===tipo && p.categoria===item.nome);
+    const total=vinculados.length;
     const estado=ajusteDe(tipo,item.nome)?.estado || "ativa";
-    if(estado==="excluida" && !document.getElementById("verExcluidas").checked) continue;
-    const ativa=item.ativo && estado==="ativa";
+    const ativa=filtroSituacaoCategoria==="ativa";
     const situacao=estado==="excluida"?"Excluída":ativa?"Ativa":"Inativa";
     linha.innerHTML = `<div><strong>${escaparHTMLProduto(categoriaParaExibir(item.nome,tipo))}</strong><span>${situacao} · ${total} ${total===1?"item":"itens"}</span></div>`;
     const botoes=document.createElement("nav");
@@ -1503,9 +1521,37 @@ function renderCategoriasPersonalizadasProduto() {
     botao(estado==="excluida"?"Restaurar":ativa?"Desativar":"Ativar",()=>!item.ativo && estado==="ativa"?gravarCategoriaPainel(item):salvarExibicao(item,tipo,ativa?"inativa":"ativa"));
     if(!total && estado!=="excluida") botao("Excluir",()=>salvarExibicao(item,tipo,"excluida"),"excluir");
     linha.append(botoes);
+    if(total){
+      const detalhes=document.createElement("details");
+      detalhes.className="itens-vinculados";
+      const resumo=document.createElement("summary");
+      resumo.textContent="Ver "+(total===1?"item vinculado":"itens vinculados");
+      detalhes.append(resumo);
+      detalhes.ontoggle=()=>{
+        if(!detalhes.open || detalhes.childElementCount>1) return;
+        for(const produto of vinculados.sort((a,b)=>String(a.nome).localeCompare(b.nome,"pt-BR"))){
+          const registro=document.createElement("div");
+          const nome=document.createElement("span");
+          nome.textContent=produto.nome+(produto.ativo===false?" (inativo)":"");
+          registro.append(nome);
+          if(window.crvOperadorPodeModulo?.("produtos","editar")){
+            const editar=document.createElement("button");
+            editar.type="button";editar.className="btn-ghost";editar.textContent="Editar item";
+            editar.onclick=()=>{
+              if(categoriaOcupada || !window.crvOperadorPodeModulo?.("produtos","editar")) return;
+              fecharModalCategoriasProduto();
+              abrirModalEditar(produto.id);
+            };
+            registro.append(editar);
+          }
+          detalhes.append(registro);
+        }
+      };
+      linha.append(detalhes);
+    }
     lista.append(linha);
   }
-  if (!lista.childElementCount) lista.textContent="Nenhuma categoria para este tipo. Cadastre a primeira acima.";
+  if (!lista.childElementCount) lista.textContent="Nenhuma categoria "+({ativa:"ativa",inativa:"inativa",excluida:"excluída"})[filtroSituacaoCategoria]+" para este tipo.";
 }
 
 async function gravarCategoriaPainel(item=null) {
@@ -1539,6 +1585,7 @@ async function gravarCategoriaPainel(item=null) {
       await carregarCategoriasPersonalizadasProdutos();
       if (!categoriasPersonalizadasProdutos.some(c=>c.tipo_item===tipo && c.ativo && chaveCategoria(c.nome)===chaveCategoria(salvo))) throw new Error("O banco não confirmou a ativação. Confira a lista antes de tentar novamente.");
       if (!item) campo.value="";
+      filtroSituacaoCategoria="ativa";
       aviso.textContent=categoriaParaExibir(salvo,tipo)+" disponível no cadastro.";
     }
     preencherFiltrosCategoriaProduto();

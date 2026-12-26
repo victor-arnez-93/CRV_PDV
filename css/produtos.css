@@ -2751,11 +2751,16 @@
 }
 
 #listaCategoriasPersonalizadasProduto .categoria-produto-item {flex-wrap:wrap;}
-#listaCategoriasPersonalizadasProduto nav,.ver-excluidas {display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+#listaCategoriasPersonalizadasProduto nav,#statusCategorias {display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
 #listaCategoriasPersonalizadasProduto nav button {padding:7px 10px;}
 #listaCategoriasPersonalizadasProduto nav button:disabled {opacity:.55;}
-.ver-excluidas {font-size:.84rem;margin-block:8px;}
-.ver-excluidas input {width:16px;height:16px;accent-color:var(--crv-orange);}
+#statusCategorias {margin:10px 0 6px;}
+#statusCategorias button {width:auto;min-width:0;margin:0;padding:8px 13px;font-size:.84rem;}
+#statusCategorias button[aria-pressed="true"] {border-color:var(--crv-orange);color:var(--crv-orange);background:var(--bg-card);}
+.itens-vinculados {flex:1 0 100%;min-width:0;font-size:.84rem;}
+.itens-vinculados summary {cursor:pointer;color:var(--text-primary);width:fit-content;}
+.itens-vinculados > div {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding:7px 0;}
+.itens-vinculados > div span {text-transform:none;font-size:.84rem;overflow-wrap:anywhere;}
 #editarRotulo:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto auto;gap:8px;align-items:end;padding:12px;border:1px solid var(--border-focus);border-radius:12px;}
 #editarRotulo label {min-width:0;font-size:.82rem;}
 #editarRotulo input {margin-top:5px;}
