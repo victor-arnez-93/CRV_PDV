@@ -125,3 +125,45 @@
 @media(max-width:420px) {
   .compras-filtro-selects { grid-template-columns:1fr; }
 }
+
+/* Preserva a altura útil do texto mesmo com zoom e fontes maiores. */
+.compras-page .compras-filtro-selects {grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));}
+.compras-page .compras-filtro-selects select.input {
+  height:auto;
+  min-height:44px;
+  padding:9px 12px;
+  line-height:1.45;
+}
+.compras-page .compras-nota {
+  height:auto;
+  max-height:none;
+  line-height:1.5;
+  padding:0 0 14px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  font-size:.84rem;
+}
+.compras-page .resumo-card :is(.card-title,.card-value),
+.compras-page .page-header p,
+.compras-page .vendas-table :is(th,td) {
+  white-space:normal;
+  line-height:1.4;
+  height:auto;
+  max-height:none;
+  overflow:visible;
+  overflow-wrap:break-word;
+}
+.compras-page .resumo-card {height:auto; min-width:0; overflow:visible;}
+.compras-page .vendas-table {width:100%; min-width:890px; table-layout:auto;}
+.compras-page .vendas-table :is(td,th) {max-width:none; word-break:normal;}
+.compras-page .vendas-table td {overflow-wrap:anywhere;}
+.compras-page .vendas-table .venda-total {white-space:nowrap;}
+.compras-page .compras-filtros .filtro-btn {height:auto; min-height:36px; line-height:1.35; white-space:normal;}
+@media(max-width:768px) {
+  .compras-page .resumo-card {grid-template-columns:minmax(0,1fr);}
+  .compras-page .resumo-card .card-value {text-align:left; overflow-wrap:anywhere;}
+  .compras-page .compras-filtros .filtros-right {flex-wrap:wrap;}
+  .compras-page .compras-filtro-selects {grid-template-columns:minmax(0,1fr);}
+}
+.compras-page #compraBusca {height:auto; min-height:44px; padding-block:9px; line-height:1.45;}
+.compras-page .vendas-table .venda-item-nome {overflow-wrap:anywhere;}

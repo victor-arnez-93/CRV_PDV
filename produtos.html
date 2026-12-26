@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/fornecedores.css?v=compras-integradas" />
-  <link rel="stylesheet" href="css/produtos.css?v=compras-integradas" />
+  <link rel="stylesheet" href="css/produtos.css?v=origem-estoque-1" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -138,6 +138,7 @@
       <div class="page-header">
         <div>
           <h2>Produtos e serviços</h2>
+          <p>Cadastre itens, registre compras e ajuste o estoque.</p>
           <p id="subtitleProdutos">Carregando catálogo...</p>
         </div>
         <div class="produtos-header-actions">
@@ -147,7 +148,7 @@
           </button>
           <button class="btn-ghost" id="btnGerenciarCategoriasProduto" type="button" onclick="abrirModalCategoriasProduto()" style="display:none;">
             <i data-lucide="tags" width="15" height="15"></i>
-            <span>Categorias</span>
+            <span>Gerenciar categorias</span>
           </button>
 
 
@@ -279,6 +280,14 @@
 
     <div class="modal-body produto-cadastro-corpo">
       <input type="hidden" id="produtoId" />
+      <section id="compraInicialGrupo" class="origem-estoque" aria-label="Origem do estoque" hidden>
+        <label><input type="radio" name="origemEstoque" id="saldoAnterior">
+          <span><strong>Produto já em estoque</strong><small>Informe o saldo anterior. Ele não entra em Compras.</small></span></label>
+        <label><input type="radio" name="origemEstoque" id="compraInicialAtiva">
+          <span><strong>Compra de produto novo</strong><small>Registra a compra e o estoque, com ou sem fornecedor.</small></span></label>
+        <button class="btn-ghost" type="button" onclick="reporDoNovoProduto()">
+          <span><strong>Repor produto cadastrado</strong><small>Busque o item para somar a compra ao saldo atual.</small></span></button>
+      </section>
 
       <section class="produto-cadastro-secao" aria-labelledby="produtoIdentificacaoTitulo">
         <h4 id="produtoIdentificacaoTitulo">Identificação</h4>
@@ -310,6 +319,7 @@
           <label class="input-label" for="produtoCategoriaOutros">Nome da categoria</label>
           <input class="input" type="text" id="produtoCategoriaOutros"
             placeholder="Ex.: Limpeza ou Acessórios" maxlength="40" autocomplete="off" />
+          <small class="produto-cadastro-ajuda">Ao salvar, você poderá reutilizar essa categoria em itens do mesmo tipo.</small>
         </div>
 
         <div class="input-group">
@@ -384,6 +394,7 @@
 
       <section class="produto-cadastro-secao" aria-labelledby="produtoEstoqueTitulo">
         <h4 id="produtoEstoqueTitulo">Estoque</h4>
+        <small class="produto-cadastro-ajuda" id="orientacaoSaldo" hidden></small>
         <div class="toggle-row toggle-row-info">
           <div>
             <label class="input-label" for="produtoControlaEstoque">Controlar estoque</label>
@@ -397,7 +408,7 @@
 
         <div class="form-row produto-controle-estoque-detalhes" id="produtoControleEstoqueDetalhes">
           <div class="input-group" id="produtoEstoqueGrupo">
-            <label class="input-label" for="produtoEstoque">Quantidade em estoque</label>
+            <label class="input-label" for="produtoEstoque">Saldo inicial</label>
             <input class="input" type="number" id="produtoEstoque" placeholder="Ex.: 24" min="0" step="1" />
             <small class="produto-cadastro-ajuda" id="produtoEstoqueEdicaoAjuda" hidden>Para alterar o estoque, use Repor / movimentar abaixo.</small>
           </div>
@@ -423,21 +434,14 @@
           </div>
         </div>
 
-        <div id="compraInicialGrupo" class="compra-inicial" hidden>
-          <div class="produto-toggle-row">
-            <div><label class="input-label" for="compraInicialAtiva">Registrar estoque inicial como compra</label>
-              <small class="produto-cadastro-ajuda">Usa a quantidade e o custo unitário informados acima.</small></div>
-            <label class="toggle"><input type="checkbox" id="compraInicialAtiva"><span class="toggle-slider"></span></label>
-          </div>
-          <div id="compraInicialDetalhes" hidden>
+        <div class="compra-inicial" id="compraInicialDetalhes" hidden>
             <div class="input-group">
               <label class="input-label" for="compraInicialFornecedor">Fornecedor (opcional)</label>
               <div class="compra-fornecedor-linha"><select class="input" id="compraInicialFornecedor"><option value="">Sem fornecedor</option></select>
-                <button class="btn-ghost" type="button" onclick="abrirFornecedorRapido('compraInicialFornecedor')" aria-label="Novo fornecedor" title="Novo fornecedor"><i data-lucide="plus" width="15"></i> Novo</button></div>
+                <button id="novoFornecedorInicial" class="btn-ghost" type="button" onclick="abrirFornecedorRapido('compraInicialFornecedor')" aria-label="Novo fornecedor" title="Novo fornecedor"><i data-lucide="plus" width="15"></i> Novo</button></div>
               <small class="produto-cadastro-ajuda" id="compraInicialStatus" role="status"></small>
             </div>
             <div class="compra-inicial-total"><span>Total da aquisição</span><strong id="compraInicialTotal">—</strong></div>
-          </div>
         </div>
         <button class="btn-ghost" type="button" id="btnCompraEditarProduto" hidden style="display:none;" onclick="abrirCompraDoCadastroProduto()">
           <i data-lucide="package-open" width="15" height="15"></i><span>Repor / movimentar estoque</span>
@@ -492,7 +496,7 @@
     <div class="modal-header">
       <div>
         <h3>Categorias personalizadas</h3>
-        <small>Categorias criadas pela própria empresa ao escolher “Outros”.</small>
+        <small>As categorias agrupam itens para facilitar a busca. Aqui você pode consultar e desativar as personalizadas. As categorias padrão ficam no cadastro do item.</small>
       </div>
       <button class="btn-ghost" type="button" onclick="fecharModalCategoriasProduto()" aria-label="Fechar">
         <i data-lucide="x" width="16" height="16"></i>
@@ -500,6 +504,7 @@
     </div>
 
     <div class="modal-body">
+      <p class="produto-cadastro-ajuda">Para criar uma categoria, abra um item, escolha “Outros” em Categoria do item, digite um nome (ex. Congelados) e salve. Ela ficará disponível para outros itens do mesmo tipo.</p>
       <div class="categorias-produto-filtros">
         <label class="input-group">
           <span class="input-label">Tipo de item</span>
@@ -569,6 +574,7 @@
       </div>
 
       <div class="input-group">
+        <small class="produto-cadastro-ajuda" id="efeitoMovimentacao" role="status"></small>
         <label class="input-label" for="movEstoqueMotivo">Motivo *</label>
         <input
           class="input"
@@ -588,7 +594,7 @@
             <button class="btn-ghost" id="movEstoqueNovoFornecedor" type="button" onclick="abrirFornecedorRapido('movEstoqueFornecedor')" title="Novo fornecedor"><i data-lucide="plus" width="15"></i> Novo</button></div>
         </div>
         <div class="input-group">
-          <label class="input-label" for="movEstoqueCustoCompra">Custo unitário da compra (R$)</label>
+          <label class="input-label" for="movEstoqueCustoCompra">Custo unitário (R$) *</label>
           <input class="input" id="movEstoqueCustoCompra" inputmode="decimal" maxlength="17" placeholder="0,00">
         </div>
       </div>
@@ -627,7 +633,7 @@
 </div>
 
 <dialog class="card forn-dialog" id="seletorCompraEstoque" aria-labelledby="seletorCompraTitulo">
-  <header><div><h3 id="seletorCompraTitulo">Nova compra</h3><p>Escolha um produto para repor ou cadastre um novo.</p></div>
+  <header><div><h3 id="seletorCompraTitulo">Repor produto cadastrado</h3><p>Selecione um produto ativo com controle de estoque.</p></div>
     <button class="btn-ghost" type="button" onclick="document.getElementById('seletorCompraEstoque').close()" aria-label="Fechar">×</button></header>
   <label class="input-group"><span class="input-label">Buscar produto</span>
     <input class="input" id="buscaCompraEstoque" type="search" placeholder="Nome, categoria ou código de barras" oninput="renderSeletorCompraEstoque()"></label>
@@ -743,7 +749,7 @@
 <script src="js/core/edge-functions.js"></script>
 <script src="js/core/fornecedores.js?v=compras-integradas"></script>
 <script src="js/core/categorias-catalogo.js?v=20261221-fix-catalogo"></script>
-<script src="js/produtos.js?v=compras-integradas"></script>
+<script src="js/produtos.js?v=origem-estoque-1"></script>
 
 </body>
 </html>

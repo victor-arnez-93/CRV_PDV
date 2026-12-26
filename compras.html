@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="css/vendas.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="css/compras.css?v=compras-integradas" />
+  <link rel="stylesheet" href="css/compras.css?v=origem-estoque-1" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -142,9 +142,10 @@
       <div class="page-header">
         <div>
           <h2>Histórico de Compras</h2>
+          <p>Acompanhe as compras para o estoque, compare custos e consulte fornecedores.</p>
           <p id="subtitleCompras">Carregando…</p>
         </div>
-        <a href="produtos.html?novaCompra=1" class="btn-secondary" id="novaCompra" hidden style="text-decoration:none;"><i data-lucide="plus" width="16" height="16"></i><span>Nova Compra</span></a>
+        <a href="produtos.html?novaCompra=1" class="btn-secondary" id="novaCompra" hidden style="text-decoration:none;"><i data-lucide="plus" width="16" height="16"></i><span>Registrar em Produtos</span></a>
       </div>
 
       <div class="vendas-resumo" aria-label="Resumo de compras filtradas">
@@ -207,7 +208,7 @@
         <select class="input compras-fornecedor" id="compraFiltroCategoria" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option></select>
         </div>
       </div>
-      <p class="compras-nota" id="comprasNota">Valores de aquisição registrados no estoque; não representam pagamentos ou saídas de caixa.</p>
+      <p class="compras-nota" id="comprasNota">Compras atualizam o estoque. Nenhum valor é retirado do caixa automaticamente.</p>
       <div class="card vendas-table-card">
         <div class="vendas-scroll-area" role="region" aria-label="Histórico de compras" tabindex="0">
           <table class="vendas-table">
@@ -340,7 +341,7 @@
 
 <script src="js/core/fornecedores.js"></script>
 <script src="js/core/categorias-catalogo.js"></script>
-<script src="js/compras.js?v=compras-integradas"></script>
+<script src="js/compras.js?v=origem-estoque-1"></script>
 
 </body>
 </html>

@@ -80,7 +80,7 @@
 
   function renderEstado(texto, repetir = false) {
     $("subtitleCompras").textContent = rotuloPeriodo();
-    $("comprasNota").textContent = "Valores de aquisição registrados no estoque; não representam pagamentos ou saídas de caixa.";
+    $("comprasNota").textContent = "Compras atualizam o estoque. Nenhum valor é retirado do caixa automaticamente.";
     $("comprasAnalises").hidden = true;
     graficoTempo?.destroy(); graficoTempo = null;
     for (const id of ["comprasGraficoTempo","comprasGraficoFornecedor"]) $(id).textContent = texto;
@@ -181,7 +181,7 @@
     $("comprasTotal").textContent = moedaCentavos(itens.length && !apuradas.length ? null : total);
     $("comprasQuantidade").textContent = itens.length;
     $("comprasProdutos").textContent = new Set(itens.map(item=>item.produto_id)).size;
-    $("comprasNota").textContent = "Valores de aquisição registrados no estoque; não representam pagamentos ou saídas de caixa." +
+    $("comprasNota").textContent = "Compras atualizam o estoque. Nenhum valor é retirado do caixa automaticamente." +
       (filtroCategoria.disabled ? " Filtro por categoria temporariamente indisponível." : "") +
       (itens.length > apuradas.length ? ` ${itens.length-apuradas.length} entrada(s) sem custo foram excluídas dos totais e gráficos.` : "");
     $("comprasFornecedores").textContent = fornecedores.size;
