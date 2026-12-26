@@ -144,6 +144,21 @@ function confirmarEdicaoMassaProdutos(resumo) {
   });
 }
 
+function combinaBuscaMassa(item,busca,sugerir=true){
+  const termo=chaveCategoria(busca);
+  const nome=chaveCategoria(item.nome);
+  if([nome,item.codigo,item.codigo_barras].some(v=>chaveCategoria(v).includes(termo))) return true;
+  return sugerir && ["refri","refris","refrigerante","refrigerantes"].includes(termo) &&
+    categoriasInteligentesProdutos.refrigerantes.some(v=>nome.includes(chaveCategoria(v)));
+}
+
+function mudarCategoriaMassa(item,alvo,empresa){
+  let q=sb.from("produtos").update({categoria:alvo,updated_at:new Date().toISOString()})
+    .eq("empresa_id",empresa).eq("id",item.id).eq("tipo_item","produto");
+  q=item.categoria?q.eq("categoria",item.categoria):q.or('categoria.is.null,categoria.eq.""');
+  return q.select("id").maybeSingle();
+}
+
 async function abrirEdicaoMassaProdutos() {
   if (!podeEditarProdutosEmMassa()) return;
   if (!sistemaOnline()) {
@@ -188,11 +203,15 @@ async function abrirEdicaoMassaProdutos() {
           <label for="edicaoMassaTipo">O que alterar <span class="edicao-massa-obrigatorio">*</span></label>
           <select id="edicaoMassaTipo" class="input" required>
             <option value="preco">Preço de venda</option>
+            <option value="categoria">Reclassificar produtos</option>
             <option value="preco_custo">Preço de custo</option>
             <option value="entrada">Entrada manual (sem compra)</option>
             <option value="saida">Saída do estoque</option>
             <option value="ajuste">Definir estoque final</option>
           </select>
+          <label for="destinoCategoria" hidden>Categoria de destino *</label>
+          <select class="input" id="destinoCategoria" hidden disabled required></select>
+          <div id="previaCategoria" hidden></div>
           <label for="edicaoMassaValor" id="edicaoMassaValorLabel">Novo preço de venda <span class="edicao-massa-obrigatorio">*</span></label>
           <input id="edicaoMassaValor" class="input input-money" inputmode="decimal" placeholder="Ex.: 7,00" autocomplete="off" required />
           <label for="edicaoMassaMotivo">Motivo <span class="edicao-massa-obrigatorio">*</span></label>
@@ -223,13 +242,18 @@ async function abrirEdicaoMassaProdutos() {
     input.setCustomValidity(invalido ? "Use uma quantidade inteira de até seis dígitos." : "");
     if (!invalido) input.value = formatarEstoqueInput(input.value);
   });
-  const elegiveis = () => produtos.filter(item => !tipoEstoqueEdicaoMassa(tipoAtual()) || itemControlaEstoque(item));
+  const destino=campo("#destinoCategoria");
+  const ehCategoria=()=>tipoAtual()==="categoria";
+  const podeMover=item=>obterTipoItemProduto(item)==="produto" && item.categoria!=="combos";
+  const destinos=()=>obterCategoriasDoTipoItem("produto").filter(v=>!["combos","outros"].includes(v));
+  const rotulo=v=>v?categoriaParaExibir(v,"produto"):"Sem categoria";
+  const elegiveis = () => produtos.filter(item => ehCategoria()?podeMover(item):!tipoEstoqueEdicaoMassa(tipoAtual()) || itemControlaEstoque(item));
   const filtrados = () => {
     const busca = campo("#edicaoMassaBusca").value.toLocaleLowerCase("pt-BR").trim();
     const categoria = campo("#edicaoMassaCategoria").value;
     return elegiveis().filter(item => {
       if (categoria && String(item.categoria || "") !== categoria) return false;
-      if (!`${item.nome} ${item.codigo || ""}`.toLocaleLowerCase("pt-BR").includes(busca)) return false;
+      if (!combinaBuscaMassa(item,busca,ehCategoria())) return false;
       if (filtroModal === "ativos") return item.ativo === true;
       if (filtroModal === "rapidos") return item.produto_rapido === true;
       if (filtroModal === "baixo") return itemControlaEstoque(item) && Number(item.estoque || 0) > 0 && Number(item.estoque || 0) <= estoqueMinimoProduto(item);
@@ -240,13 +264,22 @@ async function abrirEdicaoMassaProdutos() {
   function renderizarLista() {
     const visiveis = filtrados();
     const topoLista = campo("#edicaoMassaLista").scrollTop;
+    const marcados=visiveis.filter(i=>selecionados.has(String(i.id)));
+    const ocultos=selecionados.size-marcados.length;
     campo("#edicaoMassaLista").innerHTML = visiveis.map(item => `
       <label class="edicao-massa-item">
         <input type="checkbox" value="${escaparHTMLProduto(item.id)}" ${selecionados.has(String(item.id)) ? "checked" : ""} />
-        <span><strong>${escaparHTMLProduto(item.nome)}</strong><small>${escaparHTMLProduto(item.codigo || "Sem código")} · Venda ${fmt(item.preco)} · Custo ${fmt(item.preco_custo)}${itemControlaEstoque(item) ? ` · Estoque ${Number(item.estoque || 0)}` : ""}</small></span>
+        <span><strong>${escaparHTMLProduto(item.nome)}</strong><small>${ehCategoria()?escaparHTMLProduto(rotulo(item.categoria))+" · ":""}${escaparHTMLProduto(item.codigo || "Sem código")} · Venda ${fmt(item.preco)} · Custo ${fmt(item.preco_custo)}${itemControlaEstoque(item) ? ` · Estoque ${Number(item.estoque || 0)}` : ""}</small></span>
       </label>`).join("") || '<p class="edicao-massa-vazio">Nenhum item encontrado.</p>';
     campo("#edicaoMassaLista").scrollTop = topoLista;
     campo("#edicaoMassaResumo").textContent = `${selecionados.size} item(ns) selecionado(s).`;
+    if(ehCategoria()){
+      const mudar=marcados.filter(i=>i.categoria!==destino.value);
+      campo("#edicaoMassaResumo").textContent=`${marcados.length} de ${visiveis.length} visíveis marcados`+(ocultos?` · ${ocultos} fora do filtro não serão alterados`:"");
+      campo("#previaCategoria").textContent=destino.value
+        ? `${mudar.length} para alterar · ${marcados.length-mudar.length} já na categoria`
+        : "Selecione uma categoria de destino.";
+    }
     const todosMarcados = visiveis.length > 0 && visiveis.every(item => selecionados.has(String(item.id)));
     campo("#edicaoMassaSelecionarVisiveis").textContent = todosMarcados ? "Remover todos" : "Selecionar todos";
   }
@@ -277,8 +310,23 @@ async function abrirEdicaoMassaProdutos() {
     selecionados.clear();
     renderizarLista();
   };
+  let modoAnteriorCategoria=false;
+  destino.onchange=renderizarLista;
   campo("#edicaoMassaTipo").onchange = () => {
     const tipo = tipoAtual();
+    const modo=ehCategoria();
+    if(modoAnteriorCategoria && !modo) selecionados.clear();
+    modoAnteriorCategoria=modo;
+    for(const el of dialogo.querySelectorAll("#edicaoMassaValor,#edicaoMassaValorLabel,#edicaoMassaMotivo,label[for=edicaoMassaMotivo]")){
+      el.hidden=modo;el.disabled=modo;
+    }
+    destino.hidden=destino.disabled=!modo;
+    campo("label[for=destinoCategoria]").hidden=campo("#previaCategoria").hidden=!modo;
+    if(modo){
+      destino.replaceChildren(new Option("Escolha a categoria",""),...destinos().map(v=>new Option(rotulo(v),v)));
+      campo("#edicaoMassaAjuda").textContent="Só os produtos marcados e visíveis serão alterados. Combos ficam de fora. Busque refri para sugerir refrigerantes pelo nome e confira a lista.";
+      renderizarLista();return;
+    }
     if (tipoEstoqueEdicaoMassa(tipo)) {
       produtos.filter(item => !itemControlaEstoque(item)).forEach(item => selecionados.delete(String(item.id)));
     }
@@ -303,6 +351,47 @@ async function abrirEdicaoMassaProdutos() {
     const tipo = tipoAtual();
     if (!podeEditarProdutosEmMassa() || (tipoEstoqueEdicaoMassa(tipo) && !crvOperadorPodeEspecial("movimentar_estoque"))) {
       campo("#edicaoMassaResumo").textContent = "Este operador não tem permissão para esta alteração.";
+      return;
+    }
+    if(ehCategoria()){
+      const alvo=destino.value;
+      const lote=filtrados().filter(i=>selecionados.has(String(i.id)) && i.categoria!==alvo);
+      const resumo=campo("#edicaoMassaResumo");
+      if(!alvo || !destinos().includes(alvo) || !lote.length){
+        resumo.textContent="Escolha um destino e marque produtos visíveis de outra categoria.";return;
+      }
+      const empresa=obterEmpresaId(), operador=obterOperadorAtualIdProdutos();
+      const atual=()=>empresa && empresa===obterEmpresaId() && operador===obterOperadorAtualIdProdutos() && sistemaOnline() && podeEditarProdutosEmMassa() && dialogo.open;
+      const nomes=lote.slice(0,5).map(i=>i.nome).join(", ");
+      const destinoInicial=rotulo(alvo);
+      processando=true;
+      const confirmar=campo('button[type="submit"]');
+      confirmar.disabled=true;
+      campo(".edicao-massa-corpo").inert=true;
+      let feitos=0;
+      const falhas=[];
+      try {
+        if(!await confirmarEdicaoMassaProdutos(`Mover ${lote.length} produto(s) para ${destinoInicial}? ${nomes}${lote.length>5?" e mais "+(lote.length-5):""}. Preços e estoque permanecem iguais.`))return;
+        if(!atual() || !await confirmarPermissaoAtualProdutos("editar",["editar_produtos_em_massa"])) throw new Error("Confira a sessão, a conexão e as permissões.");
+        await Promise.all([lerAjustesCategorias(),carregarCategoriasPersonalizadasProdutos()]);
+        if(!ajustesProntos || !destinos().includes(alvo) || rotulo(alvo)!==destinoInicial) throw new Error("Destino indisponível ou alterado. Reabra a edição.");
+        for(const item of lote){
+          if(!atual()) break;
+          resumo.textContent=`Reclassificando ${feitos+falhas.length+1} de ${lote.length}…`;
+          try {
+            const resposta=await mudarCategoriaMassa(item,alvo,empresa);
+            if(resposta.error || !resposta.data?.id) falhas.push(item.nome);
+            else feitos++;
+          } catch {falhas.push(item.nome);}
+        }
+        produtosSelecionadosLista.clear();
+        dialogo.close();
+        await carregarProdutos();preencherFiltrosCategoriaProduto();renderProdutos();
+        const pendentes=lote.length-feitos;
+        await abrirAlertaProduto({titulo:pendentes?"Confira os produtos pendentes":"Reclassificação concluída",
+          mensagem:escaparHTMLProduto(`${feitos} de ${lote.length} produto(s) confirmados em ${destinoInicial}.`+(pendentes?` Confira os demais antes de tentar novamente. ${falhas.slice(0,5).join(", ")}`:""))});
+      } catch(e){resumo.textContent=e.message;}
+      finally {processando=false;confirmar.disabled=false;campo(".edicao-massa-corpo").inert=false;}
       return;
     }
     const textoValor = campo("#edicaoMassaValor").value.trim();
@@ -1540,7 +1629,12 @@ function renderCategoriasPersonalizadasProduto() {
       resumo.textContent="Ver "+(total===1?"item vinculado":"itens vinculados");
       detalhes.append(resumo);
       detalhes.ontoggle=()=>{
-        if(!detalhes.open || detalhes.childElementCount>1) return;
+        if(!detalhes.open || detalhes.querySelector(".vinculados-scroll")) return;
+        const corpo=document.createElement("section");
+        corpo.className="vinculados-scroll";
+        corpo.tabIndex=0;
+        corpo.setAttribute("aria-label","Itens vinculados a "+nomeExibido(item.nome,tipo));
+        detalhes.append(corpo);
         for(const produto of vinculados.sort((a,b)=>String(a.nome).localeCompare(b.nome,"pt-BR"))){
           const registro=document.createElement("div");
           const nome=document.createElement("span");
@@ -1556,7 +1650,7 @@ function renderCategoriasPersonalizadasProduto() {
             };
             registro.append(editar);
           }
-          detalhes.append(registro);
+          corpo.append(registro);
         }
       };
       linha.append(detalhes);

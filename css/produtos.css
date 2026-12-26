@@ -2758,8 +2758,8 @@
 #statusCategorias button[aria-pressed="true"] {border-color:var(--crv-orange);color:var(--crv-orange);background:var(--bg-card);}
 .itens-vinculados {flex:1 0 100%;min-width:0;font-size:.84rem;}
 .itens-vinculados summary {cursor:pointer;color:var(--text-primary);width:fit-content;}
-.itens-vinculados > div {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding:7px 0;}
-.itens-vinculados > div span {text-transform:none;font-size:.84rem;overflow-wrap:anywhere;}
+.vinculados-scroll > div {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding:7px 0;}
+.vinculados-scroll > div span {text-transform:none;font-size:.84rem;overflow-wrap:anywhere;}
 #editarRotulo:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto auto;gap:8px;align-items:end;padding:12px;border:1px solid var(--border-focus);border-radius:12px;}
 #editarRotulo label {min-width:0;font-size:.82rem;}
 #editarRotulo input {margin-top:5px;}
@@ -2811,3 +2811,18 @@
 }
 .produto-card .produto-badges .badge-rapido {min-width:0;max-width:100%;overflow:hidden;}
 .produto-card > div:first-child > .badge-danger {flex:none;}
+
+.vinculados-scroll {
+  max-height:min(215px,30dvh);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  scrollbar-width:thin;
+  scrollbar-color:var(--crv-orange) transparent;
+  padding-right:6px;
+  margin-top:6px;
+}
+#edicaoMassaForm [hidden] {display:none!important;}
+#destinoCategoria {min-width:0;max-width:100%;height:auto;padding-block:10px;}
+#previaCategoria {font-size:.85rem;font-weight:600;line-height:1.4;padding:10px;border-radius:10px;background:var(--bg-elevated);}
+#edicaoMassaResumo {overflow-wrap:anywhere;min-width:0;}
