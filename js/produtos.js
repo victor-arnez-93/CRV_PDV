@@ -1023,14 +1023,24 @@ function preencherCategoriasModalProduto(tipo, valorAtual = "") {
   if (anterior && obterTipoItemProduto(anterior)===tipo && anterior.categoria===valorNormalizado && !categorias.includes(valorNormalizado)) categorias.push(valorNormalizado);
   const valorEhPadrao = categorias.includes(valorNormalizado);
 
-  selectCategoria.innerHTML = `
-    <option value="">Sem categoria</option>
-    ${categorias.map(categoria => `
-      <option value="${escaparHTMLProduto(categoria)}">
-        ${escaparHTMLProduto(categoriaParaExibir(categoria,tipo))}
-      </option>
-    `).join("")}
-  `;
+  // O grupo aparece uma única vez na lista aberta. O valor salvo continua sendo a chave.
+  const grupos = new Map();
+  const opcoes = ['<option value="">Sem categoria</option>'];
+  for (const chave of categorias) {
+    const grupo = grupoExibido(chave,tipo);
+    const opcao = `<option value="${escaparHTMLProduto(chave)}">${escaparHTMLProduto(nomeExibido(chave,tipo))}</option>`;
+    if (!grupo) {
+      if (chave !== "outros") opcoes.push(opcao);
+      continue;
+    }
+    if (!grupos.has(grupo)) grupos.set(grupo,[]);
+    grupos.get(grupo).push(opcao);
+  }
+  for (const [grupo,itens] of grupos) {
+    opcoes.push(`<optgroup label="${escaparHTMLProduto(grupo)}">${itens.join("")}</optgroup>`);
+  }
+  opcoes.push('<option value="outros">Outros</option>');
+  selectCategoria.innerHTML=opcoes.join("");
 
   if (valorEhPadrao || valorNormalizado === "") {
     selectCategoria.value = valorNormalizado;
@@ -1131,7 +1141,8 @@ function medirCategoriaSelecionada() {
   if (!caixa) return;
   const janela=caixa.querySelector("span");
   const texto=janela.firstElementChild;
-  campo.title=texto.textContent=campo.selectedOptions[0]?.textContent.trim()||"";
+  texto.textContent=campo.selectedOptions[0]?.textContent.trim()||"";
+  campo.title=campo.value ? categoriaParaExibir(campo.value,document.getElementById("produtoTipoItem").value) : texto.textContent;
   const excesso=texto.scrollWidth-janela.clientWidth;
   caixa.classList.toggle("rolar",excesso>1 && janela.clientWidth>0);
   texto.style.setProperty("--fim", -Math.max(0,excesso)+"px");
@@ -1514,6 +1525,7 @@ function renderCategoriasPersonalizadasProduto() {
       if(!window.crvOperadorPodeModulo?.("produtos",permissao))return;
       const el=document.createElement("button");
       el.type="button";el.className="btn-ghost";el.textContent=texto;
+      el.dataset.acao=texto.toLowerCase();
       el.disabled=categoriaOcupada || !ajustesProntos;
       el.onclick=fn;botoes.append(el);
     }
@@ -1536,7 +1548,7 @@ function renderCategoriasPersonalizadasProduto() {
           registro.append(nome);
           if(window.crvOperadorPodeModulo?.("produtos","editar")){
             const editar=document.createElement("button");
-            editar.type="button";editar.className="btn-ghost";editar.textContent="Editar item";
+            editar.type="button";editar.className="btn-ghost";editar.dataset.acao="editar";editar.textContent="Editar item";
             editar.onclick=()=>{
               if(categoriaOcupada || !window.crvOperadorPodeModulo?.("produtos","editar")) return;
               fecharModalCategoriasProduto();
@@ -2044,18 +2056,18 @@ function renderProdutos() {
             </span>
 
             ${
-              categoria
-                ? `<span class="produto-categoria">${escaparHTMLProduto(nomeExibido(categoria,tipoItem))}</span>`
-                : `<span></span>`
-            }
-
-            ${
               produto.produto_rapido
                 ? `<span class="badge-rapido">
                      <i data-lucide="zap" width="11" height="11"></i>
                      Rápido
                    </span>`
                 : ""
+            }
+
+            ${
+              categoria
+                ? `<span class="produto-categoria" title="${escaparHTMLProduto(nomeExibido(categoria,tipoItem))}">${escaparHTMLProduto(nomeExibido(categoria,tipoItem))}</span>`
+                : `<span class="sem-rotulo"></span>`
             }
 
           </div>

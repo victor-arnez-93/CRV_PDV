@@ -2745,8 +2745,7 @@
   @keyframes lerCategoria {0%,16%,100% {transform:translateX(0)} 48%,65% {transform:translateX(var(--fim))}}
 }
 @media(prefers-reduced-motion:reduce){
-  .categoria-leitura.rolar > span {position:static;white-space:normal;margin-top:5px;}
-  .categoria-leitura.rolar > span span {white-space:normal;flex:1;overflow-wrap:anywhere;}
+  .categoria-leitura.rolar > span {visibility:hidden;}
   .categoria-leitura.rolar select {color:var(--text-primary)!important;}
 }
 
@@ -2768,3 +2767,47 @@
   #editarRotulo:not([hidden]) {grid-template-columns:repeat(2,minmax(0,1fr));}
   #editarRotulo label {grid-column:1/-1;}
 }
+
+/* Catálogo: ações compactas e alinhadas aos campos. */
+#formCategoriaCatalogo :is(.input,button), #editarRotulo :is(input,button) {
+  box-sizing:border-box; height:44px; min-height:0; padding-block:0; margin-bottom:0;
+}
+#formCategoriaCatalogo button, #editarRotulo button {
+  width:auto; min-width:0; padding-inline:18px; font-size:.85rem; line-height:1.2; margin:0;
+}
+#modalCategoriasProduto {
+  --editar-cat:#72b4ff; --pausar-cat:#f4bb51; --ativar-cat:#51d99a; --remover-cat:#ff727b;
+}
+[data-theme="light"] #modalCategoriasProduto {
+  --editar-cat:#154fa5; --pausar-cat:#905300; --ativar-cat:#087143; --remover-cat:#bd2333;
+}
+#listaCategoriasPersonalizadasProduto [data-acao="editar"] {--acao-cat:var(--editar-cat);}
+#listaCategoriasPersonalizadasProduto [data-acao="desativar"] {--acao-cat:var(--pausar-cat);}
+#listaCategoriasPersonalizadasProduto :is([data-acao="ativar"],[data-acao="restaurar"]) {--acao-cat:var(--ativar-cat);}
+#listaCategoriasPersonalizadasProduto [data-acao="excluir"] {--acao-cat:var(--remover-cat);}
+#listaCategoriasPersonalizadasProduto button[data-acao] {
+  color:var(--acao-cat);border:1px solid color-mix(in srgb,var(--acao-cat) 42%,transparent);
+  background:color-mix(in srgb,var(--acao-cat) 9%,transparent);
+  box-sizing:border-box;min-height:32px;height:auto;padding:6px 12px;
+}
+#listaCategoriasPersonalizadasProduto button[data-acao]:is(:hover,:focus-visible) {
+  border-color:currentColor;background:color-mix(in srgb,var(--acao-cat) 18%,transparent);
+}
+#modalProduto .categoria-leitura select {width:100%;min-width:0;}
+.categoria-leitura.rolar:has(select:open) > span span {animation:none;}
+.categoria-leitura.rolar select optgroup {color:var(--text-primary);background:var(--bg-elevated);}
+.produtos-grid:not(.modo-lista) .produto-card .produto-badges {
+  display:grid;grid-template-columns:max-content minmax(0,1fr);
+  grid-template-rows:20px 19px;gap:3px 6px;min-width:0;max-width:100%;justify-items:start;align-items:center;
+}
+.produto-badges :is(.produto-tipo-badge,.badge-rapido) {white-space:nowrap;padding:2px 6px;}
+.produto-card .produto-badges .produto-categoria {
+  grid-column:1/-1;grid-row:2;min-width:0;max-width:100%;display:block;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:14px;padding:1px 7px;
+}
+.produto-badges .sem-rotulo {grid-column:1/-1;grid-row:2;}
+@media(min-width:1025px) {
+  .produtos-grid:not(.modo-lista) .produto-card {padding-block:14px;gap:4px;}
+}
+.produto-card .produto-badges .badge-rapido {min-width:0;max-width:100%;overflow:hidden;}
+.produto-card > div:first-child > .badge-danger {flex:none;}
