@@ -1690,11 +1690,12 @@ body.light .jogo-caixa-status.cobranca {
 
 .jogo-caixa-rateio button {
   width: auto;
+  justify-self: start;
 
-  height: 36px;
-  min-height: 36px;
+  height: 40px;
+  min-height: 40px;
 
-  padding: 0 12px;
+  padding: 0 24px;
 
   display: inline-flex;
   align-items: center;

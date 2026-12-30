@@ -152,10 +152,43 @@ window.crvImprimirRelatorio = function ({ titulo, conteudo, tipo = titulo, filtr
           font-size: 10px;
           color: #666;
         }
+
+        /* A folha é uma tabela só para o espaço do rodapé se repetir em cada página. */
+        .folha,
+        .folha > tbody > tr > td,
+        .folha > tfoot > tr > td {
+          margin: 0;
+          padding: 0;
+          border: 0;
+          font-size: inherit;
+        }
+
+        .folha > tbody > tr {
+          page-break-inside: auto;
+        }
+
+        @media print {
+          .folha > tfoot > tr > td {
+            height: 12mm;
+          }
+
+          .footer {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            margin: 0;
+            padding-top: 2mm;
+            background: #fff;
+          }
+        }
       </style>
     </head>
 
     <body>
+      <table class="folha">
+      <tfoot><tr><td></td></tr></tfoot>
+      <tbody><tr><td>
       <div class="logo">
         <img src="assets/logo1.png">
       </div>
@@ -168,6 +201,8 @@ window.crvImprimirRelatorio = function ({ titulo, conteudo, tipo = titulo, filtr
       </div>
 
       ${conteudo}
+      </td></tr></tbody>
+      </table>
 
       <div class="footer">
         CRV PDV • Relatório gerado automaticamente pelo sistema
