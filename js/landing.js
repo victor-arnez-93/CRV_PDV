@@ -24,50 +24,265 @@
     link.rel = "noopener";
   });
 
-  // ===== TELA DA ABERTURA: endireita conforme a página desce =====
-  const palco = document.getElementById("palco");
-  let agendado = false;
+  // ===== CAIXA DA ABERTURA =====
+  // Vende sozinho até a pessoa tocar; depois, quem vende é ela.
+  const pdv = document.getElementById("pdv");
+  const produtos = {
+    cafe: ["Café expresso", 7, 120], pao: ["Pão de queijo", 8, 64], suco: ["Suco de laranja", 12, 36],
+    bolo: ["Bolo de cenoura", 13, 9], misto: ["Misto quente", 16, 25], agua: ["Água mineral", 4, 48]
+  };
+  const pagamentos = { dinheiro: 230, cartao: 473, pix: 491 };
+  const itens = document.getElementById("pdvItens");
+  const aviso = document.getElementById("pdvAviso");
+  const reais = valor => `R$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+  const hoje = () => pagamentos.dinheiro + pagamentos.cartao + pagamentos.pix;
+  let carrinho = new Map();
+  let forma = "";
+  let vendasHoje = 35;
+  let limparAviso = 0;
 
-  function endireitar() {
-    agendado = false;
-    const topo = palco.getBoundingClientRect().top;
-    const inicio = innerHeight * .62;
-    const avanco = Math.min(1, Math.max(0, (inicio - topo) / (innerHeight * .5)));
-    palco.style.setProperty("--avanco", semMovimento.matches ? "1" : avanco.toFixed(3));
+  const totalCarrinho = () => [...carrinho].reduce((soma, [codigo, qtd]) => soma + produtos[codigo][1] * qtd, 0);
+
+  function avisar(texto, falta = false) {
+    clearTimeout(limparAviso);
+    aviso.textContent = texto;
+    aviso.classList.toggle("falta", falta);
+    aviso.classList.add("mostra");
+    limparAviso = setTimeout(() => aviso.classList.remove("mostra"), 1900);
   }
 
-  function pedirQuadro() {
-    if (agendado) return;
-    agendado = true;
-    requestAnimationFrame(endireitar);
+  function mostrarCarrinho(novo) {
+    itens.replaceChildren(...[...carrinho].map(([codigo, qtd]) => {
+      const item = document.createElement("li");
+      item.innerHTML = "<i></i><span></span><b></b>";
+      item.children[0].textContent = `${qtd}x`;
+      item.children[1].textContent = produtos[codigo][0];
+      item.children[2].textContent = reais(produtos[codigo][1] * qtd);
+      if (codigo === novo) item.classList.add("novo");
+      return item;
+    }));
+    document.getElementById("pdvTotal").textContent = reais(totalCarrinho());
   }
 
-  endireitar();
-  addEventListener("scroll", pedirQuadro, { passive: true });
-  addEventListener("resize", pedirQuadro);
-
-  // ===== ABAS =====
-  const abas = [...document.querySelectorAll('[role="tab"]')];
-
-  function abrirAba(aba, focar) {
-    abas.forEach(item => {
-      const ativa = item === aba;
-      item.setAttribute("aria-selected", String(ativa));
-      item.tabIndex = ativa ? 0 : -1;
-      document.getElementById(item.getAttribute("aria-controls")).hidden = !ativa;
-    });
-    if (focar) aba.focus();
+  function escolherForma(nova) {
+    forma = nova;
+    pdv.querySelectorAll("[data-forma]").forEach(botao =>
+      botao.setAttribute("aria-pressed", String(botao.dataset.forma === nova)));
   }
 
-  abas.forEach((aba, indice) => {
-    aba.addEventListener("click", () => abrirAba(aba));
-    aba.addEventListener("keydown", evento => {
-      const passo = { ArrowRight: 1, ArrowLeft: -1 }[evento.key];
-      if (!passo) return;
-      evento.preventDefault();
-      abrirAba(abas[(indice + passo + abas.length) % abas.length], true);
-    });
+  function colocar(codigo) {
+    const qtd = (carrinho.get(codigo) || 0) + 1;
+    if (qtd > produtos[codigo][2]) return avisar("Acabou no estoque", true);
+    if (!carrinho.has(codigo) && carrinho.size === 3) return avisar("Finalize esta venda primeiro", true);
+    carrinho.set(codigo, qtd);
+    mostrarCarrinho(codigo);
+  }
+
+  function mostrarBarras() {
+    const maior = Math.max(...Object.values(pagamentos));
+    Object.entries(pagamentos).forEach(([nome, valor]) =>
+      pdv.querySelector(`[data-barra="${nome}"] i`).style.setProperty("--parte", `${Math.round(valor / maior * 100)}%`));
+  }
+
+  function contar(elemento, de, ate) {
+    if (semMovimento.matches) { elemento.textContent = reais(ate); return; }
+    const inicio = performance.now();
+    (function quadro(agora) {
+      const parte = Math.min(1, Math.max(0, (agora - inicio) / 700));
+      elemento.textContent = reais(parte === 1 ? ate : Math.round(de + (ate - de) * parte));
+      if (parte < 1) requestAnimationFrame(quadro);
+    })(inicio);
+  }
+
+  function finalizar() {
+    if (!carrinho.size) return avisar("Coloque um produto primeiro", true);
+    if (!forma) return avisar("Escolha a forma de pagamento", true);
+    const antes = hoje();
+    const vendidos = carrinho;
+    pagamentos[forma] += totalCarrinho();
+    vendidos.forEach((qtd, codigo) => { produtos[codigo][2] -= qtd; });
+    const depois = hoje();
+    const quantidade = ++vendasHoje;
+    carrinho = new Map();
+    mostrarCarrinho();
+    escolherForma("");
+    avisar("Venda registrada");
+    pdv.classList.remove("vendeu");
+    void pdv.offsetWidth;
+    pdv.classList.add("vendeu");
+
+    // Os quadros mudam quando o sinal chega neles.
+    setTimeout(() => {
+      // O que acabou de sair aparece no quadro de estoque.
+      const linhas = [...pdv.querySelectorAll("[data-estoque]")];
+      const fora = [...vendidos.keys()].filter(codigo => !linhas.some(linha => linha.dataset.estoque === codigo));
+      linhas.forEach(linha => {
+        if (!vendidos.has(linha.dataset.estoque) && fora.length) linha.dataset.estoque = fora.shift();
+        const codigo = linha.dataset.estoque;
+        linha.firstElementChild.textContent = produtos[codigo][0];
+        linha.lastElementChild.textContent = produtos[codigo][2];
+        linha.classList.toggle("mudou", vendidos.has(codigo));
+      });
+      contar(document.getElementById("pdvHoje"), antes, depois);
+      document.getElementById("pdvQtd").textContent = quantidade;
+      mostrarBarras();
+    }, semMovimento.matches ? 0 : 700);
+  }
+
+  mostrarBarras();
+
+  // Demonstração automática.
+  const roteiros = [["cafe", "pao", "cafe", "pix"], ["misto", "suco", "cartao"], ["bolo", "cafe", "agua", "dinheiro"], ["pao", "pao", "suco", "pix"]];
+  let automatico = !semMovimento.matches;
+  let naTela = false;
+  let relogio = 0;
+  let roteiro = 0;
+  let passo = 0;
+
+  function tocar(botao) {
+    botao.classList.add("tocado");
+    setTimeout(() => botao.classList.remove("tocado"), 220);
+  }
+
+  function proximoPasso() {
+    clearTimeout(relogio);
+    if (!automatico || !naTela || document.hidden) return;
+    const acao = roteiros[roteiro][passo++];
+    let espera = 850;
+    if (!acao) {
+      tocar(document.getElementById("pdvFinalizar"));
+      finalizar();
+      passo = 0;
+      roteiro = (roteiro + 1) % roteiros.length;
+      espera = 3400;
+    } else if (produtos[acao]) {
+      if (produtos[acao][2] < 3) produtos[acao][2] += 24;
+      tocar(pdv.querySelector(`[data-produto="${acao}"]`));
+      colocar(acao);
+    } else {
+      escolherForma(acao);
+      espera = 1100;
+    }
+    relogio = setTimeout(proximoPasso, espera);
+  }
+
+  function assumir() {
+    if (!automatico) return;
+    automatico = false;
+    clearTimeout(relogio);
+    aviso.setAttribute("role", "status");
+  }
+
+  // O leitor de tela só ouve as vendas da própria pessoa.
+  if (automatico) aviso.removeAttribute("role");
+  else ["cafe", "pao", "cafe"].forEach(colocar);
+
+  pdv.addEventListener("click", evento => {
+    const botao = evento.target.closest("button");
+    if (!botao) return;
+    assumir();
+    if (botao.dataset.produto) colocar(botao.dataset.produto);
+    else if (botao.dataset.forma) escolherForma(botao.dataset.forma);
+    else finalizar();
   });
+  new IntersectionObserver(([entrada]) => {
+    naTela = entrada.isIntersecting;
+    clearTimeout(relogio);
+    if (naTela) relogio = setTimeout(proximoPasso, 900);
+  }, { threshold: .25 }).observe(pdv);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) proximoPasso(); });
+
+  // ===== ENTRADAS =====
+  raiz.classList.add("js");
+  document.querySelectorAll("h1, .titulo h2, .queda h2, .negocios h2, .comecar h2, .duvidas h2, .final h2").forEach(titulo => {
+    titulo.classList.add("letras");
+    titulo.replaceChildren(...titulo.textContent.trim().split(/\s+/).flatMap((texto, i) => {
+      const palavra = document.createElement("span");
+      const dentro = document.createElement("span");
+      palavra.className = "palavra";
+      palavra.style.setProperty("--i", i);
+      dentro.textContent = texto;
+      palavra.append(dentro);
+      return i ? [" ", palavra] : [palavra];
+    }));
+  });
+  document.querySelectorAll(".abertura-texto > p, .abertura .acoes, .pdv, .titulo p, .queda p, .simulador, .negocios-grade p, .tipos, .ajuste, .comecar .botao, .passos li, .duvidas details, .recursos div, .final .acoes")
+    .forEach(peca => { if (!peca.closest(".ajuste") || peca.matches(".ajuste")) peca.classList.add("surge"); });
+  document.querySelectorAll(".recursos, .passos").forEach(grupo =>
+    [...grupo.children].forEach((peca, i) => peca.style.setProperty("--i", i % 4)));
+  const olho = new IntersectionObserver(entradas => entradas.forEach(entrada => {
+    if (!entrada.isIntersecting) return;
+    entrada.target.classList.add("visto");
+    olho.unobserve(entrada.target);
+  }), { rootMargin: "0px 0px -8% 0px" });
+  document.querySelectorAll(".letras, .surge").forEach(peca => olho.observe(peca));
+
+  // ===== O DIA: a tela ao lado acompanha a etapa =====
+  const vitrine = document.getElementById("vitrine");
+  const etapas = [...document.querySelectorAll(".etapa")];
+  const telas = etapas.map(etapa => vitrine.appendChild(etapa.querySelector(".janela").cloneNode(true)));
+
+  function abrirEtapa(indice) {
+    etapas.forEach((etapa, i) => etapa.classList.toggle("ativa", i === indice));
+    telas.forEach((tela, i) => {
+      tela.classList.toggle("ativa", i === indice);
+      tela.classList.toggle("passou", i < indice);
+    });
+  }
+
+  abrirEtapa(0);
+  const meio = new IntersectionObserver(entradas => entradas.forEach(entrada => {
+    if (entrada.isIntersecting) abrirEtapa(etapas.indexOf(entrada.target));
+  }), { rootMargin: "-50% 0px -50% 0px" });
+  etapas.forEach(etapa => meio.observe(etapa));
+
+  // ===== TIPO DE NEGÓCIO (mesmas categorias do cadastro de produtos) =====
+  const negocios = {
+    loja: ["uma loja", "Caixa|Produtos e estoque|Clientes|Compras|Relatórios", "Produtos|Bebidas|Alimentos|Serviços|Combos"],
+    mercado: ["um mercado", "Caixa|Código de barras|Produtos e estoque|Compras|Relatórios", "Mercearia|Bebidas|Higiene|Limpeza|Congelados|Laticínios"],
+    padaria: ["uma padaria", "Caixa|Comandas|Produtos e estoque|Compras|Relatórios", "Pães|Salgados|Doces|Bolos|Frios|Laticínios"],
+    cafeteria: ["uma lanchonete", "Caixa|Comandas|Produtos e estoque|Compras|Relatórios", "Cafés|Lanches|Salgados|Doces|Bolos|Porções"],
+    bar: ["um bar", "Caixa|Comandas|Produtos e estoque|Compras|Relatórios", "Bebidas alcoólicas|Refrigerantes|Petiscos|Alimentos|Combos"],
+    servicos: ["uma prestadora de serviços", "Caixa|Clientes|Produtos e serviços|Vendas|Relatórios", "Serviços|Pacotes|Produtos|Outros"],
+    arena: ["uma arena", "Caixa|Comandas|Agenda de horários|Produtos e estoque|Relatórios", "Bebidas|Alimentos|Lanches|Salgados|Combos"]
+  };
+  const botaoAjuste = document.getElementById("ajusteBotao");
+
+  function preencher(id, texto, atraso) {
+    document.getElementById(id).replaceChildren(...texto.split("|").map((nome, i) => {
+      const item = document.createElement("li");
+      item.textContent = nome;
+      item.style.setProperty("--i", i + atraso);
+      return item;
+    }));
+  }
+
+  document.querySelectorAll("[data-tipo]").forEach((botao, _, todos) => botao.addEventListener("click", () => {
+    const [nome, telasDoTipo, categorias] = negocios[botao.dataset.tipo];
+    todos.forEach(item => item.setAttribute("aria-pressed", String(item === botao)));
+    document.getElementById("ajusteNome").textContent = botao.textContent;
+    preencher("ajusteTelas", telasDoTipo, 0);
+    preencher("ajusteCategorias", categorias, 4);
+    botaoAjuste.href = `https://wa.me/5515997021387?text=${encodeURIComponent(`Olá! Vim pelo site. Tenho ${nome} e quero ver o CRV PDV funcionando.`)}`;
+  }));
+
+  // ===== DETALHES =====
+  document.querySelector(".recursos").addEventListener("pointermove", evento => {
+    const bloco = evento.target.closest(".recursos div");
+    if (!bloco) return;
+    const caixa = bloco.getBoundingClientRect();
+    bloco.style.setProperty("--x", `${evento.clientX - caixa.left}px`);
+    bloco.style.setProperty("--y", `${evento.clientY - caixa.top}px`);
+  });
+
+  // O botão flutuante sai quando já há outro do WhatsApp na tela, nem cobre a simulação.
+  const flutuante = document.getElementById("flutuante");
+  const comBotao = new Set();
+  const beiras = new IntersectionObserver(entradas => {
+    entradas.forEach(({ target, isIntersecting }) => comBotao[isIntersecting ? "add" : "delete"](target));
+    flutuante.classList.toggle("visivel", comBotao.size === 0);
+  });
+  document.querySelectorAll(".abertura, .ajuste, .simulador, .final, .rodape").forEach(parte => beiras.observe(parte));
 
   // ===== SIMULAÇÃO DO CAIXA SEM INTERNET =====
   const simulador = document.getElementById("simulador");
@@ -75,8 +290,8 @@
   const status = document.getElementById("simStatus");
   const internet = document.getElementById("simInternet");
   const exemplos = [
-    ["2 cervejas lata", "R$ 14,00"], ["1 porção de batata", "R$ 38,00"],
-    ["3 espetinhos", "R$ 36,00"], ["1 isotônico", "R$ 10,00"], ["2 águas", "R$ 6,00"]
+    ["2 cafés expressos", "R$ 14,00"], ["1 misto quente", "R$ 16,00"],
+    ["3 pães de queijo", "R$ 24,00"], ["1 suco de laranja", "R$ 12,00"], ["2 águas", "R$ 8,00"]
   ];
   let proxima = 0;
 
@@ -104,6 +319,7 @@
     item.querySelector("span").textContent = nome;
     item.querySelector("b").textContent = valor;
     marcar(item, !conectado());
+    item.className = "novo";
     lista.prepend(item);
     while (lista.children.length > 4) lista.lastElementChild.remove();
     atualizarStatus();
