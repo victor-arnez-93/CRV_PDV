@@ -183,7 +183,7 @@
 
     // No aplicativo instalado, sem sessão, vai direto ao acesso em vez da vitrine.
     if (pagina === "index.html" && instalado()) {
-      document.querySelector("[data-prelogin-open]")?.click();
+      location.replace("login.html");
     }
   });
 })();

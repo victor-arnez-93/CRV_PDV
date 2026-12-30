@@ -755,6 +755,14 @@ export const artigos = [
     relacionados: ["senha_operador"]
   },
   {
+    id: "liberacao_conta",
+    pergunta: "Minha conta está aguardando liberação, e agora?",
+    direto: [/aguardando (?:a )?liberacao/, /(?:conta|acesso|login|sistema) (?:esta |foi |ficou )?(?:pausad[oa]|suspens[oa])/, /(?:liberar|libera|liberam|liberacao).{0,14}(?:minha conta|meu acesso|conta nova|da conta)/, /(?:criar|crio) (?:uma |minha )?conta/],
+    peso: 3,
+    texto: "O acesso é um login só, com o e-mail e a senha da conta principal. Conta nova se cria na tela de login, em **Criar minha conta**, com confirmação por e-mail.\n\nDepois disso, a CRV libera cada conta pessoalmente. Enquanto espera, a tela mostra o botão do WhatsApp e o **Já fui liberado, verificar**. Se aparecer **Acesso pausado**, os dados continuam guardados: fale com a CRV para reativar. Eu não consigo liberar por aqui.",
+    relacionados: ["senha_conta"]
+  },
+  {
     id: "dados_empresa",
     pergunta: "Como altero os dados da empresa?",
     direto: [/dados da (?:empresa|loja|arena)/, /(?:nome|cnpj|endereco|telefone) (?:da|do) (?:empresa|loja|negocio|arena)/, /razao social|nome fantasia/, /tipo de negocio|segmento/],

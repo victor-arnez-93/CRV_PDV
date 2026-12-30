@@ -626,6 +626,12 @@ Nunca me envie sua senha por aqui, nem para o suporte.
 
 Se não aparecer: **Alterar Senha** aparece só na conta principal. Senha de operador é trocada em **Configurações → Operadores**.
 
+### Minha conta está aguardando liberação, e agora?
+
+O acesso é um login só, com o e-mail e a senha da conta principal. Conta nova se cria na tela de login, em **Criar minha conta**, com confirmação por e-mail.
+
+Depois disso, a CRV libera cada conta pessoalmente. Enquanto espera, a tela mostra o botão do WhatsApp e o **Já fui liberado, verificar**. Se aparecer **Acesso pausado**, os dados continuam guardados: fale com a CRV para reativar. Eu não consigo liberar por aqui.
+
 ### Como altero os dados da empresa?
 
 Em **Configurações**, clique em **Editar dados**, altere o que precisar e use **Salvar alterações**. Ali também ficam a categoria e o **Tipo de negócio**.

@@ -85,6 +85,31 @@ async function obterSessao() {
   }
 }
 
+// Situação da empresa, liberada à mão pela CRV: "liberado", "aguardando" ou "bloqueado".
+// Quem decide é o banco, que não entrega dados de empresa bloqueada. Aqui é só o aviso.
+async function consultarSituacao() {
+  const { data, error } = await sb.rpc("crv_situacao_acesso");
+
+  // Banco ainda sem a liberação manual: tudo continua como antes.
+  if (error && ["PGRST202", "42883"].includes(error.code)) return "liberado";
+  if (error) throw error;
+
+  return ["aguardando", "bloqueado"].includes(data) ? data : "liberado";
+}
+
+function aplicarAcessoNegado(situacao) {
+  window.CRV_SITUACAO = situacao;
+  window.APP_USER = null;
+  window.APP_EMPRESA_ID = null;
+  window.APP_EMPRESA = null;
+
+  // Vendas pendentes continuam guardadas no aparelho e sobem se o acesso voltar.
+  localStorage.removeItem("CRV_OFFLINE_CONTEXT_V1");
+
+  log("Acesso da empresa: " + situacao, "warn");
+  if (!paginaPublica()) window.location.replace("login.html");
+}
+
 async function verificarSessao() {
   if (navigator.onLine === false && !paginaPublica() && continuarSemInternet()) return;
 
@@ -102,6 +127,15 @@ async function verificarSessao() {
           p_nome: USER.user_metadata?.nome || USER.email,
           p_email: USER.email
         });
+
+        const situacao = await consultarSituacao();
+
+        if (situacao !== "liberado") {
+          aplicarAcessoNegado(situacao);
+          return;
+        }
+
+        window.CRV_SITUACAO = situacao;
 
         const { data: usuarioSistema, error: userError } = await sb
           .from("usuarios")
@@ -163,7 +197,22 @@ async function verificarSessao() {
   // ==========================================
   // 🔑 LOGIN
   // ==========================================
+  let ultimoErroLogin = "";
+
+  function explicarErroLogin(err) {
+    if (/email not confirmed/i.test(err?.message) || err?.code === "email_not_confirmed") {
+      return "Falta confirmar seu e-mail. Abra o link que enviamos para você e entre de novo.";
+    }
+    if (navigator.onLine === false || err?.name === "AuthRetryableFetchError") {
+      return "Sem conexão com o sistema. Confira a internet e tente de novo.";
+    }
+    if (err?.status === 429) return "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.";
+    return "E-mail ou senha inválidos.";
+  }
+
   async function login(email, senha) {
+    ultimoErroLogin = "";
+
     try {
       log("Tentando login...");
 
@@ -184,6 +233,7 @@ async function verificarSessao() {
       return true;
 
     } catch (err) {
+      ultimoErroLogin = explicarErroLogin(err);
       log("Erro no login: " + err.message, "error");
       return false;
     }
@@ -192,26 +242,7 @@ async function verificarSessao() {
 
 async function cadastrarConta(nome, email, senha) {
   try {
-    log("Verificando e-mail antes do cadastro...");
-
     const emailNormalizado = String(email || "").trim().toLowerCase();
-
-    const { data: usuarioExistente, error: erroUsuarioExistente } = await sb
-      .from("usuarios")
-      .select("id, email")
-      .ilike("email", emailNormalizado)
-      .maybeSingle();
-
-    if (erroUsuarioExistente) {
-      throw erroUsuarioExistente;
-    }
-
-    if (usuarioExistente) {
-      return {
-        ok: false,
-        mensagem: "Este e-mail já está cadastrado. Faça login ou recupere sua senha."
-      };
-    }
 
     log("Criando conta...");
 
@@ -231,11 +262,20 @@ async function cadastrarConta(nome, email, senha) {
 
     if (error) throw error;
 
+    // E-mail repetido: o Supabase responde sem erro, mas sem nenhuma identidade.
+    if (data.user && data.user.identities?.length === 0) {
+      return {
+        ok: false,
+        mensagem: "Este e-mail já está cadastrado. Faça login ou recupere sua senha."
+      };
+    }
+
     return {
       ok: true,
       user: data.user,
+      entrou: Boolean(data.session),
       mensagem:
-        "Conta criada. Confirme seu e-mail antes de entrar."
+        "Conta criada. Abra o e-mail que enviamos e confirme seu endereço."
     };
 
   } catch (err) {
@@ -322,6 +362,7 @@ async function enviarRecuperacaoSenha(email) {
   // ==========================================
 window.auth = {
   login,
+  erroLogin: () => ultimoErroLogin || "E-mail ou senha inválidos.",
   cadastrarConta,
   enviarRecuperacaoSenha,
   logout,
@@ -362,10 +403,16 @@ window.aguardarEmpresaCRV = aguardarEmpresaCRV;
     window.location.href = "login.html";
   });
 
+  // Bloqueio no meio do uso: supabase.js percebe na verificação periódica.
+  document.addEventListener("crv:acesso-negado", evento => {
+    if (!paginaPublica()) aplicarAcessoNegado(evento.detail);
+  });
+
   document.addEventListener("DOMContentLoaded", async () => {
     log("Inicializando módulo de autenticação...");
 
     await verificarSessao();
+    document.dispatchEvent(new Event("crv:sessao-verificada"));
 
     if (!paginaPublica() && !USER) {
       log("Acesso direto bloqueado - redirecionando", "warn");

@@ -98,6 +98,19 @@
         document.dispatchEvent(new Event("crv:sessao-encerrada"));
         throw new Error("Sessão encerrada.");
       }
+
+      // Uma pergunta só: responde se o banco está no ar e se a empresa segue liberada.
+      const situacao = await sb.rpc("crv_situacao_acesso");
+
+      if (!situacao.error) {
+        if (["aguardando", "bloqueado"].includes(situacao.data)) {
+          document.dispatchEvent(new CustomEvent("crv:acesso-negado", { detail: situacao.data }));
+        }
+        window.CRV_SESSAO_LOCAL = false;
+        return;
+      }
+
+      if (!["PGRST202", "42883"].includes(situacao.error.code)) throw situacao.error;
     }
 
     const { error } = await sb.from("produtos").select("id").limit(1);

@@ -6225,3 +6225,16 @@ body.caixa-modo-balcao :is(.pdv-cart, .caixa-itens-balcao, .caixa-infobar) {
 }
 body.caixa-modo-balcao .caixa-itens-balcao .cart-items { background: transparent; }
 body.caixa-modo-balcao #caixaCarrinho > .caixa-pagamento-corpo.caixa-pagamento-corpo { scrollbar-gutter: auto; padding-right: 0; }
+
+/* Carrinho em tela estreita: quatro elementos em três colunas jogavam o X para baixo.
+   Nome e X em cima; quantidade e valor embaixo, alinhados à direita com o X. */
+@media (max-width: 768px) {
+  .cart-item { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+}
+@media (max-width: 480px) {
+  .cart-item { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+  .cart-item-name { grid-area: 1 / 1; }
+  .cart-item-remove { grid-area: 1 / 2; justify-content: flex-end; }
+  .cart-item-qty { grid-area: 2 / 1; justify-self: start; }
+  .cart-item-price { grid-area: 2 / 2; }
+}

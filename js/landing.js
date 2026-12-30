@@ -1,170 +1,122 @@
 (() => {
   "use strict";
 
-  const html = document.documentElement;
-  const themeToggle = document.getElementById("themeToggle");
-  let temaAtual = localStorage.getItem("crv-landing-theme") === "light" ? "light" : "dark";
+  const raiz = document.documentElement;
+  const semMovimento = matchMedia("(prefers-reduced-motion: reduce)");
+
+  // ===== TEMA =====
+  const botaoTema = document.getElementById("themeToggle");
 
   function aplicarTema(tema) {
-    temaAtual = tema;
-    html.setAttribute("data-theme", tema);
-    localStorage.setItem("crv-landing-theme", tema);
-    themeToggle.setAttribute("aria-checked", String(tema === "dark"));
+    raiz.setAttribute("data-theme", tema);
+    botaoTema.setAttribute("aria-checked", String(tema === "dark"));
+    try { localStorage.setItem("crv-landing-theme", tema); } catch (_) { /* Só uma preferência. */ }
   }
 
-  aplicarTema(temaAtual);
-  themeToggle.addEventListener("click", () => aplicarTema(temaAtual === "dark" ? "light" : "dark"));
+  aplicarTema(raiz.getAttribute("data-theme") === "light" ? "light" : "dark");
+  botaoTema.addEventListener("click", () =>
+    aplicarTema(raiz.getAttribute("data-theme") === "dark" ? "light" : "dark"));
 
-  function iniciarAnimacoes() {
-    const reduzirMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const elementosReveal = [...document.querySelectorAll(".reveal")];
-
-    if (
-      reduzirMovimento ||
-      typeof window.gsap === "undefined" ||
-      typeof window.ScrollMagic === "undefined"
-    ) {
-      const observer = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("visible");
-            observer.unobserve(entry.target);
-          }
-        });
-      }, { threshold: .12 });
-
-      elementosReveal.forEach(el => observer.observe(el));
-      return;
-    }
-
-    const controller = new ScrollMagic.Controller();
-
-    gsap.from(".hero-content > *", {
-      autoAlpha: 0,
-      y: 20,
-      duration: .72,
-      stagger: .09,
-      ease: "power2.out",
-      delay: .08,
-      clearProps: "opacity,visibility,transform"
-    });
-
-    elementosReveal.forEach((elemento, index) => {
-      gsap.set(elemento, {
-        autoAlpha: 0,
-        y: 24
-      });
-
-      new ScrollMagic.Scene({
-        triggerElement: elemento,
-        triggerHook: .9,
-        reverse: false
-      })
-        .on("enter", () => {
-          gsap.to(elemento, {
-            autoAlpha: 1,
-            y: 0,
-            duration: .72,
-            delay: Math.min((index % 3) * .035, .07),
-            ease: "power2.out",
-            onComplete: () => {
-              elemento.classList.add("visible");
-              gsap.set(elemento, { clearProps: "opacity,visibility,transform" });
-            }
-          });
-        })
-        .addTo(controller);
-    });
-
-  }
-
-  iniciarAnimacoes();
-
-  document.querySelectorAll("[data-whatsapp-message]").forEach(link => {
-    const mensagem = link.dataset.whatsappMessage;
-    link.href = `https://wa.me/5515997021387?text=${encodeURIComponent(mensagem)}`;
+  // ===== WHATSAPP COM MENSAGEM PRONTA =====
+  document.querySelectorAll("[data-whatsapp]").forEach(link => {
+    link.href = `https://wa.me/5515997021387?text=${encodeURIComponent(link.dataset.whatsapp)}`;
     link.target = "_blank";
     link.rel = "noopener";
   });
 
-  const SUPABASE_URL = "https://qpytwbiiqixkitnpksna.supabase.co";
-  const SUPABASE_ANON_KEY = "sb_publishable_9Bc3KFSsNOQ3Qc9Q9DEfCQ_GBD-_K-F";
-  const supabasePrelogin = SUPABASE_ANON_KEY && window.supabase
-    ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-    : null;
+  // ===== TELA DA ABERTURA: endireita conforme a página desce =====
+  const palco = document.getElementById("palco");
+  let agendado = false;
 
-  const preloginModal = document.getElementById("preloginModal");
-  const fecharPrelogin = document.getElementById("fecharPrelogin");
-  const btnValidarPrelogin = document.getElementById("btnValidarPrelogin");
-  const preloginFeedback = document.getElementById("preloginFeedback");
-  const preloginEmail = document.getElementById("preloginEmail");
-  const preloginSenha = document.getElementById("preloginSenha");
-
-  function abrirPrelogin() {
-    preloginModal.classList.remove("hidden");
-    document.body.classList.add("modal-open");
-    setTimeout(() => preloginEmail.focus(), 50);
+  function endireitar() {
+    agendado = false;
+    const topo = palco.getBoundingClientRect().top;
+    const inicio = innerHeight * .62;
+    const avanco = Math.min(1, Math.max(0, (inicio - topo) / (innerHeight * .5)));
+    palco.style.setProperty("--avanco", semMovimento.matches ? "1" : avanco.toFixed(3));
   }
 
-  function fecharModalPrelogin() {
-    preloginModal.classList.add("hidden");
-    document.body.classList.remove("modal-open");
-    preloginFeedback.textContent = "";
+  function pedirQuadro() {
+    if (agendado) return;
+    agendado = true;
+    requestAnimationFrame(endireitar);
   }
 
-  document.querySelectorAll("[data-prelogin-open]").forEach(botao => {
-    botao.addEventListener("click", event => {
-      event.preventDefault();
-      abrirPrelogin();
+  endireitar();
+  addEventListener("scroll", pedirQuadro, { passive: true });
+  addEventListener("resize", pedirQuadro);
+
+  // ===== ABAS =====
+  const abas = [...document.querySelectorAll('[role="tab"]')];
+
+  function abrirAba(aba, focar) {
+    abas.forEach(item => {
+      const ativa = item === aba;
+      item.setAttribute("aria-selected", String(ativa));
+      item.tabIndex = ativa ? 0 : -1;
+      document.getElementById(item.getAttribute("aria-controls")).hidden = !ativa;
+    });
+    if (focar) aba.focus();
+  }
+
+  abas.forEach((aba, indice) => {
+    aba.addEventListener("click", () => abrirAba(aba));
+    aba.addEventListener("keydown", evento => {
+      const passo = { ArrowRight: 1, ArrowLeft: -1 }[evento.key];
+      if (!passo) return;
+      evento.preventDefault();
+      abrirAba(abas[(indice + passo + abas.length) % abas.length], true);
     });
   });
 
-  fecharPrelogin.addEventListener("click", fecharModalPrelogin);
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !preloginModal.classList.contains("hidden")) {
-      fecharModalPrelogin();
-    }
-  });
+  // ===== SIMULAÇÃO DO CAIXA SEM INTERNET =====
+  const simulador = document.getElementById("simulador");
+  const lista = document.getElementById("simLista");
+  const status = document.getElementById("simStatus");
+  const internet = document.getElementById("simInternet");
+  const exemplos = [
+    ["2 cervejas lata", "R$ 14,00"], ["1 porção de batata", "R$ 38,00"],
+    ["3 espetinhos", "R$ 36,00"], ["1 isotônico", "R$ 10,00"], ["2 águas", "R$ 6,00"]
+  ];
+  let proxima = 0;
 
-  async function validarPrelogin() {
-    const email = preloginEmail.value.trim();
-    const senha = preloginSenha.value.trim();
-    preloginFeedback.textContent = "";
+  const conectado = () => internet.getAttribute("aria-checked") === "true";
+  const guardadas = () => [...lista.querySelectorAll('[data-guardada="1"]')];
 
-    if (!email || !senha) {
-      preloginFeedback.textContent = "Informe e-mail e senha.";
-      return;
-    }
-
-    if (!supabasePrelogin) {
-      preloginFeedback.textContent = "Configure a chave pública do Supabase para validar o acesso.";
-      return;
-    }
-
-    btnValidarPrelogin.disabled = true;
-    btnValidarPrelogin.textContent = "Validando...";
-
-    const { data, error } = await supabasePrelogin.rpc("validar_pre_acesso", {
-      p_email: email,
-      p_senha: senha
-    });
-
-    btnValidarPrelogin.disabled = false;
-    btnValidarPrelogin.textContent = "Entrar";
-
-    if (error || data !== true) {
-      preloginFeedback.textContent = "Credencial inválida ou acesso inativo.";
-      return;
-    }
-
-    sessionStorage.setItem("crv-prelogin-ok", "true");
-    window.location.href = "login.html";
+  function marcar(item, guardada) {
+    item.dataset.guardada = guardada ? "1" : "0";
+    item.querySelector("em").textContent = guardada ? "Guardada no aparelho" : "Enviada";
   }
 
-  btnValidarPrelogin.addEventListener("click", validarPrelogin);
-  preloginSenha.addEventListener("keydown", event => {
-    if (event.key === "Enter") validarPrelogin();
+  function atualizarStatus() {
+    const total = guardadas().length;
+    simulador.dataset.estado = conectado() ? "online" : "offline";
+    status.textContent = conectado()
+      ? "Conectado"
+      : total === 0 ? "Sem internet, vendendo"
+        : `Sem internet, ${total} ${total === 1 ? "venda guardada" : "vendas guardadas"}`;
+  }
+
+  function vender() {
+    const [nome, valor] = exemplos[proxima++ % exemplos.length];
+    const item = document.createElement("li");
+    item.innerHTML = "<span></span><b></b><em></em>";
+    item.querySelector("span").textContent = nome;
+    item.querySelector("b").textContent = valor;
+    marcar(item, !conectado());
+    lista.prepend(item);
+    while (lista.children.length > 4) lista.lastElementChild.remove();
+    atualizarStatus();
+  }
+
+  internet.addEventListener("click", () => {
+    internet.setAttribute("aria-checked", String(!conectado()));
+    if (conectado()) guardadas().reverse().forEach((item, i) =>
+      setTimeout(() => { if (conectado()) marcar(item, false); }, semMovimento.matches ? 0 : 350 * (i + 1)));
+    atualizarStatus();
   });
 
-  lucide.createIcons();
+  document.getElementById("simVender").addEventListener("click", vender);
+  vender();
+  vender();
 })();

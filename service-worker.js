@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "crv-pdv-caixa";
-const CACHE_NAME = `${CACHE_PREFIX}-v33-ajustes`;
+const CACHE_NAME = `${CACHE_PREFIX}-v34-acesso`;
 
 // Ao publicar uma versão nova do sistema, aumente o número acima (v31, v32...).
 

@@ -2,393 +2,243 @@
 <html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="description" content="CRV PDV: sistema web de vendas e gestão com caixa, produtos, estoque, comandas, clientes, operadores, relatórios e módulos especializados para pequenos negócios." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CRV PDV | Caixa, comandas, estoque e agenda de quadras</title>
+  <meta name="description" content="Sistema de caixa para comércio pequeno, bar e arena: venda no balcão, comandas, estoque, relatórios e agenda de quadras. Peça uma demonstração no WhatsApp." />
   <meta name="robots" content="index,follow" />
-  <meta name="theme-color" content="#000000" />
-  <title>CRV PDV — Vendas, caixa e gestão conectada</title>
+  <meta name="theme-color" content="#080808" />
 
+  <!-- Prévia ao mandar o link no WhatsApp (a imagem precisa do endereço completo) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://crv-pdv.onrender.com/" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:site_name" content="CRV PDV" />
+  <meta property="og:title" content="CRV PDV: do balcão à quadra, tudo fecha no mesmo caixa" />
+  <meta property="og:description" content="Venda, comandas, estoque e agenda de quadras em um sistema só. Peça uma demonstração." />
+  <meta property="og:image" content="https://crv-pdv.onrender.com/assets/landing/previa-link.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <script>
+    document.documentElement.setAttribute("data-theme",
+      localStorage.getItem("crv-landing-theme") === "light" ? "light" : "dark");
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="assets/favicon.png?v=2">
-  <link rel="stylesheet" href="css/theme.css">
-  <link rel="stylesheet" href="css/main.css">
-  <link rel="stylesheet" href="css/landing.css">
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <!-- Aplicativo instalável e ajustes de celular (manter por último) -->
+  <link rel="stylesheet" href="css/landing.css?v=2">
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="CRV PDV">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png?v=2">
-  <link rel="stylesheet" href="css/mobile.css">
   <script src="js/core/pwa.js" defer></script>
   <script src="js/core/sw-register.js" defer></script>
+  <script src="js/landing.js?v=2" defer></script>
 </head>
 
 <body>
-  <header class="landing-header">
-    <div class="container nav">
-      <a href="#inicio" class="brand-link" aria-label="CRV PDV — início">
-        <img src="assets/logo2.png" alt="CRV Soluções em TI" class="brand-logo-crv">
-      </a>
+  <a class="pular" href="#conteudo">Ir para o conteúdo</a>
 
-      <nav class="landing-nav-links" aria-label="Navegação principal">
+  <header class="topo">
+    <div class="faixa topo-linha">
+      <a href="#inicio" class="marca" aria-label="CRV PDV, início">
+        <img src="assets/landing/marca.png" alt="CRV PDV" width="520" height="242">
+      </a>
+      <nav class="topo-links" aria-label="Seções">
+        <a href="#sistema">Sistema</a>
+        <a href="#arenas">Arenas</a>
         <a href="#recursos">Recursos</a>
-        <a href="#modular">Segmentos</a>
-        <a href="#evolucao">Evolução</a>
-        <a href="#plano">Contratação</a>
         <a href="#duvidas">Dúvidas</a>
       </nav>
-
-      <div class="nav-actions">
-        <a href="#" data-prelogin-open class="btn btn-secondary">
-          <i data-lucide="log-in"></i>
-          <span>Entrar</span>
-        </a>
-
-        <button class="crv-theme-switch" id="themeToggle" type="button" role="switch"
-          aria-label="Tema escuro" aria-checked="true" title="Alternar tema">
-          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"
-                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-          </svg>
-          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M21 15.2A9.2 9.2 0 0 1 8.8 3 9.4 9.4 0 1 0 21 15.2Z"/>
-          </svg>
-        </button>
-      </div>
+      <button class="tema" id="themeToggle" type="button" role="switch" aria-checked="true" aria-label="Tema escuro">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.2A9.2 9.2 0 0 1 8.8 3 9.4 9.4 0 1 0 21 15.2Z"/></svg>
+      </button>
+      <a class="botao contorno" href="login.html">Entrar</a>
     </div>
   </header>
 
-  <main>
-    <section class="hero" id="inicio">
-      <div class="container hero-grid">
-        <div class="hero-content">
-          <div class="kicker">
-            <i data-lucide="sparkles" width="16"></i>
-            PDV web para operações em evolução
-          </div>
-
-          <h1 class="hero-title">
-            Do atendimento ao fechamento, <span>as informações seguem o mesmo fluxo</span>
-          </h1>
-
-          <p class="hero-text">
-            O CRV PDV reúne vendas, caixa, produtos, estoque, comandas, clientes, operadores, dashboard e relatórios em uma operação web. A base atual atende rotinas reais de pequenos negócios e recebe módulos específicos conforme cada segmento amadurece no sistema.
-          </p>
-
-          <div class="hero-actions">
-            <a href="#demonstracao" data-whatsapp-message="Olá! Gostaria de solicitar uma demonstração do CRV PDV." class="btn btn-primary">
-              <i data-lucide="monitor-play"></i>
-              <span>Solicitar demonstração</span>
-            </a>
-
-            <a href="#recursos" class="btn btn-secondary">
-              <i data-lucide="layout-grid"></i>
-              <span>Conhecer o sistema</span>
-            </a>
-          </div>
-
-          <div class="hero-tags">
-            <span class="tag">Operação web</span>
-            <span class="tag">Multiempresa</span>
-            <span class="tag">Operadores e permissões</span>
-            <span class="tag">Desktop e mobile</span>
-          </div>
-        </div>
-
-        <aside class="system-panel reveal" aria-label="Resumo do CRV PDV">
-          <div class="panel-top">
-            <img src="assets/logo1.png" alt="CRV PDV" class="panel-logo">
-            <span class="live-pill">Operação conectada</span>
-          </div>
-
-          <div class="panel-grid">
-            <div class="panel-row">
-              <div>
-                <strong>Venda, recebimento e caixa</strong>
-                <span>Dinheiro, PIX, cartões e pagamentos mistos registrados no mesmo fluxo</span>
-              </div>
-              <div class="panel-icon"><i data-lucide="wallet"></i></div>
-            </div>
-
-            <div class="panel-row">
-              <div>
-                <strong>Rotina operacional organizada</strong>
-                <span>Produtos, estoque, clientes, comandas e acessos da equipe</span>
-              </div>
-              <div class="panel-icon"><i data-lucide="blocks"></i></div>
-            </div>
-
-            <div class="panel-row">
-              <div>
-                <strong>Acompanhamento e exportação</strong>
-                <span>Dashboard, vendas, relatórios e arquivos em PDF e Excel</span>
-              </div>
-              <div class="panel-icon"><i data-lucide="bar-chart-3"></i></div>
+  <main id="conteudo">
+    <section class="abertura" id="inicio">
+      <div class="faixa">
+        <div class="abertura-texto">
+          <h1>Do balcão à quadra, tudo fecha no mesmo caixa.</h1>
+          <div class="abertura-apoio">
+            <p>O CRV PDV junta venda, comandas, estoque e agenda de horários em um sistema só, feito para comércio pequeno. E o Caixa continua vendendo quando a internet cai.</p>
+            <div class="acoes">
+              <a class="botao cheio" href="https://wa.me/5515997021387" data-whatsapp="Olá! Quero ver uma demonstração do CRV PDV.">Pedir demonstração no WhatsApp</a>
+              <a class="botao contorno" href="#sistema">Ver por dentro</a>
             </div>
           </div>
-        </aside>
-      </div>
-    </section>
-
-    <section class="proof-strip">
-      <div class="container proof-grid reveal">
-        <div><i data-lucide="cloud"></i><strong>Online como caminho principal</strong><span>Acesso pelo navegador em dispositivos compatíveis</span></div>
-        <div><i data-lucide="building-2"></i><strong>Estrutura multiempresa</strong><span>Dados e configuração separados por negócio</span></div>
-        <div><i data-lucide="shield-check"></i><strong>Operadores e permissões</strong><span>Acessos internos conforme a função de cada pessoa</span></div>
-        <div><i data-lucide="refresh-cw"></i><strong>Evolução por segmento</strong><span>Novos recursos entram conforme a necessidade real da operação</span></div>
-      </div>
-    </section>
-
-    <section class="features" id="recursos">
-      <div class="container">
-        <div class="section-head reveal">
-          <span>O que existe hoje</span>
-          <h2>Recursos já conectados à operação diária</h2>
-          <p>O foco atual é manter os fluxos essenciais integrados: o que acontece no atendimento segue para caixa, vendas, histórico e relatórios sem depender de controles paralelos.</p>
-        </div>
-
-        <div class="features-grid">
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="shopping-cart"></i></div>
-            <h3>Vendas e PDV</h3>
-            <p>Venda produtos, registre dinheiro, PIX, débito, crédito e pagamentos mistos. A maquininha continua sendo utilizada externamente quando necessária.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="wallet"></i></div>
-            <h3>Caixa e movimentações</h3>
-            <p>Abertura, entradas, saídas, atividades recentes, conferência e fechamento conectados às vendas registradas.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="package-search"></i></div>
-            <h3>Produtos e estoque</h3>
-            <p>Cadastre itens, preços, custos, categorias e estoque para acompanhar a disponibilidade durante a operação.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="clipboard-list"></i></div>
-            <h3>Comandas e clientes</h3>
-            <p>Mantenha consumos em aberto, vincule atendimentos quando necessário e concentre os principais cadastros da rotina.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="users"></i></div>
-            <h3>Operadores e permissões</h3>
-            <p>A conta principal administra o negócio e cria operadores internos com acessos compatíveis com a função de cada pessoa.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="chart-no-axes-combined"></i></div>
-            <h3>Dashboard, vendas e relatórios</h3>
-            <p>Consulte movimentações, filtros por período, tipos de relatório e exportações em PDF e Excel para acompanhamento da operação.</p>
-          </article>
         </div>
       </div>
+
+      <div class="palco" id="palco">
+        <svg class="circuito" viewBox="0 0 1440 620" aria-hidden="true" fill="none">
+          <path d="M-20 420H150l90-90h110M1460 180h-150l-80 80h-120M-20 540h90l60-60M1460 470h-100l-70 70"/>
+          <circle cx="362" cy="330" r="12"/><circle cx="1098" cy="260" r="12"/><circle cx="142" cy="468" r="12"/><circle cx="1278" cy="550" r="12"/>
+        </svg>
+        <figure class="janela" id="janela">
+          <img class="so-escuro" src="assets/landing/balcao-escuro.png" width="1440" height="900" alt="Modo balcão do CRV PDV com seis itens no carrinho, total de R$ 76,00 e pagamento em PIX selecionado">
+          <img class="so-claro" src="assets/landing/balcao-claro.png" width="1440" height="900" alt="Modo balcão do CRV PDV no tema claro, com seis itens no carrinho e pagamento em PIX selecionado" loading="lazy">
+        </figure>
+        <figure class="aparelho">
+          <img class="so-escuro" src="assets/landing/cel-dash-escuro.png" width="520" height="1125" alt="Dashboard do CRV PDV no celular, com vendas e recebimentos do dia">
+          <img class="so-claro" src="assets/landing/cel-dash-claro.png" width="520" height="1125" alt="Dashboard do CRV PDV no celular, no tema claro" loading="lazy">
+        </figure>
+      </div>
+      <p class="faixa legenda">Telas reais do sistema, com dados de exemplo.</p>
     </section>
 
-    <section class="adaptive" id="modular">
-      <div class="container">
-        <div class="adaptive-box reveal">
-          <div>
-            <span class="eyebrow">Estrutura modular</span>
-            <h2>A base é comum, mas cada segmento exige um nível diferente de recurso.</h2>
-            <p>O CRV PDV não trata todos os negócios como se fossem iguais. A estrutura atual está mais próxima de operações de venda direta, serviços e arenas. Segmentos mais complexos continuam em expansão e só devem ser oferecidos quando os recursos necessários estiverem realmente disponíveis.</p>
+    <section class="bloco" id="sistema">
+      <div class="faixa">
+        <div class="titulo">
+          <h2>Cada venda aparece onde você precisa dela</h2>
+          <p>O que passa pelo balcão já baixa o estoque, entra no caixa e aparece no relatório. Você não digita duas vezes.</p>
+        </div>
+
+        <div class="abas" role="tablist" aria-label="Telas do sistema">
+          <button role="tab" id="aba-dashboard" aria-controls="tela-dashboard" aria-selected="true">Seu dia</button>
+          <button role="tab" id="aba-comandas" aria-controls="tela-comandas" aria-selected="false" tabindex="-1">Comandas</button>
+          <button role="tab" id="aba-relatorios" aria-controls="tela-relatorios" aria-selected="false" tabindex="-1">Relatórios</button>
+        </div>
+
+        <div class="telas">
+          <div role="tabpanel" id="tela-dashboard" aria-labelledby="aba-dashboard" class="tela">
+            <p>Quanto entrou hoje, por hora e por forma de pagamento, e o que está acabando no estoque.</p>
+            <div class="janela plana">
+              <img class="so-escuro" src="assets/landing/dashboard-escuro.png" width="1440" height="900" alt="Dashboard com recebimentos, total de vendas, ticket médio e gráfico por hora" loading="lazy">
+              <img class="so-claro" src="assets/landing/dashboard-claro.png" width="1440" height="900" alt="Dashboard com recebimentos, total de vendas, ticket médio e gráfico por hora" loading="lazy">
+            </div>
           </div>
-
-          <div class="business-types" aria-label="Segmentos mais próximos da estrutura atual">
-            <span>Arenas e quadras</span>
-            <span>Adegas</span>
-            <span>Conveniências</span>
-            <span>Lojas e comércio</span>
-            <span>Lava-rápidos</span>
-            <span>Serviços</span>
+          <div role="tabpanel" id="tela-comandas" aria-labelledby="aba-comandas" class="tela" hidden>
+            <p>Consumo aberto por cliente, mesa ou cartão. Dá para receber uma parte agora e fechar o resto depois.</p>
+            <div class="janela plana">
+              <img class="so-escuro" src="assets/landing/comandas-escuro.png" width="1440" height="900" alt="Tela de comandas com três comandas abertas e seus valores" loading="lazy">
+              <img class="so-claro" src="assets/landing/comandas-claro.png" width="1440" height="900" alt="Tela de comandas com três comandas abertas e seus valores" loading="lazy">
+            </div>
+          </div>
+          <div role="tabpanel" id="tela-relatorios" aria-labelledby="aba-relatorios" class="tela" hidden>
+            <p>Vendas, lucro bruto e formas de pagamento no período que você escolher, com saída em PDF e Excel.</p>
+            <div class="janela plana">
+              <img class="so-escuro" src="assets/landing/relatorios-escuro.png" width="1440" height="900" alt="Relatório do dia com recebimentos, lucro bruto, vendas e formas de pagamento" loading="lazy">
+              <img class="so-claro" src="assets/landing/relatorios-claro.png" width="1440" height="900" alt="Relatório do dia com recebimentos, lucro bruto, vendas e formas de pagamento" loading="lazy">
+            </div>
           </div>
         </div>
-
-        <div class="specialized-module reveal">
-          <div class="specialized-icon"><i data-lucide="calendar-range"></i></div>
-          <div>
-            <span class="eyebrow">Módulo especializado disponível</span>
-            <h3>Agenda e cobrança para arenas e quadras</h3>
-            <p>Campos e horários, jogos avulsos, mensalistas, jogadores, rateio, pendências, pagamentos parciais, comandas e quinta semana conectados ao Caixa, Vendas e Relatórios.</p>
-          </div>
-          <span class="module-status">Disponível</span>
-        </div>
       </div>
     </section>
 
-    <section class="features" id="evolucao">
-      <div class="container">
-        <div class="section-head reveal">
-          <span>Expansão planejada</span>
-          <h2>O sistema já opera hoje, mas ainda tem espaço claro para crescer</h2>
-          <p>Algumas integrações e recursos avançados não fazem parte da versão atual. Eles entram no roadmap conforme a demanda comercial e a maturidade de cada segmento.</p>
-        </div>
-
-        <div class="features-grid">
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="credit-card"></i></div>
-            <h3>TEF e maquininhas integradas</h3>
-            <p>Hoje o pagamento é registrado no CRV PDV e realizado na maquininha separadamente. A integração direta com terminais é uma evolução futura.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="receipt-text"></i></div>
-            <h3>NFC-e e NFS-e</h3>
-            <p>A emissão fiscal não está integrada hoje. O documento fiscal continua sendo emitido pelo meio utilizado pelo estabelecimento até uma futura integração.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="utensils"></i></div>
-            <h3>Restaurantes completos</h3>
-            <p>Mesas, produção por setor, cozinha, complementos e outros fluxos específicos ainda precisam evoluir antes de uma oferta completa para operações maiores.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="scale"></i></div>
-            <h3>Mercados e alto volume</h3>
-            <p>Balança, etiquetas, inventário avançado, variações e outros recursos de grande volume ainda fazem parte da expansão por segmento.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="truck"></i></div>
-            <h3>Compras e fornecedores</h3>
-            <p>O controle operacional atual pode crescer com rotinas mais completas de compras, fornecedores e reposição conforme a necessidade dos clientes.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-icon"><i data-lucide="activity"></i></div>
-            <h3>Escala e integrações</h3>
-            <p>Com o crescimento da base, monitoramento, auditoria, automações, testes e processos de implantação podem evoluir junto com o produto.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="how-it-works" id="demonstracao">
-      <div class="container">
-        <div class="section-head reveal">
-          <span>Contratação assistida</span>
-          <h2>Primeiro validamos a operação. Depois configuramos o uso.</h2>
-          <p>A demonstração serve para confirmar o que o CRV PDV já cobre e também deixar claro quando algum recurso específico ainda depende de evolução.</p>
-        </div>
-
-        <div class="steps-grid">
-          <article class="step-card reveal"><span>01</span><i data-lucide="messages-square"></i><h3>Entender a rotina</h3><p>Você explica como vende, recebe, controla produtos, equipe e necessidades específicas do negócio.</p></article>
-          <article class="step-card reveal"><span>02</span><i data-lucide="monitor-play"></i><h3>Demonstrar o fluxo</h3><p>Apresentamos o sistema com foco nos recursos que realmente fazem sentido para a sua operação.</p></article>
-          <article class="step-card reveal"><span>03</span><i data-lucide="settings-2"></i><h3>Configurar e acompanhar</h3><p>Com a compatibilidade confirmada, preparamos empresa, acessos, permissões e configuração inicial.</p></article>
-        </div>
-      </div>
-    </section>
-
-    <section class="pricing" id="plano">
-      <div class="container pricing-layout">
-        <div class="pricing-copy reveal">
-          <span class="eyebrow">Contratação acompanhada</span>
-          <h2>O plano é definido depois de confirmar a compatibilidade com o negócio</h2>
-          <p>O CRV PDV ainda está em expansão por segmento. Por isso, a contratação é feita diretamente com a CRV, com demonstração, definição dos módulos aplicáveis e configuração inicial antes do uso.</p>
-          <div class="pricing-note"><i data-lucide="info"></i><span>Não anunciamos como disponível um recurso que ainda esteja em desenvolvimento para o seu segmento.</span></div>
-        </div>
-
-        <article class="price-card reveal">
-          <div class="price-badge">Plano mensal</div>
-          <div class="price"><small>CRV</small><strong>PDV</strong><span>condições sob consulta</span></div>
+    <section class="arenas" id="arenas">
+      <div class="faixa arenas-grade">
+        <div class="arenas-texto">
+          <h2>Tem quadra? O jogo já chega no caixa com a conta de cada jogador.</h2>
+          <p>A agenda não é um calendário solto. Ela sabe quem jogou, quem pagou e quem ficou devendo.</p>
           <ul>
-            <li><i data-lucide="check"></i> Recursos compatíveis com a operação</li>
-            <li><i data-lucide="check"></i> Conta principal e operadores internos</li>
-            <li><i data-lucide="check"></i> Configuração inicial acompanhada</li>
-            <li><i data-lucide="check"></i> Suporte e atualizações do produto</li>
-            <li><i data-lucide="check"></i> Evolução incremental dos módulos</li>
+            <li><strong>Avulso ou mensalista</strong> no mesmo quadro de horários, com cobrança da 5ª semana.</li>
+            <li><strong>Valor dividido por jogador</strong>, com o que já entrou e o que falta.</li>
+            <li><strong>Consumo do bar na comanda</strong>, recebido junto com o jogo.</li>
           </ul>
-          <a href="#" data-whatsapp-message="Olá! Tenho interesse no CRV PDV. Gostaria de conhecer o sistema, entender se ele atende ao meu negócio e consultar as condições comerciais." class="btn btn-primary price-button">
-            <i data-lucide="message-circle"></i>
-            <span>Consultar condições</span>
-          </a>
-          <small class="assisted-label">Demonstração, contratação e ativação assistidas pela CRV</small>
-        </article>
-      </div>
-    </section>
-
-    <section class="faq" id="duvidas">
-      <div class="container faq-layout">
-        <div class="faq-intro reveal">
-          <span class="eyebrow">Dúvidas frequentes</span>
-          <h2>O que você precisa saber</h2>
-          <p>Se a sua dúvida não estiver aqui, fale diretamente com nossa equipe.</p>
+          <a class="botao branco" href="https://wa.me/5515997021387" data-whatsapp="Olá! Tenho uma arena e quero ver a agenda de quadras do CRV PDV.">Ver a agenda funcionando</a>
         </div>
-
-        <div class="faq-list reveal">
-          <details><summary>O CRV PDV atende qualquer tipo de negócio?<i data-lucide="plus"></i></summary><p>Não de forma completa hoje. A base atende diferentes operações, mas segmentos mais complexos podem exigir recursos que ainda estão em expansão. A compatibilidade é validada antes da contratação.</p></details>
-          <details><summary>Preciso instalar o sistema?<i data-lucide="plus"></i></summary><p>Não. A operação principal é web e funciona em dispositivos compatíveis com navegador. O sistema possui contingência offline limitada em pontos específicos, mas internet continua sendo o caminho principal.</p></details>
-          <details><summary>O sistema integra com maquininha ou emite nota fiscal?<i data-lucide="plus"></i></summary><p>Ainda não. O CRV PDV registra as formas de pagamento, enquanto a cobrança na maquininha e a emissão de NFC-e ou NFS-e permanecem externas ao sistema. Essas integrações fazem parte do roadmap.</p></details>
-          <details><summary>Posso criar operadores com acessos diferentes?<i data-lucide="plus"></i></summary><p>Sim. A conta principal administra o negócio e pode cadastrar operadores internos com permissões definidas para cada rotina.</p></details>
-          <details><summary>O que os relatórios oferecem hoje?<i data-lucide="plus"></i></summary><p>Há filtros por período, indicadores financeiros e operacionais, relatórios completos e específicos conforme o módulo, além de exportação em PDF e Excel.</p></details>
-          <details><summary>Como funciona a demonstração?<i data-lucide="plus"></i></summary><p>Você informa seu tipo de negócio e a rotina principal. A apresentação é direcionada ao que já está disponível e também deixa claro o que ainda não faz parte do produto atual.</p></details>
-        </div>
-      </div>
-    </section>
-
-    <section class="cta">
-      <div class="container">
-        <div class="cta-box reveal">
-          <span class="eyebrow">CRV PDV</span>
-          <h2>Quer saber se o CRV PDV faz sentido para a sua operação?</h2>
-          <p>Solicite uma demonstração. A proposta é mostrar o que o sistema já entrega hoje e avaliar com transparência o que o seu negócio realmente precisa.</p>
-          <div class="cta-actions">
-            <a href="#" data-whatsapp-message="Olá! Gostaria de conhecer o CRV PDV e solicitar uma demonstração." class="btn btn-primary">
-              <i data-lucide="message-circle"></i>
-              <span>Falar com a CRV</span>
-            </a>
-            <a href="#" data-prelogin-open class="btn btn-secondary"><i data-lucide="log-in"></i><span>Já sou cliente</span></a>
+        <div class="arenas-imagem">
+          <div class="janela plana">
+            <img class="so-escuro" src="assets/landing/agenda-escuro.png" width="1440" height="900" alt="Agenda de jogos com horários próximos, em andamento e em cobrança" loading="lazy">
+            <img class="so-claro" src="assets/landing/agenda-claro.png" width="1440" height="900" alt="Agenda de jogos com horários próximos, em andamento e em cobrança" loading="lazy">
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bloco" id="offline">
+      <div class="faixa queda">
+        <div>
+          <h2>A internet caiu. O caixa, não.</h2>
+          <p>O Caixa guarda as vendas no próprio aparelho e envia tudo quando a conexão volta. Desligue a internet na simulação e veja como funciona.</p>
+          <p class="miudo">Vale para o Caixa, em aparelho que já o abriu com internet. Agenda, relatórios e as outras telas precisam de conexão.</p>
+        </div>
+
+        <div class="simulador" id="simulador" data-estado="online">
+          <div class="simulador-topo">
+            <span id="simStatus" role="status">Conectado</span>
+            <button type="button" role="switch" aria-checked="true" id="simInternet"><span>Internet</span><i aria-hidden="true"></i></button>
+          </div>
+          <ol id="simLista" aria-label="Vendas da simulação"></ol>
+          <button type="button" class="botao cheio" id="simVender">Registrar uma venda</button>
+          <p class="miudo">Simulação. Nenhuma venda real é feita aqui.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="bloco" id="recursos">
+      <div class="faixa">
+        <div class="titulo"><h2>O que já vem no sistema</h2></div>
+        <dl class="recursos">
+          <div><dt>Caixa e modo balcão</dt><dd>Abertura, sangria, suprimento e fechamento com conferência do dinheiro. O modo balcão deixa só o que o atendente usa.</dd></div>
+          <div><dt>Pagamento dividido</dt><dd>Dinheiro, PIX e cartão na mesma venda. O cartão passa na sua maquininha e você registra aqui.</dd></div>
+          <div><dt>Produtos e estoque</dt><dd>Preço, custo, estoque mínimo e baixa automática a cada venda. Lê código de barras EAN-13.</dd></div>
+          <div><dt>Compras e fornecedores</dt><dd>Entradas de mercadoria, último custo, menor custo e quanto você comprou de cada fornecedor.</dd></div>
+          <div><dt>Clientes e campanhas</dt><dd>Cliente vinculado à venda e campanhas de WhatsApp para quem autorizou receber.</dd></div>
+          <div><dt>Operadores e permissões</dt><dd>Cada pessoa com sua senha e seu acesso. O histórico mostra quem vendeu, estornou ou fechou.</dd></div>
+          <div><dt>Estorno registrado</dt><dd>Venda errada volta com motivo, e o saldo e o estoque se ajustam.</dd></div>
+          <div><dt>Assistente de ajuda</dt><dd>Tire dúvidas de uso dentro do próprio sistema, com internet.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="bloco" id="comecar">
+      <div class="faixa comecar">
+        <div>
+          <h2>Você fala com quem faz o sistema</h2>
+          <p>Do primeiro contato ao suporte, a conversa é direto com a CRV. A mensalidade é combinada conforme o que o seu negócio vai usar.</p>
+          <a class="botao cheio" href="https://wa.me/5515997021387" data-whatsapp="Olá! Quero saber como funciona a contratação do CRV PDV para o meu negócio.">Consultar condições</a>
+        </div>
+        <ol class="passos">
+          <li><h3>Você conta como trabalha</h3><p>O que vende, como recebe e quem fica no caixa.</p></li>
+          <li><h3>Vê o sistema com a sua rotina</h3><p>Se faltar algo importante para você, a gente avisa antes de fechar.</p></li>
+          <li><h3>Cria a conta e começa</h3><p>A CRV libera o acesso e ajuda na configuração inicial.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="bloco" id="duvidas">
+      <div class="faixa duvidas">
+        <h2>Perguntas de quem está escolhendo</h2>
+        <div>
+          <details><summary>Emite nota fiscal ou conversa com a maquininha?</summary><p>Ainda não. A nota sai pelo emissor que você já usa, e o cartão é passado na sua maquininha e registrado no CRV PDV. As duas integrações estão nos planos, sem data marcada.</p></details>
+          <details><summary>Preciso instalar alguma coisa?</summary><p>Não. Abre no navegador do computador, do tablet ou do celular. Se preferir, dá para instalar como aplicativo e abrir pelo ícone.</p></details>
+          <details><summary>Serve para que tipo de negócio?</summary><p>Funciona bem para arenas e quadras, bares, adegas, conveniências e lojas pequenas. Ainda não atende por completo restaurante com tela de cozinha, mercado com balança, loja com grade de tamanho e cor ou serviço com ordem de serviço.</p></details>
+          <details><summary>Meu funcionário consegue ver tudo?</summary><p>Só se você quiser. A conta principal escolhe quais telas cada operador abre e o que ele pode fazer, como dar desconto, estornar ou fechar o caixa.</p></details>
+          <details><summary>Outra empresa consegue ver meus dados?</summary><p>Não. Os dados de cada empresa ficam separados no banco, e cada conta só recebe os da própria empresa.</p></details>
+          <details><summary>Já sou cliente. Por onde entro?</summary><p>Pelo botão <a href="login.html">Entrar</a>, no topo da página, com seu e-mail e senha de sempre.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="final">
+      <div class="faixa">
+        <h2>Veja o CRV PDV com os seus produtos na tela.</h2>
+        <div class="acoes">
+          <a class="botao branco" href="https://wa.me/5515997021387" data-whatsapp="Olá! Quero ver uma demonstração do CRV PDV.">Chamar no WhatsApp</a>
+          <a class="botao vazado" href="login.html">Já sou cliente</a>
         </div>
       </div>
     </section>
   </main>
 
-  <div class="prelogin-overlay hidden" id="preloginModal" role="dialog" aria-modal="true" aria-labelledby="preloginTitulo">
-    <div class="prelogin-card">
-      <button class="prelogin-close" id="fecharPrelogin" type="button" aria-label="Fechar">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-      <div class="prelogin-icon"><i class="fa-solid fa-lock"></i></div>
-      <h2 id="preloginTitulo">Acesso restrito</h2>
-      <p>Informe a credencial fornecida pela CRV Soluções em TI.</p>
-      <label for="preloginEmail">E-mail</label>
-      <input type="email" id="preloginEmail" placeholder="admin@sistema.com" autocomplete="username">
-      <label for="preloginSenha">Senha</label>
-      <input type="password" id="preloginSenha" placeholder="Digite a senha" autocomplete="current-password">
-      <div id="preloginFeedback" aria-live="polite"></div>
-      <button class="btn btn-primary" id="btnValidarPrelogin" type="button">Entrar</button>
-    </div>
-  </div>
-
-  <footer class="footer">
-    <div class="container footer-inner">
-      <a href="https://crvsolucoesti.com" target="_blank" rel="noopener" class="footer-brand">
-        <img src="assets/logo2.png" alt="CRV Soluções em TI">
-        <span>© 2026 CRV Soluções em TI — CRV PDV</span>
-      </a>
-      <div class="footer-copy"><span>PDV web e gestão modular para pequenos negócios.</span></div>
-      <div class="footer-links">
-        <a href="https://crvsolucoesti.com" target="_blank" rel="noopener" class="footer-icon" aria-label="Site CRV"><i class="fa-solid fa-globe"></i></a>
-        <a href="https://www.instagram.com/crvsolucoesemti" target="_blank" rel="noopener" class="footer-icon" aria-label="Instagram CRV"><i class="fa-brands fa-instagram"></i></a>
-        <a href="https://wa.me/5515997021387" target="_blank" rel="noopener" class="footer-icon" aria-label="WhatsApp CRV"><i class="fa-brands fa-whatsapp"></i></a>
-      </div>
+  <footer class="rodape">
+    <div class="faixa">
+      <p>© 2026 CRV Soluções em TI</p>
+      <nav aria-label="Contatos">
+        <a href="https://crvsolucoesti.com" target="_blank" rel="noopener">Site</a>
+        <a href="https://www.instagram.com/crvsolucoesemti" target="_blank" rel="noopener">Instagram</a>
+        <a href="https://wa.me/5515997021387" target="_blank" rel="noopener">WhatsApp</a>
+      </nav>
     </div>
   </footer>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/ScrollMagic/2.0.8/ScrollMagic.min.js"></script>
-  <script src="js/landing.js"></script>
 </body>
 </html>

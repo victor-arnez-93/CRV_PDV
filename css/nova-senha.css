@@ -199,3 +199,5 @@
     font-size: .84rem;
   }
 }
+/* O botão nunca passa da largura do cartão. */
+#btnSalvarSenha { box-sizing: border-box; width: 100%; max-width: 100%; margin-inline: 0; }
