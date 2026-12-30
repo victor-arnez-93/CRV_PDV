@@ -194,21 +194,27 @@
 
   // ===== ENTRADAS =====
   raiz.classList.add("js");
-  document.querySelectorAll("h1, .titulo h2, .queda h2, .negocios h2, .comecar h2, .duvidas h2, .final h2").forEach(titulo => {
+  document.querySelectorAll("h1, main h2:not(.pdv h2)").forEach(titulo => {
+    let i = 0;
+    const partir = no => {
+      if (no.nodeType === 1) { [...no.childNodes].forEach(partir); return; }
+      no.replaceWith(...no.textContent.split(/(\s+)/).filter(Boolean).map(texto => {
+        if (!texto.trim()) return " ";
+        const palavra = document.createElement("span");
+        const dentro = document.createElement("span");
+        palavra.className = "palavra";
+        palavra.style.setProperty("--i", i++);
+        dentro.textContent = texto;
+        palavra.append(dentro);
+        return palavra;
+      }));
+    };
     titulo.classList.add("letras");
-    titulo.replaceChildren(...titulo.textContent.trim().split(/\s+/).flatMap((texto, i) => {
-      const palavra = document.createElement("span");
-      const dentro = document.createElement("span");
-      palavra.className = "palavra";
-      palavra.style.setProperty("--i", i);
-      dentro.textContent = texto;
-      palavra.append(dentro);
-      return i ? [" ", palavra] : [palavra];
-    }));
+    [...titulo.childNodes].forEach(partir);
   });
-  document.querySelectorAll(".abertura-texto > p, .abertura .acoes, .pdv, .titulo p, .queda p, .simulador, .negocios-grade p, .tipos, .ajuste, .comecar .botao, .passos li, .duvidas details, .recursos div, .final .acoes")
+  document.querySelectorAll(".abertura-texto > p, .abertura .acoes, .pdv, .centro p, .titulo p, .queda p, .simulador, .negocios-grade p, .tipos, .ajuste, .peca, .crv-foto, .crv-logo, .crv-texto p, .passos li, .condicoes, .duvidas-lado p, .duvidas-lado .botao, .duvidas details, .final .acoes, .rodape-grade > *")
     .forEach(peca => { if (!peca.closest(".ajuste") || peca.matches(".ajuste")) peca.classList.add("surge"); });
-  document.querySelectorAll(".recursos, .passos").forEach(grupo =>
+  document.querySelectorAll(".mosaico, .passos, .rodape-grade").forEach(grupo =>
     [...grupo.children].forEach((peca, i) => peca.style.setProperty("--i", i % 4)));
   const olho = new IntersectionObserver(entradas => entradas.forEach(entrada => {
     if (!entrada.isIntersecting) return;
@@ -237,6 +243,15 @@
   etapas.forEach(etapa => meio.observe(etapa));
 
   // ===== TIPO DE NEGÓCIO (mesmas categorias do cadastro de produtos) =====
+  const icones = {
+    loja: "M4 9l1.500-5h13L20 9M4 9v11h16V9M4 9a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0A2.700 2.700 0 0 0 20 9M9.500 20v-6h5v6",
+    mercado: "M3 4h2.500l2 11h10.500l2-8H6.300M9 20a1 1 0 1 0 0-.1M17 20a1 1 0 1 0 0-.1",
+    padaria: "M4 11a4 4 0 0 1 3-6h10a4 4 0 0 1 3 6l-1 1v7H5v-7zM9 9v3M12.500 9v3M16 9v3",
+    cafeteria: "M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.500a2.500 2.500 0 0 1 0 5H17M8 3v3M12.500 3v3",
+    bar: "M10 3h4M10.500 3v5L8 12v9h8v-9l-2.500-4V3M8 15h8",
+    servicos: "M14.500 6.500a4 4 0 0 0-5.300 5L3.500 17.200l3.300 3.300 5.700-5.700a4 4 0 0 0 5-5.300l-2.700 2.700-2.500-.5-.5-2.500z",
+    arena: "M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M9 14h6"
+  };
   const negocios = {
     loja: ["uma loja", "Caixa|Produtos e estoque|Clientes|Compras|Relatórios", "Produtos|Bebidas|Alimentos|Serviços|Combos"],
     mercado: ["um mercado", "Caixa|Código de barras|Produtos e estoque|Compras|Relatórios", "Mercearia|Bebidas|Higiene|Limpeza|Congelados|Laticínios"],
@@ -261,14 +276,29 @@
     const [nome, telasDoTipo, categorias] = negocios[botao.dataset.tipo];
     todos.forEach(item => item.setAttribute("aria-pressed", String(item === botao)));
     document.getElementById("ajusteNome").textContent = botao.textContent;
+    document.getElementById("ajusteIcone").setAttribute("d", icones[botao.dataset.tipo]);
     preencher("ajusteTelas", telasDoTipo, 0);
     preencher("ajusteCategorias", categorias, 4);
     botaoAjuste.href = `https://wa.me/5515997021387?text=${encodeURIComponent(`Olá! Vim pelo site. Tenho ${nome} e quero ver o CRV PDV funcionando.`)}`;
   }));
 
+  // ===== PLACA EM 3D: o arquivo só é baixado quando a seção se aproxima =====
+  const placa = document.getElementById("placa");
+  const poupar = navigator.connection?.saveData === true;
+  if (!semMovimento.matches && !poupar) {
+    const perto = new IntersectionObserver(([entrada]) => {
+      if (!entrada.isIntersecting) return;
+      perto.disconnect();
+      const arquivo = document.createElement("script");
+      arquivo.src = "js/landing-placa.js?v=1";
+      document.body.append(arquivo);
+    }, { rootMargin: "250px 0px" });
+    perto.observe(placa);
+  }
+
   // ===== DETALHES =====
-  document.querySelector(".recursos").addEventListener("pointermove", evento => {
-    const bloco = evento.target.closest(".recursos div");
+  document.querySelector(".mosaico").addEventListener("pointermove", evento => {
+    const bloco = evento.target.closest(".peca");
     if (!bloco) return;
     const caixa = bloco.getBoundingClientRect();
     bloco.style.setProperty("--x", `${evento.clientX - caixa.left}px`);
@@ -282,7 +312,7 @@
     entradas.forEach(({ target, isIntersecting }) => comBotao[isIntersecting ? "add" : "delete"](target));
     flutuante.classList.toggle("visivel", comBotao.size === 0);
   });
-  document.querySelectorAll(".abertura, .ajuste, .simulador, .final, .rodape").forEach(parte => beiras.observe(parte));
+  document.querySelectorAll(".abertura, .ajuste, .simulador, .condicoes, .duvidas-lado, .final, .rodape").forEach(parte => beiras.observe(parte));
 
   // ===== SIMULAÇÃO DO CAIXA SEM INTERNET =====
   const simulador = document.getElementById("simulador");

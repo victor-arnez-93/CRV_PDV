@@ -328,11 +328,11 @@ async function crvCarregarPermissoesOperadorAtual() {
 
   const operador = crvObterOperadorAtual();
 
-  const { data: empresa, error: erroEmpresa } = await sb
+  const { data: empresa, error: erroEmpresa } = await crvSemRepetir(sb
     .from("empresas")
     .select("tipo_negocio")
     .eq("id", empresaId)
-    .maybeSingle();
+    .maybeSingle());
 
   if (erroEmpresa) {
     console.warn("[CRV PERMISSÕES][EMPRESA]", erroEmpresa);
@@ -601,10 +601,13 @@ function crvValidarPermissaoPaginaAtual() {
 
   if (crvOperadorPodeModulo(modulo, "visualizar")) {
     document.documentElement.classList.remove("crv-acesso-negado");
+    if (modulo === "caixa") sessionStorage.removeItem("crv-caixa-negado");
     return;
   }
 
   document.documentElement.classList.add("crv-acesso-negado");
+  // A tela de sem internet usa isto para não mandar de volta ao Caixa.
+  if (modulo === "caixa") sessionStorage.setItem("crv-caixa-negado", "1");
 
   const destino = crvPrimeiraTelaPermitida();
 
@@ -1439,7 +1442,125 @@ function crvAbrirModalRedefinicaoSenhaGlobal() {
   };
 }
 
-function crvConfirmarAcao({ titulo, mensagem, acao, perigo = false }) {
+// Aviso no padrão do sistema, no lugar do alert() do navegador.
+function crvMostrarAviso({ titulo = "Atenção", mensagem, acao = "Entendi" }) {
+  return crvConfirmarAcao({ titulo, mensagem, acao, somenteAviso: true });
+}
+
+window.crvMostrarAviso = crvMostrarAviso;
+
+// ======================================================
+// AVISOS DE CAMPO
+// Substitui o balão do navegador ("Preencha este campo") por um aviso com o
+// visual do sistema. A obrigatoriedade continua sendo a do próprio campo.
+// ======================================================
+function crvTextoCampoInvalido(campo) {
+  const v = campo.validity;
+
+  if (v.customError) return campo.validationMessage;
+  if (v.valueMissing) {
+    if (campo.dataset.crvAviso) return campo.dataset.crvAviso;
+    if (campo.type === "checkbox") return "Marque esta opção para continuar.";
+    if (campo.type === "radio" || campo.tagName === "SELECT") return "Escolha uma opção para continuar.";
+    if (campo.type === "date") return "Informe a data.";
+    return "Preencha este campo para continuar.";
+  }
+  if (v.typeMismatch && campo.type === "email") return "Informe um e-mail válido, como nome@empresa.com.";
+  if (v.tooShort) return `Escreva pelo menos ${campo.minLength} caracteres.`;
+  if (v.tooLong) return `Use no máximo ${campo.maxLength} caracteres.`;
+  if (v.rangeUnderflow) return `O menor valor aceito é ${campo.min}.`;
+  if (v.rangeOverflow) return `O maior valor aceito é ${campo.max}.`;
+  if (v.stepMismatch) return "Use um número inteiro.";
+  if (v.badInput) return "Digite um valor válido.";
+  return "Confira este campo para continuar.";
+}
+
+function crvInicializarAvisosDeCampo() {
+  let campo = null;
+  let aviso = null;
+  let esperando = false;
+
+  function fechar() {
+    aviso?.remove();
+    campo?.classList.remove("crv-campo-invalido");
+    campo?.removeAttribute("aria-describedby");
+    aviso = campo = null;
+  }
+
+  function posicionar() {
+    if (!campo) return;
+    if (!campo.isConnected || !campo.getClientRects().length) return fechar();
+    const caixinha = campo.type === "checkbox" && campo.closest("label");
+    // Na caixinha, o aviso fica depois do texto dela, para não cobrir a leitura.
+    const alvo = (caixinha || campo).getBoundingClientRect();
+
+    const margem = 12;
+    const altura = aviso.offsetHeight;
+    const cabeEmbaixo = alvo.bottom + 10 + altura <= innerHeight - margem;
+    const esquerda = Math.max(margem, Math.min(alvo.left, innerWidth - aviso.offsetWidth - margem));
+    aviso.classList.toggle("acima", !cabeEmbaixo);
+    aviso.style.left = `${esquerda}px`;
+    aviso.style.top = `${cabeEmbaixo ? alvo.bottom + 10 : Math.max(margem, alvo.top - altura - 10)}px`;
+    aviso.style.setProperty("--seta", `${Math.max(12, Math.min(alvo.left - esquerda + (caixinha ? 6 : Math.min(alvo.width / 2, 24)), aviso.offsetWidth - 24))}px`);
+  }
+
+  function mostrar(novo) {
+    fechar();
+    if (!novo.isConnected || novo.validity.valid) return;
+
+    const texto = crvTextoCampoInvalido(novo);
+    if (!novo.getClientRects().length) {
+      crvAvisoGlobal(texto, "erro");
+      return;
+    }
+
+    campo = novo;
+    campo.focus({ preventScroll: true });
+    campo.scrollIntoView({ block: "nearest" });
+    campo.classList.add("crv-campo-invalido");
+
+    aviso = document.createElement("div");
+    aviso.className = "crv-aviso-campo";
+    aviso.id = "crvAvisoCampo";
+    aviso.setAttribute("role", "alert");
+    aviso.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3.2v.1"/></svg><span></span>`;
+    aviso.querySelector("span").textContent = texto;
+    // Dentro da janela aberta, senão o aviso ficaria atrás dela.
+    (campo.closest("dialog[open]") || document.body).append(aviso);
+    if (aviso.showPopover) {
+      aviso.popover = "manual";
+      aviso.showPopover();
+    }
+    campo.setAttribute("aria-describedby", "crvAvisoCampo");
+    posicionar();
+  }
+
+  document.addEventListener("invalid", evento => {
+    evento.preventDefault();
+    if (esperando) return;
+    // O navegador avisa todos os campos em sequência; vale o primeiro.
+    esperando = true;
+    const primeiro = evento.target;
+    setTimeout(() => {
+      esperando = false;
+      mostrar(primeiro);
+    }, 0);
+  }, true);
+
+  ["input", "change"].forEach(tipo => document.addEventListener(tipo, evento => {
+    if (evento.target === campo) fechar();
+  }, true));
+  document.addEventListener("pointerdown", evento => {
+    if (campo && evento.target !== campo) fechar();
+  }, true);
+  document.addEventListener("close", fechar, true);
+  document.addEventListener("scroll", posicionar, true);
+  window.addEventListener("resize", posicionar);
+}
+
+crvInicializarAvisosDeCampo();
+
+function crvConfirmarAcao({ titulo, mensagem, acao, perigo = false, somenteAviso = false }) {
   const dialogo = document.createElement("dialog");
   dialogo.className = "crv-confirmacao";
   dialogo.setAttribute("aria-labelledby", "crvConfirmacaoTitulo");
@@ -1460,6 +1581,10 @@ function crvConfirmarAcao({ titulo, mensagem, acao, perigo = false }) {
   const confirmar = dialogo.querySelector('[value="confirmar"]');
   confirmar.textContent = acao;
   confirmar.className = perigo ? "btn-danger" : "btn-secondary";
+  if (somenteAviso) {
+    dialogo.querySelector('[value="cancelar"]').remove();
+    confirmar.autofocus = true;
+  }
   document.body.appendChild(dialogo);
 
   return new Promise(resolve => {
@@ -1473,6 +1598,17 @@ function crvConfirmarAcao({ titulo, mensagem, acao, perigo = false }) {
 }
 
 async function crvAbrirModalConfirmacaoSaidaGlobal() {
+  // Sem internet a saída não se completa, e a tela de entrar também não abre.
+  if (window.crvTravaCaixa) {
+    if (!await window.crvTravaCaixa.liberar("sair", crvAbrirModalConfirmacaoSaidaGlobal)) return;
+  } else if (window.crvNetwork && !await window.crvNetwork.verificarInternet()) {
+    await crvMostrarAviso({
+      titulo: "Você está sem internet",
+      mensagem: "Para sair da conta é preciso ter conexão. Tente de novo quando a internet voltar."
+    });
+    return;
+  }
+
   if (await crvConfirmarAcao({
     titulo: "Sair do sistema?",
     mensagem: "Sua sessão no CRV PDV será encerrada.",
@@ -1829,8 +1965,10 @@ function crvInicializarModalUsuario() {
     }
   });
 
-  document.getElementById("btnUserConfiguracoes").onclick = () => {
-    window.location.href = "configuracoes.html";
+  document.getElementById("btnUserConfiguracoes").onclick = async () => {
+    const abrir = () => { window.location.href = "configuracoes.html"; };
+    if (window.crvTravaCaixa && !await window.crvTravaCaixa.liberar("Configurações", abrir)) return;
+    abrir();
   };
 
   document.getElementById("btnUserAlterarSenha").onclick = () => {
@@ -1895,6 +2033,13 @@ if (saudacao) {
   logo.onerror = () => saudacao.parentElement.classList.remove("com-logo-empresa");
   saudacao.prepend(logo);
 } else {
+  // Se a imagem não vier, some em vez de aparecer quebrada, e volta com a internet.
+  logo.alt = "Logo da empresa";
+  logo.onload = () => { logo.style.display = ""; };
+  logo.onerror = () => { logo.style.display = "none"; };
+  document.addEventListener("crv:online", () => {
+    if (logo.isConnected && logo.style.display === "none") logo.src = logo.src;
+  });
   (destinoBalcao || titulo.parentElement).appendChild(logo);
 }
   }
@@ -1930,11 +2075,11 @@ async function crvCarregarLogoEmpresaTopbar() {
 
     const empresaId = crvObterEmpresaIdGlobal();
 
-    const { data, error } = await sb
+    const { data, error } = await crvSemRepetir(sb
       .from("empresas")
       .select("logo_url, nome, nome_fantasia")
       .eq("id", empresaId)
-      .single();
+      .single());
 
     if (error) throw error;
 

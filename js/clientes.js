@@ -154,7 +154,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 async function carregarClientes() {
   try {
     if (!sistemaOnlineClientes()) {
-      throw new Error("Sistema sem conexão com Supabase.");
+      throw new Error("Você está sem internet. Tente de novo quando a conexão voltar.");
     }
 
     const empresaId = obterEmpresaIdClientes();
@@ -439,7 +439,7 @@ function abrirModalEditar(id) {
   const cliente = clientes.find(item => item.id === id);
 
   if (!cliente) {
-    alert("Cliente não encontrado.");
+    crvMostrarAviso({ mensagem: "Cliente não encontrado." });
     return;
   }
 
@@ -487,18 +487,19 @@ async function salvarCliente() {
   const marketing = document.getElementById("clienteWhatsAppMarketing").checked;
   const whatsapp = normalizarWhatsAppCliente(telefone);
   if (marketing && !whatsapp) {
-    alert("Informe um telefone brasileiro válido com DDD para autorizar mensagens.");
+    await crvMostrarAviso({ mensagem: "Informe um telefone brasileiro válido com DDD para autorizar mensagens." });
     document.getElementById("clienteTelefone").focus();
     return;
   }
 
   if (!nome) {
-    alert("Informe o nome do cliente.");
+    await crvMostrarAviso({ mensagem: "Informe o nome do cliente." });
+    document.getElementById("clienteNome")?.focus();
     return;
   }
 
   if (!sistemaOnlineClientes()) {
-    alert("Sistema sem conexão com Supabase. Aguarde e tente novamente.");
+    crvMostrarAviso({ mensagem: "Você está sem internet. O cliente pode ser salvo quando a conexão voltar." });
     return;
   }
 
@@ -555,7 +556,7 @@ async function salvarCliente() {
 
   } catch (err) {
     logClientes("Erro ao salvar cliente: " + err.message, "error");
-    alert("Erro ao salvar cliente: " + err.message);
+    crvMostrarAviso({ mensagem: "Erro ao salvar cliente: " + err.message });
   }
 }
 
@@ -567,7 +568,7 @@ function confirmarExcluir(id) {
   const cliente = clientes.find(item => item.id === id);
 
   if (!cliente) {
-    alert("Cliente não encontrado.");
+    crvMostrarAviso({ mensagem: "Cliente não encontrado." });
     return;
   }
 
@@ -600,7 +601,7 @@ async function excluirCliente(id) {
   const removido = clientes.find(item => item.id === id);
 
   if (!sistemaOnlineClientes()) {
-    alert("Sistema sem conexão com Supabase.");
+    crvMostrarAviso({ mensagem: "Você está sem internet. Tente de novo quando a conexão voltar." });
     return;
   }
 
@@ -634,7 +635,7 @@ async function excluirCliente(id) {
 
   } catch (err) {
     logClientes("Erro ao excluir cliente: " + err.message, "error");
-    alert("Erro ao excluir cliente: " + err.message);
+    crvMostrarAviso({ mensagem: "Erro ao excluir cliente: " + err.message });
   }
 }
 

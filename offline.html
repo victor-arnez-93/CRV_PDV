@@ -4,36 +4,126 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#080808" />
-  <title>CRV PDV — Sem conexão</title>
+  <title>CRV PDV — Sem internet</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=2">
   <script src="js/core/boot.js"></script>
+  <script>
+    // Quem já usa o sistema neste aparelho vai direto ao Caixa, a tela que
+    // funciona sem internet. Esta página só aparece quando isso não é possível.
+    (function () {
+      const telas = {
+        "dashboard.html": "Dashboard", "agenda.html": "Agenda", "comandas.html": "Comandas",
+        "vendas.html": "Vendas", "produtos.html": "Produtos", "clientes.html": "Clientes",
+        "fornecedores.html": "Fornecedores", "compras.html": "Compras",
+        "relatorios.html": "Relatórios", "configuracoes.html": "Configurações"
+      };
+      let situacao = "sem-acesso";
+
+      try {
+        const conectado = Boolean(localStorage.getItem("CRV_OFFLINE_CONTEXT_V1")) &&
+          Object.keys(localStorage).some(chave => /^sb-.+-auth-token$/.test(chave));
+        const negado = sessionStorage.getItem("crv-caixa-negado") === "1";
+        const ultima = Number(sessionStorage.getItem("crv-ida-ao-caixa") || 0);
+
+        if (conectado && negado) situacao = "sem-permissao";
+        else if (conectado) situacao = "caixa";
+
+        // Se o Caixa acabou de devolver para cá, não fica indo e voltando.
+        if (situacao === "caixa" && Date.now() - ultima > 8000) {
+          let arquivo = location.pathname.split("/").pop();
+          if (arquivo && !arquivo.includes(".")) arquivo += ".html";
+          sessionStorage.setItem("crv-ida-ao-caixa", String(Date.now()));
+          if (telas[arquivo]) {
+            sessionStorage.setItem("crv-tela-sem-internet", JSON.stringify({ arquivo, nome: telas[arquivo] }));
+          }
+          document.documentElement.style.visibility = "hidden";
+          location.replace("caixa.html");
+        }
+      } catch (_) { /* Sem armazenamento, mostra o aviso. */ }
+
+      document.documentElement.dataset.situacao = situacao;
+    })();
+  </script>
+  <link rel="stylesheet" href="css/main.css" />
   <style>
-    :root { color-scheme: dark; --fundo: #000; --card: #111; --borda: #2A2A2A; --texto: #fff; --marca: #D4A843; --sobre-marca: #000; }
-    [data-theme="light"] { color-scheme: light; --fundo: #F0F2F5; --card: #fff; --borda: #D8DCE8; --texto: #000; --marca: #003887; --sobre-marca: #fff; }
-    * { box-sizing: border-box; margin: 0; }
-    body { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: var(--fundo); color: var(--texto); font: 400 1rem/1.55 Inter, system-ui, sans-serif; }
-    main { width: min(440px, 100%); padding: 32px 24px; border: 1px solid var(--borda); border-radius: 20px; background: var(--card); text-align: center; }
-    img { width: 72px; height: 72px; margin-bottom: 16px; }
-    h1 { font-size: 1.4rem; line-height: 1.25; margin-bottom: 10px; }
-    .acoes { display: grid; gap: 10px; margin-top: 24px; }
-    a, button { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; border: 1px solid var(--borda); border-radius: 999px; background: transparent; color: var(--texto); font-family: inherit; font-size: 1rem; font-weight: 600; line-height: 1; text-decoration: none; cursor: pointer; }
-    a { border-color: var(--marca); background: var(--marca); color: var(--sobre-marca); }
-    :focus-visible { outline: 3px solid var(--marca); outline-offset: 3px; }
+    body { display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; }
+    .sem-net {
+      width: min(480px, 100%);
+      padding: clamp(26px, 6vw, 40px) clamp(20px, 5vw, 36px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+      box-shadow: var(--shadow-md);
+      text-align: center;
+    }
+    .sem-net-logo { display: block; width: 200px; max-width: 75%; height: 92px; margin: 0 auto 20px; object-fit: cover; }
+    .sem-net-selo {
+      display: inline-flex; align-items: center; gap: 8px;
+      margin-bottom: 16px; padding: 7px 14px;
+      border: 1px solid var(--border); border-radius: var(--radius-pill);
+      background: var(--bg-elevated); color: var(--text-accent);
+      font: 700 0.82rem/1 var(--font-display); letter-spacing: 0.08em;
+    }
+    .sem-net-selo svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .sem-net h1 { margin-bottom: 10px; font-size: clamp(1.5rem, 5vw, 1.9rem); line-height: 1.2; }
+    .sem-net-acoes { display: grid; gap: 10px; margin-top: 26px; }
+    .sem-net-acoes > * { box-sizing: border-box; width: 100%; min-height: 48px; justify-content: center; text-align: center; text-decoration: none; }
+    .sem-net-acoes > :focus-visible { outline: 2px solid var(--text-accent); outline-offset: 3px; }
+    .sem-net-situacao { margin-top: 14px; font-size: 0.88rem; color: var(--text-muted); }
+    .sem-net-situacao:empty { display: none; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <main>
-    <img src="assets/app/icone-192.png" alt="">
-    <h1>Esta tela precisa de internet</h1>
-    <p>Sem conexão, você pode continuar vendendo pelo Caixa. As vendas ficam salvas neste aparelho e são enviadas quando a internet voltar.</p>
-    <div class="acoes">
-      <a href="caixa.html">Ir para o Caixa</a>
-      <button type="button" id="tentar">Tentar de novo</button>
+  <main class="sem-net">
+    <img class="sem-net-logo" src="assets/logo1.png" alt="CRV PDV">
+    <div class="sem-net-selo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.7M2 2l20 20"/></svg>
+      SEM INTERNET
     </div>
+    <h1 id="titulo">Aguardando a conexão</h1>
+    <p id="texto">Para entrar no sistema neste aparelho é preciso ter internet. Assim que ela voltar, esta tela abre sozinha.</p>
+    <div class="sem-net-acoes">
+      <a class="btn-secondary" id="irCaixa" href="caixa.html" hidden>Ir para o Caixa</a>
+      <button class="btn-ghost" type="button" id="tentar">Tentar de novo</button>
+    </div>
+    <p class="sem-net-situacao" id="situacao" role="status"></p>
   </main>
   <script>
-    document.getElementById("tentar").addEventListener("click", () => location.reload());
-    window.addEventListener("online", () => location.reload());
+    const situacao = document.documentElement.dataset.situacao;
+    const aviso = document.getElementById("situacao");
+
+    if (situacao === "caixa") {
+      document.getElementById("irCaixa").hidden = false;
+      document.getElementById("titulo").textContent = "Esta tela precisa de internet";
+      document.getElementById("texto").textContent = "Sem conexão, você pode continuar vendendo pelo Caixa: tudo fica salvo neste aparelho e é enviado quando a internet voltar.";
+    } else if (situacao === "sem-permissao") {
+      document.getElementById("texto").textContent = "Sem internet só o Caixa funciona, e este operador não tem acesso a ele. Assim que a conexão voltar, esta tela abre sozinha.";
+    }
+
+    let conferindo = false;
+    async function conferir(mostrar) {
+      if (conferindo) return;
+      conferindo = true;
+      if (mostrar) aviso.textContent = "Conferindo a conexão…";
+      const controle = new AbortController();
+      const relogio = setTimeout(() => controle.abort(), 8000);
+      try {
+        const resposta = await fetch(`manifest.json?conexao=${Date.now()}`, { method: "HEAD", cache: "no-store", signal: controle.signal });
+        if (resposta.status < 500) {
+          aviso.textContent = "Conexão de volta. Abrindo…";
+          location.reload();
+          return;
+        }
+      } catch (_) { /* Continua sem internet. */ }
+      finally { clearTimeout(relogio); }
+      if (mostrar) aviso.textContent = "Ainda sem internet. Confira o Wi-Fi ou o cabo.";
+      conferindo = false;
+    }
+
+    document.getElementById("tentar").addEventListener("click", () => conferir(true));
+    window.addEventListener("online", () => conferir(false));
+    setInterval(() => conferir(false), 10000);
   </script>
 </body>
 </html>

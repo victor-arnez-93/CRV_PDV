@@ -236,7 +236,7 @@ function abrirConfirmacaoComanda({
     const btnOk = document.getElementById("btnOkConfirmComanda");
 
     if (!modal || !btnOk || !btnCancelar) {
-      resolve(window.confirm(mensagem));
+      resolve(crvConfirmarAcao({ titulo, mensagem, acao: textoConfirmar }));
       return;
     }
 

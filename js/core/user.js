@@ -62,7 +62,7 @@ async function crvLogout() {
     window.location.href = "login.html";
   } catch (err) {
     console.error("[CRV PDV][USER] Erro ao sair:", err);
-    alert("Erro ao sair do sistema.");
+    window.crvAvisoGlobal?.("Não foi possível sair agora. Confira a internet e tente de novo.", "erro");
   }
 }
 

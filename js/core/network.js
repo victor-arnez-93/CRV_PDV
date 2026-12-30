@@ -147,6 +147,28 @@
     );
   }
 
+  // Pergunta ao próprio site se há internet agora. HEAD não passa pela cópia
+  // guardada no aparelho, então só responde quando a conexão existe de verdade.
+  async function verificarInternet(limite = 4000) {
+    if (navigator.onLine === false) return false;
+
+    const controle = new AbortController();
+    const relogio = setTimeout(() => controle.abort(), limite);
+
+    try {
+      const resposta = await fetch(`manifest.json?conexao=${Date.now()}`, {
+        method: "HEAD",
+        cache: "no-store",
+        signal: controle.signal
+      });
+      return resposta.status < 500;
+    } catch (_) {
+      return false;
+    } finally {
+      clearTimeout(relogio);
+    }
+  }
+
   async function atualizarPendencias() {
     const escopo = window.crvOfflineContext?.obterEscopo?.();
 
@@ -263,6 +285,7 @@
   window.crvNetwork = {
     atualizarEstadoRede: atualizarEstadoOperacional,
     atualizarPendencias,
+    verificarInternet,
     crvSistemaOnline
   };
 })();

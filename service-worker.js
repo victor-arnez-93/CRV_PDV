@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "crv-pdv-caixa";
-const CACHE_NAME = `${CACHE_PREFIX}-v35-acesso`;
+const CACHE_NAME = `${CACHE_PREFIX}-v36-trava`;
 
 // Ao publicar uma versão nova do sistema, aumente o número acima (v31, v32...).
 
@@ -43,6 +43,7 @@ const APP_SHELL = [
   "./js/core/sync.js",
   "./js/core/caixa-offline.js",
   "./js/core/network.js",
+  "./js/core/trava-caixa.js",
   "./js/core/sw-register.js",
   "./js/core/pwa.js",
   "./js/core/carrinho-mobile.js",
@@ -54,6 +55,10 @@ const APP_SHELL = [
   "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
 ];
+
+// Logo da empresa: guardada à parte, para continuar no topo sem internet e
+// não se perder quando o sistema ganha versão nova.
+const CACHE_LOGO = "crv-pdv-logo";
 
 // Fontes e ícones de texto: guardados quando usados, para o Caixa manter a aparência sem internet.
 const HOSTS_DE_FONTES = new Set([
@@ -161,6 +166,35 @@ self.addEventListener("activate", event => {
     await self.clients.claim();
   })());
 });
+
+function imagemDaEmpresa(request, url) {
+  return request.method === "GET" &&
+    request.destination === "image" &&
+    url.hostname.endsWith("supabase.co") &&
+    url.pathname.startsWith("/storage/v1/object/public/logo/");
+}
+
+async function responderLogo(request) {
+  const cache = await caches.open(CACHE_LOGO);
+
+  try {
+    const resposta = await comLimite(
+      fetch(request.url, { mode: "cors", credentials: "omit" }),
+      LIMITE_TELA_MS
+    );
+    if (!resposta.ok) throw new Error(`Logo respondeu ${resposta.status}`);
+
+    const conteudo = await resposta.clone().blob();
+    // Só a logo atual fica guardada.
+    for (const antiga of await cache.keys()) {
+      if (antiga.url !== request.url) await cache.delete(antiga);
+    }
+    await cache.put(request.url, new Response(conteudo, { headers: resposta.headers }));
+    return resposta;
+  } catch (_) {
+    return await cache.match(request.url) || fetch(request);
+  }
+}
 
 function deveInterceptar(request, url) {
   if (request.method !== "GET") {
@@ -325,6 +359,11 @@ async function responder(event) {
 
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
+
+  if (imagemDaEmpresa(event.request, url)) {
+    event.respondWith(responderLogo(event.request));
+    return;
+  }
 
   if (!deveInterceptar(event.request, url)) {
     return;

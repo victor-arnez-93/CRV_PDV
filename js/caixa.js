@@ -799,7 +799,7 @@ function abrirConfirmacaoCaixa({
     const btnOk = document.getElementById("btnOkConfirmCaixa");
 
     if (!modal || !btnOk || !mensagemEl) {
-      resolve(window.confirm(mensagem));
+      resolve(crvConfirmarAcao({ titulo, mensagem, acao: textoConfirmar }));
       return;
     }
 

@@ -54,6 +54,14 @@
 
   window.sb = sb;
 
+  // A biblioteca repete consultas que falham, e sem internet isso segura a tela
+  // por vários segundos. Quando o aparelho já tem a cópia local (só o Caixa a
+  // usa), falhar logo é melhor: a tela abre com a cópia.
+  window.crvSemRepetir = consulta => {
+    const temCopia = window.crvOfflineContext?.obterEscopo?.();
+    return temCopia && typeof consulta.retry === "function" ? consulta.retry(false) : consulta;
+  };
+
 
   // ==========================================
   // 🌐 ESTADO GLOBAL

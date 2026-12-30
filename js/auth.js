@@ -137,7 +137,7 @@ async function verificarSessao() {
 
         window.CRV_SITUACAO = situacao;
 
-        const { data: usuarioSistema, error: userError } = await sb
+        const { data: usuarioSistema, error: userError } = await crvSemRepetir(sb
           .from("usuarios")
           .select(`
             *,
@@ -152,7 +152,7 @@ async function verificarSessao() {
             )
           `)
           .eq("id", USER.id)
-          .single();
+          .single());
 
         if (userError) throw userError;
 

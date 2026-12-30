@@ -56,8 +56,8 @@ window.crvEstornos = (() => {
         <p id="estornoEfeito"></p>
         <p class="estorno-aviso">Pix e cartão: faça a devolução também no banco ou na maquininha. Este registro não devolve dinheiro automaticamente.</p>
         <label for="estornoMotivo">Motivo do estorno *</label>
-        <textarea id="estornoMotivo" class="input" rows="3" minlength="3" maxlength="240" required placeholder="Ex.: venda lançada duas vezes"></textarea>
-        <label class="estorno-check"><input id="estornoEstoque" type="checkbox" required /> Os produtos não foram entregues ou voltaram ao estoque em condição de venda.</label>
+        <textarea id="estornoMotivo" class="input" rows="3" minlength="3" maxlength="240" required data-crv-aviso="Escreva o motivo do estorno." placeholder="Ex.: venda lançada duas vezes"></textarea>
+        <label class="estorno-check"><input id="estornoEstoque" type="checkbox" required data-crv-aviso="Marque esta confirmação para continuar com o estorno." /> Os produtos não foram entregues ou voltaram ao estoque em condição de venda.</label>
         <p id="estornoErro" role="alert"></p>
         <div class="estorno-acoes">
           <button type="button" class="btn-ghost" id="estornoVoltar">Voltar</button>

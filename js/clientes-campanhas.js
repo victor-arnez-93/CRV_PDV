@@ -237,7 +237,7 @@
   async function abrir() {
     if (!contaPrincipal() || dialogo.open) return;
     if (!sistemaOnlineClientes()) {
-      alert("Conecte-se ao PDV para carregar seus clientes.");
+      crvMostrarAviso({ mensagem: "Você está sem internet. As campanhas precisam de conexão para carregar seus clientes." });
       return;
     }
 

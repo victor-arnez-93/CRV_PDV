@@ -17,6 +17,8 @@
 .estorno-acoes button, .btn-estorno-caixa { min-height: 44px; }
 .historico-item .btn-estorno-caixa {
   min-width: 88px;
+  justify-content: center;
+  text-align: center;
   width: auto;
   height: 36px;
   min-height: 36px;

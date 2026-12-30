@@ -1495,6 +1495,77 @@ html[data-theme="dark"] .comandas-header > :first-child {
 [data-theme="light"] .crv-confirmacao-acoes .btn-danger { color: #a62730; }
 [data-theme="dark"] .crv-confirmacao-acoes .btn-danger { color: #ff8c91; }
 
+/* ===== AVISO DE CAMPO (no lugar do balão do navegador) ===== */
+.crv-aviso-campo {
+  position: fixed;
+  inset: auto;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 24px));
+  margin: 0;
+  padding: 11px 16px 11px 12px;
+  overflow: visible;
+  border: 1px solid var(--text-accent);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 10px 30px #0005;
+  font: 500 0.9rem/1.4 var(--font-body);
+  text-align: left;
+  pointer-events: none;
+}
+.crv-aviso-campo::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: var(--seta, 18px);
+  width: 10px;
+  height: 10px;
+  border: solid var(--text-accent);
+  border-width: 1px 0 0 1px;
+  background: var(--bg-card);
+  transform: rotate(45deg);
+}
+.crv-aviso-campo.acima::before { top: auto; bottom: -6px; transform: rotate(225deg); }
+.crv-aviso-campo svg {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--text-accent);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+.crv-campo-invalido { outline: 2px solid var(--text-accent) !important; outline-offset: 2px; }
+
+/* ===== CAIXA SEM INTERNET ===== */
+.crv-trava-icone {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  color: var(--text-accent);
+}
+.crv-trava-icone svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.crv-confirmacao .crv-trava-situacao { margin: -8px 0 16px; font-size: 0.88rem; color: var(--text-accent); }
+.crv-confirmacao .crv-trava-situacao:empty { display: none; }
+.crv-caixa-travado .sidebar-nav .nav-item:not(.active) { opacity: 0.45; cursor: not-allowed; }
+
 .crv-clima-icone {
   display: inline-block;
   width: 24px;

@@ -24,12 +24,15 @@
   <script>
     document.documentElement.setAttribute("data-theme",
       localStorage.getItem("crv-landing-theme") === "light" ? "light" : "dark");
+    // A abertura com a logo aparece uma vez por visita.
+    try {
+      if (!sessionStorage.crvAbertura && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("primeira");
+      sessionStorage.crvAbertura = "1";
+    } catch (_) { /* Sem armazenamento, segue sem a abertura. */ }
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preload" href="fonts/rajdhani-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=2">
-  <link rel="stylesheet" href="css/landing.css?v=3">
+  <link rel="stylesheet" href="css/landing.css?v=4">
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,27 +41,30 @@
   <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png?v=2">
   <script src="js/core/pwa.js" defer></script>
   <script src="js/core/sw-register.js" defer></script>
-  <script src="js/landing.js?v=3" defer></script>
+  <script src="js/landing.js?v=4" defer></script>
 </head>
 
 <body>
+  <div class="cortina" aria-hidden="true"><img src="assets/landing/logo-pdv.png" width="1200" height="560" alt=""><b></b></div>
   <a class="pular" href="#conteudo">Ir para o conteúdo</a>
 
   <header class="topo">
     <div class="faixa topo-linha">
       <a href="#inicio" class="marca" aria-label="CRV PDV, início">
-        <img src="assets/landing/marca.png" alt="CRV PDV" width="520" height="242">
+        <img src="assets/landing/marca.png?v=2" alt="CRV PDV" width="420" height="196">
       </a>
       <nav class="topo-links" aria-label="Seções">
-        <a href="#sistema">Como funciona</a>
+        <a href="#centro">O sistema</a>
+        <a href="#sistema">Na prática</a>
         <a href="#negocios">Seu negócio</a>
         <a href="#recursos">Recursos</a>
+        <a href="#crv">A CRV</a>
         <a href="#duvidas">Dúvidas</a>
       </nav>
       <button class="tema" id="themeToggle" type="button" role="switch" aria-checked="true" aria-label="Tema escuro">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.2A9.2 9.2 0 0 1 8.8 3 9.4 9.4 0 1 0 21 15.2Z"/></svg>
       </button>
-      <a class="botao contorno" href="login.html">Entrar</a>
+      <a class="botao vidro curto" href="login.html"><span>Entrar</span></a>
     </div>
   </header>
 
@@ -66,11 +72,11 @@
     <section class="abertura" id="inicio">
       <div class="faixa abertura-grade">
         <div class="abertura-texto">
-          <h1>Vendeu no balcão, o estoque e o caixa já sabem.</h1>
+          <h1>Vendeu no balcão, o estoque e o caixa <em>já sabem.</em></h1>
           <p>O CRV PDV é o sistema de caixa do seu comércio: venda, comandas, estoque e relatórios no mesmo lugar. E o Caixa continua vendendo quando a internet cai.</p>
           <div class="acoes">
-            <a class="botao cheio" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero ver uma demonstração do CRV PDV.">Pedir demonstração no WhatsApp</a>
-            <a class="botao contorno" href="#sistema">Ver as telas reais</a>
+            <a class="botao cheio" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero ver uma demonstração do CRV PDV."><span>Pedir demonstração no WhatsApp</span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.700 13.600L3 21l4.500-1.200A9 9 0 1 0 12 3Z"/><path d="M8.700 8c.2 3.600 3.700 7.200 7.300 7.400l.6-2-2.200-1.100-1 .9a7 7 0 0 1-2.500-2.500l.9-1L10.700 7.500Z"/></svg></i></a>
+            <a class="botao vidro" href="#sistema"><span>Ver as telas reais</span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></i></a>
           </div>
         </div>
 
@@ -136,17 +142,35 @@
       </div>
     </section>
 
-    <section class="bloco" id="sistema">
+    <div class="corre" role="img" aria-label="Para lojas, mercados, conveniências, padarias, cafeterias, lanchonetes, bares, adegas, serviços e arenas">
+      <div class="corre-fita" aria-hidden="true"><ul><li>Lojas</li><li>Mercados</li><li>Conveniências</li><li>Padarias</li><li>Cafeterias</li><li>Lanchonetes</li><li>Bares</li><li>Adegas</li><li>Serviços</li><li>Arenas</li></ul><ul><li>Lojas</li><li>Mercados</li><li>Conveniências</li><li>Padarias</li><li>Cafeterias</li><li>Lanchonetes</li><li>Bares</li><li>Adegas</li><li>Serviços</li><li>Arenas</li></ul></div>
+    </div>
+
+    <section class="centro" id="centro">
+      <div class="faixa centro-texto">
+        <h2>Tudo passa por <em>um lugar só</em></h2>
+        <p>Balcão, comandas, estoque, compras, fechamento e relatórios conversam entre si. O que entra em um, os outros já sabem.</p>
+      </div>
+      <div class="placa" id="placa">
+        <picture>
+          <source media="(max-width: 700px)" srcset="assets/landing/placa-celular.png">
+          <img src="assets/landing/placa.png" width="1600" height="800" alt="Processador com a logo do CRV PDV, ligado a balcão, comandas, estoque, fechamento, compras e relatórios" loading="lazy">
+        </picture>
+        <canvas data-logo="assets/landing/logo-pdv.png" aria-hidden="true"></canvas>
+      </div>
+    </section>
+
+    <section class="bloco ondas" id="sistema">
       <div class="faixa">
         <div class="titulo">
-          <h2>Do primeiro cliente ao caixa fechado</h2>
+          <h2>Do primeiro cliente ao <em>caixa fechado</em></h2>
           <p>Estas são as telas do sistema, com dados de exemplo. É o que você e sua equipe usam no dia a dia.</p>
         </div>
         <div class="dia">
           <ol class="etapas">
           <li class="etapa" data-etapa="balcao">
             <h3>Venda no balcão</h3>
-            <p>Busque pelo nome, leia o código de barras ou toque no atalho. Receba em dinheiro, cartão e PIX, até na mesma venda.</p>
+            <p>Busque pelo nome, leia o código de barras ou toque no atalho. Receba em dinheiro, cartão ou PIX, ou divida a venda em duas formas.</p>
             <figure class="janela">
               <img class="so-escuro" src="assets/landing/balcao-escuro.png" width="1440" height="900" alt="Modo balcão com cinco produtos no carrinho, total de R$ 69,00 e PIX selecionado" loading="lazy">
               <img class="so-claro" src="assets/landing/balcao-claro.png" width="1440" height="900" alt="Modo balcão com cinco produtos no carrinho, total de R$ 69,00 e PIX selecionado" loading="lazy">
@@ -185,7 +209,7 @@
             </figure>
           </li>
           </ol>
-          <div class="vitrine" id="vitrine" aria-hidden="true"></div>
+          <div class="vitrine" aria-hidden="true"><div class="monitor" id="vitrine"></div></div>
         </div>
       </div>
     </section>
@@ -193,7 +217,7 @@
     <section class="negocios" id="negocios">
       <div class="faixa negocios-grade">
         <div>
-          <h2>Ele se ajusta ao que você vende</h2>
+          <h2>Ele se ajusta ao <em>que você vende</em></h2>
           <p>Ao escolher o tipo de negócio, o sistema já traz as categorias certas e mostra as telas que fazem sentido. Uma loja não precisa ver o que é de bar.</p>
           <div class="tipos" role="group" aria-label="Tipo de negócio">
             <button type="button" data-tipo="loja" aria-pressed="true">Loja</button>
@@ -206,20 +230,21 @@
           </div>
         </div>
         <div class="ajuste" aria-live="polite">
-          <h3 id="ajusteNome">Loja</h3>
+          <div class="ajuste-topo"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ajusteIcone" d="M4 9l1.500-5h13L20 9M4 9v11h16V9M4 9a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0A2.700 2.700 0 0 0 20 9M9.500 20v-6h5v6"/></svg><h3 id="ajusteNome">Loja</h3></div>
           <p>Telas mais usadas</p>
           <ul class="ajuste-telas" id="ajusteTelas"><li>Caixa</li><li>Produtos e estoque</li><li>Clientes</li><li>Compras</li><li>Relatórios</li></ul>
           <p>Categorias que já vêm no cadastro</p>
           <ul class="ajuste-categorias" id="ajusteCategorias"><li>Produtos</li><li>Bebidas</li><li>Alimentos</li><li>Serviços</li><li>Combos</li></ul>
-          <a class="botao branco" id="ajusteBotao" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site. Tenho uma loja e quero ver o CRV PDV funcionando.">Ver com o meu negócio</a>
+          <a class="botao cheio" id="ajusteBotao" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site. Tenho uma loja e quero ver o CRV PDV funcionando."><span>Ver com o meu negócio</span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.700 13.600L3 21l4.500-1.200A9 9 0 1 0 12 3Z"/><path d="M8.700 8c.2 3.600 3.700 7.200 7.300 7.400l.6-2-2.200-1.100-1 .9a7 7 0 0 1-2.500-2.500l.9-1L10.700 7.500Z"/></svg></i></a>
         </div>
       </div>
     </section>
 
-    <section class="bloco" id="offline">
+    <section class="bloco sinal" id="offline">
+      <div class="ondas-sinal" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="faixa queda">
         <div>
-          <h2>A internet caiu. O caixa, não.</h2>
+          <h2>A internet caiu. <em>O caixa, não.</em></h2>
           <p>O Caixa guarda as vendas no próprio aparelho e envia tudo quando a conexão volta. Desligue a internet na simulação e veja como funciona.</p>
           <p class="miudo">Vale para o Caixa, em aparelho que já o abriu com internet. As outras telas precisam de conexão.</p>
         </div>
@@ -230,46 +255,98 @@
             <button type="button" role="switch" aria-checked="true" id="simInternet"><span>Internet</span><i aria-hidden="true"></i></button>
           </div>
           <ol id="simLista" aria-label="Vendas da simulação"></ol>
-          <button type="button" class="botao cheio" id="simVender">Registrar uma venda</button>
+          <button type="button" class="botao cheio" id="simVender"><span>Registrar uma venda</span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i></button>
           <p class="miudo">Simulação. Nenhuma venda real é feita aqui.</p>
         </div>
       </div>
     </section>
 
-    <section class="bloco" id="recursos">
+    <section class="bloco malha" id="recursos">
       <div class="faixa">
-        <div class="titulo"><h2>O que já vem no sistema</h2></div>
-        <dl class="recursos">
-          <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18M5 9V5h14v4M4 9v10h16V9M9 14h6"/></svg>Caixa e modo balcão</dt><dd>Abertura, sangria, suprimento e fechamento com conferência do dinheiro. O modo balcão deixa só o que o atendente usa.</dd></div>
-          <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v10H4zM12 7v10M4 12h16"/></svg>Pagamento dividido</dt><dd>Dinheiro, PIX e cartão na mesma venda. O cartão passa na sua maquininha e você registra aqui.</dd></div>
-          <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M7 6v12M11 6v12M14 6v12M17 6v12M20 6v12"/></svg>Produtos e estoque</dt><dd>Preço, custo, estoque mínimo e baixa automática a cada venda. Lê código de barras EAN-13.</dd></div>
-          <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/></svg>Compras e fornecedores</dt><dd>Entradas de mercadoria, último custo, menor custo e quanto você comprou de cada fornecedor.</dd></div>
-          <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Clientes e campanhas</dt><dd>Cliente vinculado à venda e campanhas de WhatsApp para quem autorizou receber.</dd></div>
-          <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>Operadores e permissões</dt><dd>Cada pessoa com sua senha e seu acesso. O histórico mostra quem vendeu, estornou ou fechou.</dd></div>
-          <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h11a5 5 0 0 1 0 10H8M4 9l4-4M4 9l4 4"/></svg>Estorno registrado</dt><dd>Venda errada volta com motivo, e o saldo e o estoque se ajustam.</dd></div>
-          <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.300c-.7.4-1 .9-1 1.700M12 17v.1"/></svg>Assistente de ajuda</dt><dd>Tire dúvidas de uso dentro do próprio sistema, com internet.</dd></div>
-        </dl>
+        <div class="titulo">
+          <h2>O que já <em>vem no sistema</em></h2>
+          <p>Quer saber mais sobre algum item? Toque na seta e pergunte no WhatsApp.</p>
+        </div>
+        <div class="mosaico">
+          <article class="peca grande">
+            <div class="cena" aria-hidden="true"><dl class="gaveta"><div><dt>Valor inicial</dt><dd>R$ 200,00</dd></div><div><dt>Vendas em dinheiro</dt><dd>R$ 230,00</dd></div><div><dt>Sangrias</dt><dd>− R$ 50,00</dd></div><div class="soma"><dt>Saldo esperado</dt><dd>R$ 380,00</dd></div></dl><b class="bateu">Caixa conferido sem diferença</b></div>
+            <h3>Caixa e modo balcão</h3>
+            <p>Abertura, sangria, suprimento e fechamento com conferência do dinheiro. O modo balcão deixa só o que o atendente usa.</p>
+            <a class="perguntar" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero saber mais sobre: caixa e modo balcão." aria-label="Perguntar sobre caixa e modo balcão no WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </article>
+          <article class="peca larga">
+            <div class="cena" aria-hidden="true"><div class="divide"><span style="--p:2.900">Dinheiro<b>R$ 29,00</b></span><span style="--p:4">PIX<b>R$ 40,00</b></span></div></div>
+            <h3>Pagamento dividido</h3>
+            <p>Duas formas na mesma venda, como parte em dinheiro e parte no PIX. O cartão passa na sua maquininha e você registra aqui.</p>
+            <a class="perguntar" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero saber mais sobre: pagamento dividido." aria-label="Perguntar sobre pagamento dividido no WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </article>
+          <article class="peca ">
+            <div class="cena" aria-hidden="true"><div class="codigo"><i style="width:3px"></i><i style="width:1px"></i><i style="width:2px"></i><i style="width:4px"></i><i style="width:1px"></i><i style="width:3px"></i><i style="width:2px"></i><i style="width:1px"></i><i style="width:4px"></i><i style="width:2px"></i><i style="width:1px"></i><i style="width:3px"></i><i style="width:1px"></i><i style="width:2px"></i><i style="width:4px"></i><i style="width:1px"></i><i style="width:2px"></i><i style="width:3px"></i><i style="width:1px"></i><i style="width:4px"></i><i style="width:2px"></i><i style="width:1px"></i><i style="width:3px"></i><i style="width:2px"></i><i style="width:1px"></i><i style="width:3px"></i><i style="width:4px"></i><i style="width:1px"></i><i style="width:2px"></i></div></div>
+            <h3>Produtos e estoque</h3>
+            <p>Preço, custo, estoque mínimo e baixa automática a cada venda. Lê código de barras EAN-13.</p>
+            <a class="perguntar" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero saber mais sobre: produtos e estoque." aria-label="Perguntar sobre produtos e estoque no WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </article>
+          <article class="peca ">
+            <div class="cena" aria-hidden="true"><div class="custos"><i style="--a:88%"></i><i style="--a:70%"></i><i style="--a:78%"></i><i style="--a:52%" class="menor"></i><i style="--a:64%"></i></div></div>
+            <h3>Compras e fornecedores</h3>
+            <p>Entradas de mercadoria, último custo, menor custo e quanto você comprou de cada fornecedor.</p>
+            <a class="perguntar" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero saber mais sobre: compras e fornecedores." aria-label="Perguntar sobre compras e fornecedores no WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </article>
+          <article class="peca ">
+            <div class="cena" aria-hidden="true"><div class="conversa"><span>Chegou o que você gosta</span><span>Separa um para mim?</span></div></div>
+            <h3>Clientes e campanhas</h3>
+            <p>Cliente vinculado à venda e campanhas de WhatsApp para quem autorizou receber.</p>
+            <a class="perguntar" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero saber mais sobre: clientes e campanhas." aria-label="Perguntar sobre clientes e campanhas no WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </article>
+          <article class="peca ">
+            <div class="cena" aria-hidden="true"><div class="chaves"><span>Vender<i class="sim"></i></span><span>Dar desconto<i></i></span><span>Fechar o caixa<i></i></span></div></div>
+            <h3>Operadores e permissões</h3>
+            <p>Cada pessoa com sua senha e seu acesso. Fica registrado quem vendeu, estornou ou fechou.</p>
+            <a class="perguntar" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero saber mais sobre: operadores e permissões." aria-label="Perguntar sobre operadores e permissões no WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </article>
+          <article class="peca ">
+            <div class="cena" aria-hidden="true"><div class="volta"><svg viewBox="0 0 24 24"><path d="M4 9h11a5 5 0 0 1 0 10H8M4 9l4-4M4 9l4 4"/></svg><span>R$ 16,00</span></div></div>
+            <h3>Estorno registrado</h3>
+            <p>Venda errada volta com motivo, e o saldo e o estoque se ajustam.</p>
+            <a class="perguntar" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero saber mais sobre: estorno registrado." aria-label="Perguntar sobre estorno registrado no WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </article>
+          <article class="peca robo">
+            <div class="cena" aria-hidden="true"><img src="assets/landing/assistente.png" width="350" height="360" alt="" loading="lazy"></div>
+            <h3>Assistente de ajuda</h3>
+            <p>Tire dúvidas de uso dentro do próprio sistema, com internet.</p>
+            <a class="perguntar" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero saber mais sobre: assistente de ajuda." aria-label="Perguntar sobre assistente de ajuda no WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </article>
+        </div>
       </div>
     </section>
 
-    <section class="bloco" id="comecar">
-      <div class="faixa comecar">
-        <div>
-          <h2>Você fala com quem faz o sistema</h2>
-          <p>Do primeiro contato ao suporte, a conversa é direto com a CRV. A mensalidade é combinada conforme o que o seu negócio vai usar.</p>
-          <a class="botao cheio" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero saber como funciona a contratação do CRV PDV para o meu negócio.">Consultar condições</a>
+    <section class="crv" id="crv">
+      <div class="faixa crv-grade">
+        <figure class="crv-foto">
+          <img src="assets/landing/equipe-crv.png" width="1100" height="633" alt="Equipe da CRV Soluções em TI com a camisa da empresa" loading="lazy">
+        </figure>
+        <div class="crv-texto">
+          <img class="crv-logo" src="assets/landing/logo-crv.png" width="720" height="383" alt="CRV Soluções em TI" loading="lazy">
+          <h2>Você fala com <em>quem faz o sistema</em></h2>
+          <p>O CRV PDV é feito pela CRV Soluções em TI, de Tatuí, no interior de São Paulo. A empresa nasceu da união de três amigos e atende de forma remota e presencial. Do primeiro contato ao suporte, a conversa é direto com a gente.</p>
         </div>
+      </div>
+      <div class="faixa" id="comecar">
         <ol class="passos">
           <li><h3>Você conta como trabalha</h3><p>O que vende, como recebe e quem fica no caixa.</p></li>
           <li><h3>Vê o sistema com a sua rotina</h3><p>Se faltar algo importante para você, a gente avisa antes de fechar.</p></li>
           <li><h3>Cria a conta e começa</h3><p>A CRV libera o acesso e ajuda na configuração inicial.</p></li>
         </ol>
+        <div class="condicoes">
+          <p>A mensalidade é combinada conforme o que o seu negócio vai usar.</p>
+          <a class="botao cheio" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero saber como funciona a contratação do CRV PDV para o meu negócio."><span>Consultar condições</span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.700 13.600L3 21l4.500-1.200A9 9 0 1 0 12 3Z"/><path d="M8.700 8c.2 3.600 3.700 7.200 7.300 7.400l.6-2-2.200-1.100-1 .9a7 7 0 0 1-2.500-2.500l.9-1L10.700 7.500Z"/></svg></i></a>
+        </div>
       </div>
     </section>
 
-    <section class="bloco" id="duvidas">
+    <section class="bloco ondas" id="duvidas">
       <div class="faixa duvidas">
-        <h2>Perguntas de quem está escolhendo</h2>
+        <div class="duvidas-lado"><h2>Perguntas de <em>quem está escolhendo</em></h2><p>Não achou a sua? Pergunte direto para a CRV.</p><a class="botao cheio" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e tenho uma dúvida sobre o CRV PDV."><span>Tirar minha dúvida</span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.700 13.600L3 21l4.500-1.200A9 9 0 1 0 12 3Z"/><path d="M8.700 8c.2 3.600 3.700 7.200 7.300 7.400l.6-2-2.200-1.100-1 .9a7 7 0 0 1-2.500-2.500l.9-1L10.700 7.500Z"/></svg></i></a></div>
         <div>
           <details><summary>Emite nota fiscal ou conversa com a maquininha?</summary><p>Ainda não. A nota sai pelo emissor que você já usa, e o cartão é passado na sua maquininha e registrado no CRV PDV. As duas integrações estão nos planos, sem data marcada.</p></details>
           <details><summary>Preciso instalar alguma coisa?</summary><p>Não. Abre no navegador do computador, do tablet ou do celular. Se preferir, dá para instalar como aplicativo e abrir pelo ícone.</p></details>
@@ -282,12 +359,19 @@
     </section>
 
     <section class="final">
-      <img class="final-simbolo" src="assets/landing/simbolo.png" width="600" height="676" alt="" loading="lazy">
+      <picture class="final-cena">
+        <source media="(max-width: 700px)" srcset="assets/landing/produto-celular-escuro.png">
+        <img class="so-escuro" src="assets/landing/produto-escuro.png" width="2000" height="960" alt="Balcão com o CRV PDV aberto no monitor e no celular, ao lado de um leitor de código de barras" loading="lazy">
+      </picture>
+      <picture class="final-cena">
+        <source media="(max-width: 700px)" srcset="assets/landing/produto-celular-claro.png">
+        <img class="so-claro" src="assets/landing/produto-claro.png" width="2000" height="960" alt="Balcão com o CRV PDV aberto no monitor e no celular, ao lado de um leitor de código de barras" loading="lazy">
+      </picture>
       <div class="faixa">
-        <h2>Veja o CRV PDV com os seus produtos na tela.</h2>
+        <h2>Veja o CRV PDV com os <em>seus produtos na tela</em></h2>
         <div class="acoes">
-          <a class="botao branco" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero ver uma demonstração do CRV PDV.">Chamar no WhatsApp</a>
-          <a class="botao vazado" href="login.html">Já sou cliente</a>
+          <a class="botao cheio" href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site e quero ver uma demonstração do CRV PDV."><span>Chamar no WhatsApp</span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.700 13.600L3 21l4.500-1.200A9 9 0 1 0 12 3Z"/><path d="M8.700 8c.2 3.600 3.700 7.200 7.300 7.400l.6-2-2.200-1.100-1 .9a7 7 0 0 1-2.500-2.500l.9-1L10.700 7.500Z"/></svg></i></a>
+          <a class="botao vidro" href="login.html"><span>Já sou cliente</span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></a>
         </div>
       </div>
     </section>
@@ -299,13 +383,38 @@
   </a>
 
   <footer class="rodape">
-    <div class="faixa">
-      <p>© 2026 CRV Soluções em TI</p>
-      <nav aria-label="Contatos">
-        <a href="https://crvsolucoesti.com" target="_blank" rel="noopener">Site</a>
-        <a href="https://www.instagram.com/crvsolucoesemti" target="_blank" rel="noopener">Instagram</a>
-        <a href="https://wa.me/5515997021387" target="_blank" rel="noopener">WhatsApp</a>
+    <div class="faixa rodape-grade">
+      <div class="rodape-marca">
+        <img src="assets/landing/logo-pdv.png" width="1200" height="560" alt="CRV PDV, controle de caixa" loading="lazy">
+        <p>Sistema de caixa para o comércio: venda, comandas, estoque e relatórios no mesmo lugar.</p>
+      </div>
+      <nav aria-label="O sistema">
+        <h2>O sistema</h2>
+        <a href="#sistema">Na prática</a>
+        <a href="#negocios">Seu negócio</a>
+        <a href="#offline">Sem internet</a>
+        <a href="#recursos">Recursos</a>
+        <a href="#duvidas">Dúvidas</a>
       </nav>
+      <nav aria-label="Acesso">
+        <h2>Acesso</h2>
+        <a href="login.html">Entrar no sistema</a>
+        <a href="login.html">Criar conta</a>
+        <a href="#comecar">Como contratar</a>
+      </nav>
+      <nav aria-label="Atendimento">
+        <h2>Atendimento</h2>
+        <a href="https://wa.me/5515997021387" data-whatsapp="Olá! Vim pelo site do CRV PDV."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.700 13.600L3 21l4.500-1.200A9 9 0 1 0 12 3Z"/><path d="M8.700 8c.2 3.600 3.700 7.200 7.300 7.400l.6-2-2.200-1.100-1 .9a7 7 0 0 1-2.500-2.500l.9-1L10.700 7.500Z"/></svg>(15) 99702-1387</a>
+        <a href="mailto:crv.solucoesti@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg>crv.solucoesti@gmail.com</a>
+        <a href="https://www.instagram.com/crvsolucoesemti" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17.200 6.800v.1"/></svg>@crvsolucoesemti</a>
+        <a href="https://crvsolucoesti.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>crvsolucoesti.com</a>
+        <p>Tatuí, São Paulo</p>
+      </nav>
+    </div>
+    <div class="faixa rodape-fim">
+      <a class="rodape-crv" href="https://crvsolucoesti.com" target="_blank" rel="noopener"><span>Um produto da</span><img src="assets/landing/logo-crv.png" width="720" height="383" alt="CRV Soluções em TI" loading="lazy"></a>
+      <p>© 2026 CRV Soluções em TI</p>
+      <a class="subir" href="#inicio">Voltar ao topo<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></a>
     </div>
   </footer>
 </body>

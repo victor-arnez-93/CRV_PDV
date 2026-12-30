@@ -100,11 +100,11 @@ async function crvCarregarConfiguracoesEmpresa() {
       if (empresaSalva) return empresaSalva;
     }
 
-    const { data: empresa, error: empresaError } = await sb
+    const { data: empresa, error: empresaError } = await crvSemRepetir(sb
       .from("empresas")
       .select("*")
       .eq("id", window.APP_EMPRESA_ID)
-      .single();
+      .single());
 
     if (empresaError) throw empresaError;
 
