@@ -12,6 +12,12 @@ const fmtAgenda = valor =>
     currency: "BRL"
   });
 
+function escaparHTMLAgenda(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[caractere]);
+}
+
 function normalizarMoedaAgenda(valor) {
   let texto = String(valor || "")
     .replace("R$", "")
@@ -780,7 +786,8 @@ if (fechamento <= abertura) {
         slots.push([
           minutosParaHoraAgenda(inicio),
           minutosParaHoraAgenda(fim),
-          duracao
+          duracao,
+          inicio
         ]);
       }
     });
@@ -807,6 +814,9 @@ function carregarConfigGradeAgenda() {
   const cobrarQuinta = document.getElementById("configCobrarQuintaSemana");
   if (cobrarQuinta) {
     cobrarQuinta.checked = configuracaoAgenda?.cobrar_quinta_semana !== false;
+    cobrarQuinta.onchange = atualizarAvisoQuintaSemanaAgenda;
+    document.getElementById("listaValoresAgendaInline")
+      ?.addEventListener("input", atualizarAvisoQuintaSemanaAgenda);
   }
 }
 
@@ -851,14 +861,39 @@ const payload = {
   renderizarAgendaInline();
 }
 
-function horarioConflitaComJogo(slotInicio, slotFim, jogo) {
-  const inicioSlot = horaParaMinutos(slotInicio);
-  const fimSlot = horaParaMinutos(slotFim);
+// slotInicio e slotFim em minutos desde a 0h da data da grade (passam de 1440 após a meia-noite).
+function horarioConflitaComJogo(slotInicio, slotFim, jogo, dataGrade) {
+  const dias = diferencaDiasAgenda(dataGrade, jogo.data_agendamento) * 1440;
+  const { inicio, fim } = intervaloJogoAgenda(jogo);
 
-  const inicioJogo = horaParaMinutos(jogo.hora_inicio);
-  const fimJogo = horaParaMinutos(jogo.hora_fim);
+  return slotInicio < dias + fim && slotFim > dias + inicio;
+}
 
-  return inicioSlot < fimJogo && fimSlot > inicioJogo;
+function diferencaDiasAgenda(de, ate) {
+  return Math.round((Date.parse(String(ate || "").slice(0, 10)) -
+    Date.parse(String(de || "").slice(0, 10))) / 86400000);
+}
+
+// Um jogo que termina à meia-noite ou depois tem o fim contado no dia seguinte.
+function intervaloJogoAgenda(jogo) {
+  const inicio = horaParaMinutos(jogo.hora_inicio);
+  let fim = horaParaMinutos(jogo.hora_fim || jogo.hora_inicio);
+  if (jogo.hora_fim && fim <= inicio) fim += 1440;
+  return { inicio, fim };
+}
+
+// Minutos decorridos desde a 0h da data do jogo, mesmo depois que o dia vira.
+function minutosDesdeDataJogoAgenda(jogo) {
+  const agora = new Date();
+  return diferencaDiasAgenda(jogo.data_agendamento, hojeISOAgenda()) * 1440 +
+    agora.getHours() * 60 + agora.getMinutes();
+}
+
+// O jogo que virou a noite continua na lista de hoje enquanto não termina.
+function jogoApareceNoDiaAgenda(jogo, data) {
+  const dataJogo = String(jogo.data_agendamento || "").slice(0, 10);
+  return dataJogo === data ||
+    (data === hojeISOAgenda() && dataJogo < data && calcularStatusVisual(jogo) === "andamento");
 }
 
 // ======================================================
@@ -1062,30 +1097,26 @@ async function gerarOcorrenciasMensaisParaData(dataAlvo) {
 // ======================================================
 // CARREGAMENTO
 // ======================================================
+// O Supabase limita cada resposta. Busca todas as páginas em ordem estável.
+async function buscarPaginasAgenda(criarConsulta) {
+  const registros = [];
+  const tamanho = 500;
+
+  for (let inicio = 0; ; inicio += tamanho) {
+    const { data, error } = await criarConsulta()
+      .range(inicio, inicio + tamanho - 1);
+
+    if (error) throw error;
+
+    registros.push(...(data || []));
+
+    if (!data || data.length < tamanho) return registros;
+  }
+}
+
 async function carregarAgenda() {
 
   try {
-
-    const { data: agenda, error } = await sb
-      .from("agenda")
-      .select("*")
-      .eq("empresa_id", APP_EMPRESA_ID)
-      .order("data_agendamento", {
-        ascending: true
-      });
-
-    if (error) {
-      throw error;
-    }
-
-    const {
-      data: jogadores,
-      error: jogadoresError
-    } = await sb
-      .from("agenda_jogadores")
-      .select("*")
-      .eq("empresa_id", APP_EMPRESA_ID)
-      .neq("removido", true);
 
       const {
   data: mensalidades,
@@ -1167,11 +1198,6 @@ if (mensalidadesError) {
   throw mensalidadesError;
 }
 
-    if (jogadoresError) {
-      throw jogadoresError;
-    }
-
-agendaDados = agenda || [];
 mensalidadesAgenda = mensalidades || [];
 excecoesAgenda = excecoes || [];
 camposArena = campos || [];
@@ -1179,29 +1205,27 @@ configuracaoAgenda = configAgenda || null;
 valoresPadraoAgenda = valoresPadrao || [];
 cobrancasExtrasAgenda = cobrancasExtras || [];
 
-jogadoresPorAgenda = agruparJogadores(
-  jogadores || []
-);
-
     const dataFiltro =
       document.getElementById("filtroData")?.value || hojeISOAgenda();
 
     await gerarOcorrenciasMensaisParaData(dataFiltro);
 
-if (dataFiltro) {
-  const { data: agendaAtualizada } = await sb
-    .from("agenda")
-    .select("*")
-    .eq("empresa_id", APP_EMPRESA_ID)
-    .order("data_agendamento", {
-      ascending: true
-    });
-
-  const { data: jogadoresAtualizados } = await sb
-    .from("agenda_jogadores")
-    .select("*")
-    .eq("empresa_id", APP_EMPRESA_ID)
-    .neq("removido", true);
+  const [agendaAtualizada, jogadoresAtualizados] = await Promise.all([
+    buscarPaginasAgenda(() => sb
+      .from("agenda")
+      .select("*")
+      .eq("empresa_id", APP_EMPRESA_ID)
+      .order("data_agendamento", { ascending: true })
+      .order("id", { ascending: true })
+    ),
+    buscarPaginasAgenda(() => sb
+      .from("agenda_jogadores")
+      .select("*")
+      .eq("empresa_id", APP_EMPRESA_ID)
+      .neq("removido", true)
+      .order("id", { ascending: true })
+    )
+  ]);
 
 const { data: mensalidadesAtualizadas } = await sb
   .from("agenda_mensalidades")
@@ -1228,13 +1252,12 @@ const { data: cobrancasExtrasAtualizadas } = await sb
   .eq("empresa_id", APP_EMPRESA_ID)
   .eq("tipo", "quinta_semana");
 
-agendaDados = agendaAtualizada || [];
-jogadoresPorAgenda = agruparJogadores(jogadoresAtualizados || []);
+agendaDados = agendaAtualizada;
+jogadoresPorAgenda = agruparJogadores(jogadoresAtualizados);
 mensalidadesAgenda = mensalidadesAtualizadas || [];
 camposArena = camposAtualizados || [];
 configuracaoAgenda = configAgendaAtualizada || configuracaoAgenda;
 cobrancasExtrasAgenda = cobrancasExtrasAtualizadas || cobrancasExtrasAgenda;
-}
 
     aplicarFiltrosAgenda();
 
@@ -1252,45 +1275,6 @@ async function sincronizarAgendaVisual() {
   if (agendaInlineAberta) {
     popularCamposAgendaInline();
     renderizarAgendaInline();
-  }
-}
-
-// ======================================================
-// OFFLINE AGENDA
-// ======================================================
-
-async function salvarAgendaOffline({
-  tabela,
-  operacao = "insert",
-  payload
-}) {
-
-  try {
-
-    await crvOfflineDB.adicionarFilaOffline({
-      tabela,
-      operacao,
-      payload,
-      empresa_id: APP_EMPRESA_ID
-    });
-
-    crvLog(
-      "AGENDA OFFLINE",
-      `${operacao} salvo offline em ${tabela}`,
-      "warn"
-    );
-
-    return true;
-
-  } catch (err) {
-
-    crvLog(
-      "AGENDA OFFLINE",
-      err.message,
-      "error"
-    );
-
-    return false;
   }
 }
 
@@ -1316,18 +1300,11 @@ function agruparJogadores(lista) {
 // AVISO DE FIM DE JOGO (PARA ARENAS)
 // ======================================================
 function verificarAvisosFimDeJogo() {
-  const agora = new Date();
-  const hoje = hojeISOAgenda();
-  const minutosAgora = agora.getHours() * 60 + agora.getMinutes();
-
   agendaDados.forEach(jogo => {
-    if (String(jogo.data_agendamento || "").slice(0, 10) !== hoje) return;
-    if (jogo.status_jogo === "cancelado") return;
+    if (jogo.status_jogo === "cancelado" || !jogo.hora_inicio || !jogo.hora_fim) return;
 
-    const inicioMinutos = horaParaMinutos(jogo.hora_inicio);
-    const fimMinutos = horaParaMinutos(jogo.hora_fim);
-
-    if (!inicioMinutos || !fimMinutos) return;
+    const minutosAgora = minutosDesdeDataJogoAgenda(jogo);
+    const { inicio: inicioMinutos, fim: fimMinutos } = intervaloJogoAgenda(jogo);
 
     if (minutosAgora >= inicioMinutos && minutosAgora <= inicioMinutos + 1) {
       const chave = `${jogo.id}-inicio`;
@@ -1408,9 +1385,7 @@ if (status === "todos") {
   let lista = [...agendaDados];
 
 if (data) {
-  lista = lista.filter(item => {
-    return String(item.data_agendamento || "").slice(0, 10) === data;
-  });
+  lista = lista.filter(item => jogoApareceNoDiaAgenda(item, data));
 }
 
 if (status) {
@@ -1473,25 +1448,11 @@ function calcularStatusVisual(jogo) {
 
   const resumoPagamento = obterResumoPagamentoAgenda(jogo);
 
-  const hoje = hojeISOAgenda();
-  const dataJogo = String(jogo.data_agendamento || "").slice(0, 10);
-
-  if (dataJogo > hoje) return "agendado";
-  if (dataJogo < hoje) {
-    return (resumoPagamento.total > 0 || jogoEhMensalAgenda(jogo)) &&
-      resumoPagamento.classe === "pago"
-      ? "fechado"
-      : "cobranca";
-  }
-
-  const agora = new Date();
-  const minutosAgora = agora.getHours() * 60 + agora.getMinutes();
-
-  const inicio = horaParaMinutos(jogo.hora_inicio);
-  const fim = horaParaMinutos(jogo.hora_fim || jogo.hora_inicio);
+  const minutosAgora = minutosDesdeDataJogoAgenda(jogo);
+  const { inicio, fim } = intervaloJogoAgenda(jogo);
 
   if (minutosAgora < inicio) return "agendado";
-  if (minutosAgora >= inicio && minutosAgora < fim) return "andamento";
+  if (minutosAgora < fim) return "andamento";
 
   return (resumoPagamento.total > 0 || jogoEhMensalAgenda(jogo)) &&
     resumoPagamento.classe === "pago"
@@ -1737,7 +1698,7 @@ const quintaPaga = cobrancaQuintaSemanaPagaAgenda(cobrancaQuinta);
           </div>
 
           <div class="agenda-card-local">
-            ${jogo.local_recurso || "-"}
+            ${escaparHTMLAgenda(jogo.local_recurso || "-")}
           </div>
 
         </div>
@@ -1749,18 +1710,18 @@ const quintaPaga = cobrancaQuintaSemanaPagaAgenda(cobrancaQuinta);
       </div>
 
       <div class="agenda-card-responsavel">
-        ${jogo.cliente_nome || "-"}
+        ${escaparHTMLAgenda(jogo.cliente_nome || "-")}
       </div>
 
       ${
         status === "cancelado"
           ? `<div class="agenda-card-aviso cancelado">
-               Jogo cancelado: ${jogo.motivo_cancelamento || "motivo não informado"}
+               Jogo cancelado: ${escaparHTMLAgenda(jogo.motivo_cancelamento || "motivo não informado")}
              </div>`
           : jogo.horario_alterado === true
             ? `<div class="agenda-card-aviso alterado">
                  Horário alterado somente nesta ocorrência
-                 ${jogo.motivo_alteracao_horario ? ` · ${jogo.motivo_alteracao_horario}` : ""}
+                 ${jogo.motivo_alteracao_horario ? ` · ${escaparHTMLAgenda(jogo.motivo_alteracao_horario)}` : ""}
                </div>`
             : ""
       }
@@ -1889,7 +1850,7 @@ ${
   ehMensal &&
   mensalidade?.status === "pago" &&
   cicloMensal &&
-  cicloMensal.atual >= cicloMensal.total &&
+  cicloMensal.ehUltimo &&
   mensalidade.renovacao_status !== "renovada"
     ? `
       <button
@@ -2342,6 +2303,13 @@ function alternarCamposMensais() {
     return String(jogo.id) === String(agendaAtualId);
   });
 
+  const ajudaJogadores = document.getElementById("ajudaJogadoresAgenda");
+  if (ajudaJogadores) {
+    ajudaJogadores.textContent = ehMensal
+      ? "Mensalistas pagam uma vez no mês; convidados avulsos são cobrados somente no jogo em que participarem."
+      : "Opcional. Informe quem vai jogar e quanto cada um paga. A cobrança é feita no Caixa.";
+  }
+
   if (boxMensal) {
     boxMensal.classList.toggle(
       "ativo",
@@ -2389,9 +2357,21 @@ function alternarCamposMensais() {
     const datas = obterDatasDoDiaAteFimDoMesAgenda(dataBase);
 
     infoCiclo.textContent = modoModalAgenda === "novo"
-      ? `Ao salvar, ${datas.length} jogo(s) deste mesmo dia e horário serão fechados até o fim do mês: ${datas.map(formatarDataCurtaAgenda).join(" • ")}.`
+      ? textoNovoCicloMensalAgenda(datas)
       : "O elenco mensal é sincronizado nas ocorrências futuras deste ciclo. Convidados avulsos permanecem apenas neste jogo.";
   }
+}
+
+function textoNovoCicloMensalAgenda(datas) {
+  const lista = datas.map(formatarDataCurtaAgenda).join(" • ");
+  const texto = datas.length === 1
+    ? `Ao salvar, será reservado 1 jogo até o fim do mês: ${lista}.`
+    : `Ao salvar, serão reservados ${datas.length} jogos até o fim do mês, sempre neste dia e horário: ${lista}.`;
+
+  if (datas.length >= JOGOS_COBERTOS_MENSALIDADE) return texto;
+
+  return `${texto} O valor mensal abaixo é cobrado inteiro, mesmo com menos de 4 jogos. ` +
+    "Se combinou proporcional, ajuste o valor; para começar no mês que vem, escolha a data do primeiro jogo no próximo mês.";
 }
 
 function obterDatasDoDiaAteFimDoMesAgenda(dataISO) {
@@ -2556,7 +2536,7 @@ function adicionarLinhaJogador(jogador = {}) {
     <input
       class="input jogador-nome"
       placeholder="Nome do jogador"
-      value="${jogador.nome || ""}"
+      value="${escaparHTMLAgenda(jogador.nome || "")}"
     >
 
     ${
@@ -2926,6 +2906,20 @@ if (fimExistente <= inicioExistente) {
 // SALVAR
 // ======================================================
 async function salvarJogo() {
+  const botao = document.getElementById("btnSalvarReserva");
+  if (botao?.disabled) return;
+  if (botao) botao.disabled = true;
+
+  try {
+    await executarSalvarJogo();
+  } finally {
+    // Depois de salvar, a janela fecha em 700 ms: até lá um segundo clique não regrava.
+    const salvou = document.getElementById("feedbackReserva")?.classList.contains("sucesso");
+    setTimeout(() => { if (botao) botao.disabled = false; }, salvou ? 900 : 0);
+  }
+}
+
+async function executarSalvarJogo() {
 
   esconderFeedback();
 
@@ -3283,62 +3277,9 @@ if (!navigator.onLine) {
     );
   }
 
-  const agendaOfflineId =
-    agendaAtualId ||
-    `offline-agenda-${Date.now()}`;
-
-  const agendaOfflinePayload = {
-    id: agendaOfflineId,
-    ...payload,
-    offline: true
-  };
-
-  await salvarAgendaOffline({
-    tabela: "agenda",
-    payload: agendaOfflinePayload
-  });
-
-  if (jogadores.length) {
-
-    const jogadoresOffline =
-      jogadores.map(j => ({
-        empresa_id: APP_EMPRESA_ID,
-        agenda_id: agendaOfflineId,
-        nome: j.nome,
-        valor: j.valor,
-        forma_pagamento: j.forma_pagamento,
-        pago: j.pago,
-        offline: true,
-        pago_em:
-          j.pago
-            ? new Date().toISOString()
-            : null
-      }));
-
-    await salvarAgendaOffline({
-      tabela: "agenda_jogadores",
-      payload: jogadoresOffline
-    });
-  }
-
-  mostrarSucesso(
-    "Jogo salvo offline."
+  return mostrarErro(
+    "Sem internet: o jogo ainda não foi salvo. Mantenha esta janela aberta e salve de novo quando a conexão voltar."
   );
-
-  crvToast({
-    titulo: "Agenda offline",
-    mensagem:
-      "O jogo será sincronizado automaticamente quando a internet voltar.",
-    tipo: "warn"
-  });
-
-  await carregarAgenda();
-
-  setTimeout(() => {
-    fecharModalJogo();
-  }, 700);
-
-  return;
 }
 
     if (!agendaAtualId && tipoJogoSelecionado === "mensalista") {
@@ -3443,7 +3384,10 @@ if (!navigator.onLine) {
         error
       } = await sb
         .from("agenda")
-        .insert([payload])
+        .insert([{
+          ...payload,
+          operador_criacao_id: sessionStorage.getItem("CRV_OPERADOR_ID") || null
+        }])
         .select("id")
         .single();
 
@@ -3455,6 +3399,14 @@ if (!navigator.onLine) {
         agendaNova.id;
 
     }
+
+    window.crvRegistrarAuditoria?.({
+      modulo: "agenda",
+      acao: agendaAtualId ? "editar_jogo" : "criar_jogo",
+      tabela: "agenda",
+      registroId: agendaId,
+      descricao: `Jogo de ${clienteNome} em ${data} às ${inicio}`
+    });
 
     let jogadoresParaPersistir = jogadores;
     let jogadoresExistentesParaPersistir = jogadoresPorAgenda[agendaId] || [];
@@ -3682,7 +3634,7 @@ function cancelarJogo(id) {
 
     texto: ehMensal
       ? `Informe o motivo. Você pode cancelar somente o jogo de ${formatarDataCompletaAgenda(jogo.data_agendamento)} ou todas as ocorrências restantes deste ciclo.`
-      : `Informe o motivo do cancelamento de ${jogo.cliente_nome || "este jogo"}.`,
+      : `Informe o motivo do cancelamento de ${escaparHTMLAgenda(jogo.cliente_nome || "este jogo")}.`,
 
     confirmarTexto: ehMensal ? "Somente este jogo" : "Cancelar jogo",
 
@@ -3731,6 +3683,14 @@ async function executarCancelamentoJogoAgenda(jogo, motivo, restanteCiclo) {
     }
 
     if (error) throw error;
+
+    window.crvRegistrarAuditoria?.({
+      modulo: "agenda",
+      acao: restanteCiclo ? "cancelar_ciclo_mensal" : "cancelar_jogo",
+      tabela: "agenda",
+      registroId: jogo.id,
+      descricao: `${jogo.cliente_nome || "Jogo"}: ${motivo}`
+    });
 
     await sincronizarAgendaVisual();
 
@@ -3997,12 +3957,12 @@ async function renovarMensalidadeAgenda(id) {
 
           <span>
             <strong>Responsável</strong>
-            ${jogo.cliente_nome || "Mensalista"}
+            ${escaparHTMLAgenda(jogo.cliente_nome || "Mensalista")}
           </span>
 
           <span>
             <strong>Campo</strong>
-            ${jogo.local_recurso || "-"}
+            ${escaparHTMLAgenda(jogo.local_recurso || "-")}
           </span>
 
           ${textoHorario}
@@ -4117,33 +4077,34 @@ function listarDatasTeoricasMensalidade(jogo, competencia) {
   return datas;
 }
 
+const JOGOS_COBERTOS_MENSALIDADE = 4;
+
 function calcularIndiceJogoMensal(jogo, mensalidade) {
-  const dataFiltro =
-    document.getElementById("filtroData")?.value ||
-    hojeISOAgenda();
+  // A posição é a do próprio jogo dentro do ciclo. O ciclo pode começar no
+  // meio do mês, então as datas anteriores ao início não contam.
+  const inicioCiclo = String(mensalidade.data_inicio || "").slice(0, 10);
+  const dataJogo =
+    String(jogo.horario_original_data || jogo.data_agendamento || "").slice(0, 10);
 
   const datas =
-    listarDatasTeoricasMensalidade(jogo, mensalidade.competencia);
+    listarDatasTeoricasMensalidade(
+      { data_agendamento: dataJogo },
+      mensalidade.competencia
+    ).filter(data => !inicioCiclo || data >= inicioCiclo);
 
-  if (!datas.length) {
-    return {
-      atual: 1,
-      total: Number(mensalidade.quantidade_jogos_prevista || 4)
-    };
-  }
+  const previstos =
+    datas.length || Number(mensalidade.quantidade_jogos_prevista || 4);
 
-  const indice =
-    datas.findIndex(data => data >= dataFiltro);
-
-  const atual =
-    indice >= 0
-      ? indice + 1
-      : datas.length;
+  const cobraQuinta = configuracaoAgenda?.cobrar_quinta_semana !== false;
+  const indice = datas.findIndex(data => data >= dataJogo);
+  const atual = datas.length ? (indice >= 0 ? indice + 1 : datas.length) : 1;
 
   return {
     atual,
-    total: Number(mensalidade.quantidade_jogos_prevista || 4),
-    ehExtra: atual > Number(mensalidade.quantidade_jogos_prevista || 4)
+    // A mensalidade cobre quatro jogos; o quinto é cobrado à parte.
+    total: cobraQuinta ? Math.min(previstos, JOGOS_COBERTOS_MENSALIDADE) : previstos,
+    ehExtra: cobraQuinta && atual > JOGOS_COBERTOS_MENSALIDADE,
+    ehUltimo: atual >= previstos
   };
 }
 
@@ -4153,7 +4114,7 @@ function mensalidadeEhUltimoJogoCiclo(jogo, mensalidade) {
   const ciclo =
     calcularIndiceJogoMensal(jogo, mensalidade);
 
-  return ciclo.atual >= ciclo.total;
+  return ciclo.ehUltimo === true || ciclo.atual > ciclo.total;
 }
 
 function obterProximaCompetenciaAgenda(competencia) {
@@ -4289,30 +4250,30 @@ function renderizarValoresPadraoAgendaInline() {
       data-id="${item.id || ""}"
       data-novo="${item.novo === true ? "true" : "false"}"
     >
-      <input
+      <label class="agenda-valor-campo"><span>Duração do jogo</span><input
         class="input agenda-valor-duracao"
         value="${item.duracao || ""}"
         placeholder="Ex: 1h30"
-      >
+      ></label>
 
-      <input
+      <label class="agenda-valor-campo"><span>Avulso (R$ por jogo)</span><input
         class="input agenda-valor-avulso"
         value="${valorBancoParaInputAgenda(item.valor_avulso || 0)}"
-        placeholder="Avulso"
-      >
+        placeholder="0,00"
+      ></label>
 
-      <input
+      <label class="agenda-valor-campo"><span>Mensal (R$ por mês)</span><input
         class="input agenda-valor-mensal"
         value="${valorBancoParaInputAgenda(item.valor_mensal || 0)}"
-        placeholder="Mensal"
-      >
+        placeholder="0,00"
+      ></label>
 
-      <input
+      <label class="agenda-valor-campo"><span>5ª semana (R$ extra)</span><input
         class="input agenda-valor-quinta"
         value="${valorBancoParaInputAgenda(item.valor_quinta_semana || 0)}"
-        placeholder="5ª semana"
+        placeholder="0,00"
         title="Valor extra quando o mês tiver uma 5ª ocorrência"
-      >
+      ></label>
 
       <button
         type="button"
@@ -4332,8 +4293,11 @@ function renderizarValoresPadraoAgendaInline() {
       btn.addEventListener("click", () => {
         const row = btn.closest(".agenda-valor-inline-item");
         row?.remove();
+        atualizarAvisoQuintaSemanaAgenda();
       });
     });
+
+  atualizarAvisoQuintaSemanaAgenda();
 
   if (window.lucide) {
     lucide.createIcons();
@@ -4349,30 +4313,30 @@ function adicionarValorPadraoAgendaInline() {
   row.dataset.novo = "true";
 
   row.innerHTML = `
-    <input
+    <label class="agenda-valor-campo"><span>Duração do jogo</span><input
       class="input agenda-valor-duracao"
       value=""
       placeholder="Ex: 2h"
-    >
+    ></label>
 
-    <input
+    <label class="agenda-valor-campo"><span>Avulso (R$ por jogo)</span><input
       class="input agenda-valor-avulso"
       value=""
-      placeholder="Avulso"
-    >
+      placeholder="0,00"
+    ></label>
 
-    <input
+    <label class="agenda-valor-campo"><span>Mensal (R$ por mês)</span><input
       class="input agenda-valor-mensal"
       value=""
-      placeholder="Mensal"
-    >
+      placeholder="0,00"
+    ></label>
 
-    <input
+    <label class="agenda-valor-campo"><span>5ª semana (R$ extra)</span><input
       class="input agenda-valor-quinta"
       value=""
-      placeholder="5ª semana"
+      placeholder="0,00"
       title="Valor extra quando o mês tiver uma 5ª ocorrência"
-    >
+    ></label>
 
     <button
       type="button"
@@ -4390,13 +4354,36 @@ function adicionarValorPadraoAgendaInline() {
   aplicarMascaraMoedaAgenda(row.querySelector(".agenda-valor-quinta"));
 
   row.querySelector(".btn-remover-valor-agenda")
-    ?.addEventListener("click", () => row.remove());
+    ?.addEventListener("click", () => {
+      row.remove();
+      atualizarAvisoQuintaSemanaAgenda();
+    });
 
   row.querySelector(".agenda-valor-duracao")?.focus();
+
+  atualizarAvisoQuintaSemanaAgenda();
 
   if (window.lucide) {
     lucide.createIcons();
   }
+}
+
+// Com a 5ª semana ligada e sem valor, o quinto jogo do mês não gera cobrança.
+function atualizarAvisoQuintaSemanaAgenda() {
+  const aviso = document.getElementById("avisoQuintaSemanaAgenda");
+  if (!aviso) return;
+
+  const ligada = document.getElementById("configCobrarQuintaSemana")?.checked === true;
+  const semValor = [...document.querySelectorAll(".agenda-valor-inline-item")]
+    .filter(linha => normalizarMoedaAgenda(linha.querySelector(".agenda-valor-quinta")?.value || 0) <= 0)
+    .map(linha => linha.querySelector(".agenda-valor-duracao")?.value.trim())
+    .filter(Boolean);
+
+  aviso.hidden = !ligada || !semValor.length;
+  aviso.textContent = aviso.hidden
+    ? ""
+    : `A cobrança da 5ª semana está ligada, mas falta o valor para: ${semValor.join(", ")}. ` +
+      "Sem valor, o 5º jogo do mês não é cobrado.";
 }
 
 async function salvarValoresPadraoAgendaInline() {
@@ -4631,7 +4618,7 @@ function renderizarCamposArenaInline() {
     <div class="agenda-campo-inline-item" data-id="${campo.id}">
       <input
         class="input agenda-campo-nome"
-        value="${campo.nome || ""}"
+        value="${escaparHTMLAgenda(campo.nome || "")}"
         placeholder="Nome do campo"
       >
 
@@ -4754,7 +4741,7 @@ function desativarCampoArenaInline(id) {
 
   abrirModalAviso({
     titulo: "Remover campo",
-    texto: `Remover "${campo?.nome || "este campo"}" da grade? Jogos antigos continuam preservados.`,
+    texto: `Remover "${escaparHTMLAgenda(campo?.nome || "este campo")}" da grade? Jogos antigos continuam preservados.`,
     confirmarTexto: "Remover",
     mostrarCancelar: true,
     onConfirm: async () => {
@@ -4980,10 +4967,11 @@ function criarLinhasLivresAgendaInline() {
 
   const slots = gerarSlotsPadraoArena();
 
-  const jogosDoDia =
+  // Inclui o dia anterior e o seguinte: um jogo pode atravessar a meia-noite.
+  const jogosProximos =
     agendaDados.filter(jogo => {
       return (
-        String(jogo.data_agendamento || "").slice(0, 10) === dataFiltro &&
+        Math.abs(diferencaDiasAgenda(dataFiltro, jogo.data_agendamento)) <= 1 &&
         jogo.status_jogo !== "cancelado"
       );
     });
@@ -4991,12 +4979,12 @@ function criarLinhasLivresAgendaInline() {
   const linhas = [];
 
   locais.forEach(local => {
-    slots.forEach(([inicio, fim, duracao]) => {
+    slots.forEach(([inicio, fim, duracao, minuto]) => {
       const ocupado =
-        jogosDoDia.some(jogo => {
+        jogosProximos.some(jogo => {
           return (
             normalizarBuscaAgendaInline(jogo.local_recurso) === normalizarBuscaAgendaInline(local) &&
-            horarioConflitaComJogo(inicio, fim, jogo)
+            horarioConflitaComJogo(minuto, minuto + duracao, jogo, dataFiltro)
           );
         });
 
@@ -5024,7 +5012,10 @@ const textoBusca =
         inicio,
         fim,
         campo: local,
-        duracao
+        duracao,
+        // Horário depois da meia-noite já é do dia seguinte.
+        data: minuto >= 1440 ? somarDiasAgenda(dataFiltro, 1) : dataFiltro,
+        diaSeguinte: minuto >= 1440
       });
     });
   });
@@ -5052,7 +5043,7 @@ function criarLinhasJogosAgendaInline() {
   let jogos =
     agendaDados.filter(jogo => {
       return (
-        String(jogo.data_agendamento || "").slice(0, 10) === dataFiltro &&
+        jogoApareceNoDiaAgenda(jogo, dataFiltro) &&
         jogo.status_jogo !== "cancelado"
       );
     });
@@ -5512,12 +5503,12 @@ function renderizarMensaisDoMesAgenda(dataISO) {
             data-id="${jogo.id}"
           >
             <div class="agenda-mensal-topo">
-              <strong>${jogo.cliente_nome || "Mensalista"}</strong>
+              <strong>${escaparHTMLAgenda(jogo.cliente_nome || "Mensalista")}</strong>
               <span>${formatarCompetenciaMensalidade(mensalidade.competencia)}</span>
             </div>
 
             <div class="agenda-mensal-info">
-              ${horario.originalTexto} • ${jogo.local_recurso || "-"}
+              ${horario.originalTexto} • ${escaparHTMLAgenda(jogo.local_recurso || "-")}
               • ${fmtAgenda(mensalidade.valor || jogo.valor_mensal || 0)}
             </div>
 
@@ -5602,6 +5593,15 @@ function renderizarDiaSemanaAgenda(dataISO) {
   const totalJogosDia =
     jogosDia.length;
 
+  // Um jogo da véspera ou do dia seguinte pode ocupar a virada da meia-noite.
+  const jogosProximos =
+    agendaDados.filter(jogo => {
+      return (
+        Math.abs(diferencaDiasAgenda(dataISO, jogo.data_agendamento)) <= 1 &&
+        jogo.status_jogo !== "cancelado"
+      );
+    });
+
   container.innerHTML = `
     <div class="agenda-semana-dia-header">
       <strong>${dataFormatada}</strong>
@@ -5620,18 +5620,18 @@ function renderizarDiaSemanaAgenda(dataISO) {
         </thead>
 
         <tbody>
-          ${slots.map(([inicio, fim]) => `
+          ${slots.map(([inicio, fim, duracao, minuto]) => `
             <tr>
               <td>
                 <strong>${inicio}</strong>
-                <small>${fim}</small>
+                <small>${fim}${minuto >= 1440 ? ` · ${formatarDataCurtaAgenda(somarDiasAgenda(dataISO, 1))}` : ""}</small>
               </td>
 
               ${campos.map(campo => {
-                const jogo = jogosDia.find(j => {
+                const jogo = jogosProximos.find(j => {
                   return (
                     normalizarBuscaAgendaInline(j.local_recurso) === normalizarBuscaAgendaInline(campo) &&
-                    horarioConflitaComJogo(inicio, fim, j)
+                    horarioConflitaComJogo(minuto, minuto + duracao, j, dataISO)
                   );
                 });
 
@@ -5666,6 +5666,7 @@ function renderizarDiaSemanaAgenda(dataISO) {
                       data-campo="${campo}"
                       data-inicio="${inicio}"
                       data-fim="${fim}"
+                      data-data="${minuto >= 1440 ? somarDiasAgenda(dataISO, 1) : dataISO}"
                     >
                       <strong>Livre</strong>
                       <small>Novo horário</small>
@@ -5712,7 +5713,7 @@ function renderizarDiaSemanaAgenda(dataISO) {
                     class="agenda-semana-ocupado ${ehMensal ? "mensal" : "avulso"}"
                     data-id="${jogo.id}"
                   >
-                    <strong>${jogo.cliente_nome || "Jogo"}</strong>
+                    <strong>${escaparHTMLAgenda(jogo.cliente_nome || "Jogo")}</strong>
                     <small>
                       ${ehMensal ? "Mensal" : "Avulso"}
                       •
@@ -5749,7 +5750,7 @@ function renderizarDiaSemanaAgenda(dataISO) {
         abrirNovoJogo();
 
         document.getElementById("dataAgendamento").value =
-          dataISO;
+          td.dataset.data || dataISO;
 
         popularSelectLocalRecurso(td.dataset.campo || "");
 
@@ -5920,7 +5921,7 @@ tbody
         abrirNovoJogo();
 
         document.getElementById("dataAgendamento").value =
-          document.getElementById("filtroData")?.value || hojeISOAgenda();
+          btn.dataset.data || document.getElementById("filtroData")?.value || hojeISOAgenda();
 
 popularSelectLocalRecurso(btn.dataset.campo || "");
 
@@ -5944,7 +5945,7 @@ function criarLinhaLivreAgendaInline(linha) {
     <tr class="agenda-inline-row agenda-inline-livre">
       <td>
         <strong>${linha.horario}</strong>
-        <small>${linha.duracao === 90 ? "1h30" : "1h"}</small>
+        <small>${linha.duracao === 90 ? "1h30" : "1h"}${linha.diaSeguinte ? ` · ${formatarDataCurtaAgenda(linha.data)}` : ""}</small>
       </td>
 
       <td>${linha.campo || "-"}</td>
@@ -5966,6 +5967,7 @@ function criarLinhaLivreAgendaInline(linha) {
           type="button"
           class="agenda-inline-action novo btn-agenda-inline-novo"
           data-campo="${linha.campo}"
+          data-data="${linha.data}"
           data-inicio="${linha.inicio}"
           data-fim="${linha.fim}"
         >
@@ -6038,10 +6040,10 @@ const pagamentoClasse =
         <strong>${formatarHora(jogo.hora_inicio)} - ${formatarHora(jogo.hora_fim)}</strong>
       </td>
 
-      <td>${jogo.local_recurso || "-"}</td>
+      <td>${escaparHTMLAgenda(jogo.local_recurso || "-")}</td>
 
       <td>
-        <strong>${jogo.cliente_nome || "-"}</strong>
+        <strong>${escaparHTMLAgenda(jogo.cliente_nome || "-")}</strong>
       </td>
 
       <td>

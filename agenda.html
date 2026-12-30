@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <script src="js/core/boot.js"></script>
   <title>CRV PDV — Agenda</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
@@ -13,6 +13,17 @@
 
   <link rel="stylesheet"
         href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <!-- Aplicativo instalável e ajustes de celular (manter por último) -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#080808">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CRV PDV">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png">
+  <link rel="stylesheet" href="css/mobile.css">
+  <script src="js/core/pwa.js" defer></script>
+  <script src="js/core/sw-register.js" defer></script>
 </head>
 
 <body>
@@ -260,7 +271,7 @@
       <input type="checkbox" id="configCobrarQuintaSemana" checked>
       <span>
         <strong>Cobrar 5ª semana</strong>
-        <small>Na 5ª ocorrência do mês, usar o valor extra definido abaixo.</small>
+        <small>Quando o mês tiver 5 jogos do mesmo mensalista, o 5º é cobrado à parte com o valor definido abaixo.</small>
       </span>
     </label>
 
@@ -273,7 +284,7 @@
   <div class="agenda-valores-inline-header">
     <div>
       <strong>Valores padrão por duração</strong>
-      <small>Preencha Avulso, Mensal e 5ª semana para cada duração.</small>
+      <small>Estes valores aparecem sozinhos ao marcar um jogo e podem ser alterados na hora.</small>
     </div>
 
     <button
@@ -285,6 +296,8 @@
       Novo valor
     </button>
   </div>
+
+  <p class="agenda-aviso-quinta" id="avisoQuintaSemanaAgenda" role="status" hidden></p>
 
   <div
     class="agenda-valores-inline-lista"
@@ -661,7 +674,7 @@
 
           <div>
             <strong>Jogadores</strong>
-            <small>Mensalistas pagam uma vez no mês; convidados avulsos são cobrados somente no jogo em que participarem.</small>
+            <small id="ajudaJogadoresAgenda">Mensalistas pagam uma vez no mês; convidados avulsos são cobrados somente no jogo em que participarem.</small>
           </div>
 
           <button class="btn-ghost" id="btnAdicionarJogador" type="button">
@@ -786,7 +799,7 @@
 <script src="js/app.js"></script>
 
 <!-- JS DA PÁGINA -->
-<script src="js/agenda.js"></script>
+<script src="js/agenda.js?v=piloto-1"></script>
 
 </body>
 </html>

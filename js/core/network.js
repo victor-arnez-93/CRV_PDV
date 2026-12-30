@@ -190,7 +190,9 @@
       if (typeof window.crvToast === "function") {
         window.crvToast({
           titulo: "Modo offline",
-          mensagem: "Vendas comuns continuarão sendo salvas neste dispositivo.",
+          mensagem: window.crvSync?.completo?.()
+            ? "O Caixa continua funcionando. Tudo fica guardado neste aparelho e é enviado quando a internet voltar."
+            : "Vendas comuns continuarão sendo salvas neste dispositivo.",
           tipo: "warn",
           tempo: 6000
         });

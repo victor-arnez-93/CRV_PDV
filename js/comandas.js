@@ -22,6 +22,12 @@ const fmt = valor => {
   });
 };
 
+function escaparHTMLComandas(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[caractere]);
+}
+
 function formatarDataHoraBrasil(data) {
   if (!data) return "—";
 
@@ -70,50 +76,12 @@ function logComandas(mensagem, tipo = "info") {
   }
 }
 
-// ======================================================
-// OFFLINE COMANDAS
-// ======================================================
-
-async function salvarComandaOffline({
-  tabela,
-  operacao = "insert",
-  payload
-}) {
-
-  try {
-
-    await crvOfflineDB.adicionarFilaOffline({
-      tabela,
-      operacao,
-      payload,
-      empresa_id: obterEmpresaIdComandas()
-    });
-
-    crvLog(
-      "COMANDAS OFFLINE",
-      `${operacao} salvo offline em ${tabela}`,
-      "warn"
-    );
-
-    crvToast({
-      titulo: "Comanda salva offline",
-      mensagem:
-        "A alteração será sincronizada automaticamente quando a internet voltar.",
-      tipo: "warn"
-    });
-
-    return true;
-
-  } catch (err) {
-
-    crvLog(
-      "COMANDAS OFFLINE",
-      err.message,
-      "error"
-    );
-
-    return false;
-  }
+function avisarComandaSemInternet() {
+  return abrirAvisoComanda({
+    titulo: "Sem internet",
+    mensagem:
+      "Nada foi salvo ainda. Mantenha esta janela aberta e tente de novo quando a conexão voltar."
+  });
 }
 
 // ======================================================
@@ -331,7 +299,7 @@ async function carregarClientesComanda() {
     if (!lista) return;
 
     lista.innerHTML = clientesComanda
-      .map(cliente => `<option value="${cliente.nome}">`)
+      .map(cliente => `<option value="${escaparHTMLComandas(cliente.nome)}">`)
       .join("");
 
   } catch (err) {
@@ -486,7 +454,7 @@ function renderComandasAbertas() {
       </div>
 
       <div class="comanda-aberta-cliente">
-        ${comanda.nome_cliente || "Sem identificação"}
+        ${escaparHTMLComandas(comanda.nome_cliente || "Sem identificação")}
       </div>
 
       <div class="comanda-aberta-total">
@@ -546,10 +514,10 @@ function renderTabelaComandas() {
       </td>
 
       <td>
-        <span>${comanda.nome_cliente || "—"}</span>
+        <span>${escaparHTMLComandas(comanda.nome_cliente || "—")}</span>
         ${
           comanda.observacoes
-            ? `<small style="display:block;color:var(--text-muted);margin-top:3px;">${comanda.observacoes}</small>`
+            ? `<small style="display:block;color:var(--text-muted);margin-top:3px;">${escaparHTMLComandas(comanda.observacoes)}</small>`
             : ""
         }
       </td>
@@ -811,7 +779,7 @@ async function carregarItensDetalheComanda(comanda) {
 
       linha.innerHTML = `
         <div>
-          <strong>${item.nome || "Item"}</strong>
+          <strong>${escaparHTMLComandas(item.nome || "Item")}</strong>
           <small>${quantidade}x ${fmt(preco)}</small>
         </div>
 
@@ -840,57 +808,10 @@ function abrirComandaNoCaixa(comanda) {
 }
 
 async function salvarComanda() {
-if (!sistemaOnlineComandas()) {
-
-  const id = String(document.getElementById("comandaId")?.value || "").trim();
-  const codigo = String(document.getElementById("comandaCodigoInput")?.value || "").trim();
-  const nome = String(document.getElementById("comandaNomeInput")?.value || "").trim();
-  const obs = String(document.getElementById("comandaObservacoesInput")?.value || "").trim();
-
-  if (!codigo) {
-    abrirAvisoComanda({
-  titulo: "Código obrigatório",
-  mensagem: "Informe o código da comanda para continuar.",
-  textoConfirmar: "Fechar"
-});
+  if (!sistemaOnlineComandas()) {
+    await avisarComandaSemInternet();
     return;
   }
-
-  const offlineId =
-    id || `offline-comanda-${Date.now()}`;
-
-  const payload = {
-    id: offlineId,
-    empresa_id: obterEmpresaIdComandas(),
-    codigo: codigo,
-    nome_cliente: nome || null,
-    observacoes: obs || null,
-    status: "livre",
-    total: 0,
-    offline: true
-  };
-
-  await salvarComandaOffline({
-    tabela: "comandas",
-    operacao: id ? "update" : "insert",
-    payload
-  });
-
-  const existente = comandas.find(c => String(c.id) === String(offlineId));
-
-  if (existente) {
-    existente.codigo = codigo;
-    existente.nome_cliente = nome || null;
-    existente.observacoes = obs || null;
-  } else {
-    comandas.push(payload);
-  }
-
-  fecharModalComanda();
-  aplicarFiltrosComandas();
-
-  return;
-}
 
   const id = String(document.getElementById("comandaId")?.value || "").trim();
   const codigo = String(document.getElementById("comandaCodigoInput")?.value || "").trim();
@@ -1014,68 +935,10 @@ function atualizarPreviewLote() {
 }
 
 async function gerarLoteComandas() {
-if (!sistemaOnlineComandas()) {
-
-  const inicio = Number(document.getElementById("loteInicio")?.value || 1);
-  const fim = Number(document.getElementById("loteFim")?.value || 100);
-  const prefixo = String(document.getElementById("lotePrefixo")?.value || "").trim();
-  const digitos = Math.max(1, Number(document.getElementById("loteDigitos")?.value || 3));
-
-  if (inicio <= 0 || fim <= 0 || fim < inicio) {
-    abrirAvisoComanda({
-  titulo: "Intervalo inválido",
-  mensagem: "Informe um intervalo válido para gerar as comandas.",
-  textoConfirmar: "Fechar"
-});
+  if (!sistemaOnlineComandas()) {
+    await avisarComandaSemInternet();
     return;
   }
-
-  const quantidade = fim - inicio + 1;
-
-  if (quantidade > 500) {
-    alert("Gere no máximo 500 comandas por vez.");
-    return;
-  }
-
-const confirmar = await abrirConfirmacaoComanda({
-  titulo: "Gerar lote offline",
-  mensagem: `
-    Gerar <strong>${quantidade}</strong> comandas?<br><br>
-    De <strong>${gerarCodigoLote(inicio, digitos, prefixo)}</strong>
-    até <strong>${gerarCodigoLote(fim, digitos, prefixo)}</strong>
-  `,
-  textoConfirmar: "Gerar Offline"
-});
-
-if (!confirmar) return;
-
-  const empresaId = obterEmpresaIdComandas();
-
-  const payload = [];
-
-  for (let numero = inicio; numero <= fim; numero++) {
-    payload.push({
-      id: `offline-comanda-${Date.now()}-${numero}`,
-      empresa_id: empresaId,
-      codigo: gerarCodigoLote(numero, digitos, prefixo),
-      status: "livre",
-      total: 0,
-      offline: true
-    });
-  }
-
-  await salvarComandaOffline({
-    tabela: "comandas",
-    payload
-  });
-
-  comandas.push(...payload);
-
-  fecharModalLote();
-  aplicarFiltrosComandas();
-
-  return;
-}
 
   const inicio = Number(document.getElementById("loteInicio")?.value || 1);
   const fim = Number(document.getElementById("loteFim")?.value || 100);
@@ -1226,6 +1089,14 @@ async function liberarComanda(id) {
 
     if (error) throw error;
 
+    window.crvRegistrarAuditoria?.({
+      modulo: "comandas",
+      acao: "liberar_comanda",
+      tabela: "comandas",
+      registroId: id,
+      descricao: `Comanda ${comanda.codigo} liberada`
+    });
+
     await carregarComandas();
 
   } catch (err) {
@@ -1276,6 +1147,14 @@ if (!confirmar) return;
 
     if (error) throw error;
 
+    window.crvRegistrarAuditoria?.({
+      modulo: "comandas",
+      acao: "cancelar_comanda",
+      tabela: "comandas",
+      registroId: id,
+      descricao: `Comanda ${comanda.codigo} cancelada`
+    });
+
     await carregarComandas();
 
   } catch (err) {
@@ -1325,6 +1204,14 @@ if (!confirmar) return;
       .eq("empresa_id", obterEmpresaIdComandas());
 
     if (error) throw error;
+
+    window.crvRegistrarAuditoria?.({
+      modulo: "comandas",
+      acao: "excluir_comanda",
+      tabela: "comandas",
+      registroId: id,
+      descricao: `Comanda ${comanda.codigo} excluída`
+    });
 
     await carregarComandas();
 

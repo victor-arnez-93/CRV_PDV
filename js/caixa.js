@@ -17,7 +17,8 @@ let catalogoItensCaixa = [];
 let produtosRapidos = [];
 let filtroTipoItensCaixa = "produto";
 let filtroTipoModalCaixa = "produto";
-let metodoPagamento = "dinheiro";
+// Nenhuma forma vem marcada: quem recebe escolhe.
+let metodoPagamento = "";
 let pagamentoEscolhidoBalcao = false;
 let modoPDV = "venda";
 let modoBalcaoCaixa = false;
@@ -163,16 +164,8 @@ function aplicarModoBalcaoCaixa(ativo, { persistir = true } = {}) {
   aplicarEstadoRapidosBalcaoCaixa();
   if (modoBalcaoCaixa !== estavaAtivo) {
     reorganizarCarrinhoBalcao();
-    if (modoBalcaoCaixa) {
-      pagamentoEscolhidoBalcao = false;
-      fecharSubopcoesCartaoCaixa();
-    } else {
-      const usavaMisto = metodoPagamento === "misto";
-      ferramentasBalcao.limparVenda();
-      if (usavaMisto) {
-        aplicarMetodoPagamentoCaixa(document.querySelector('.pay-btn[data-method="dinheiro"]'), "dinheiro");
-      }
-    }
+    if (modoBalcaoCaixa) limparFormaPagamentoCaixa();
+    else ferramentasBalcao.limparVenda();
   }
 document.getElementById("caixaTituloTopo").textContent =
   modoBalcaoCaixa ? "MODO BALCÃO" : "Caixa / PDV";
@@ -760,6 +753,11 @@ async function registrarAuditoriaCaixa({
   }
 }
 
+// Com internet, ou sem ela quando o Caixa completo funciona neste aparelho.
+function caixaOperavel() {
+  return sistemaOnline() || window.crvCaixaOffline?.semInternet() === true;
+}
+
 function sistemaOnline() {
   return Boolean(
     window.APP_STATUS &&
@@ -911,6 +909,8 @@ async function salvarOffline({
 // AGUARDAR SUPABASE / AUTH
 // ======================================================
 async function aguardarContextoSistema() {
+  await window.crvSync?.lerFila?.();
+
   if (navigator.onLine === false && obterEscopoOfflineCaixa()) {
     return false;
   }
@@ -921,6 +921,11 @@ async function aguardarContextoSistema() {
   while (tentativa < tentativasMaximas) {
     if (sistemaOnline()) {
       return true;
+    }
+
+    // A internet já respondeu que está fora: abre pela cópia local sem esperar.
+    if (window.CRV_SESSAO_LOCAL && APP_STATUS?.supabase_testado && !APP_STATUS.supabase_ok) {
+      return false;
     }
 
     await new Promise(resolve => setTimeout(resolve, 150));
@@ -971,6 +976,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
     }
 
+    await window.crvSync?.lerFila?.();
+    ultimoFechamentoCaixa = caixa ? null : await obterCacheCaixa("caixa_ultimo_fechamento") || null;
     await carregarTipoNegocioCaixa();
     await carregarProdutos();
     if (caixaPermiteComandas()) {
@@ -995,6 +1002,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     setupFiltrosTiposItensCaixa();
 
     caixaInicializado = true;
+    window.crvSync?.marcarQueda?.();
+    if (window.crvCaixaOffline?.semInternet()) window.crvCaixaOffline.contarModos();
+    aplicarVisibilidadeAtalhosContextuaisCaixa();
+    renderHistorico();
+    atualizarInfobar();
 
     return;
   }
@@ -1087,7 +1099,7 @@ async function abrirModalMovimentacoesCaixa() {
     return;
   }
 
-  if (!sistemaOnline()) {
+  if (!caixaOperavel()) {
     await alertaCaixa(
       "Conexão necessária",
       "Sangrias e suprimentos exigem conexão para manter o saldo e a auditoria consistentes."
@@ -1208,7 +1220,7 @@ async function registrarMovimentacaoCaixa() {
   const valor = normalizarNumero(document.getElementById("movCaixaValor")?.value || 0);
   const motivo = String(document.getElementById("movCaixaMotivo")?.value || "").trim();
 
-  if (!caixa?.id || caixa.status !== "aberto" || !sistemaOnline()) {
+  if (!caixa?.id || caixa.status !== "aberto" || !caixaOperavel()) {
     await alertaCaixa("Movimentação não registrada", "É necessário estar online e com o caixa aberto.");
     return;
   }
@@ -1229,15 +1241,19 @@ async function registrarMovimentacaoCaixa() {
     movimentacaoCaixaEmProcessamento = true;
     if (botao) botao.disabled = true;
 
-    const { error } = await sb.rpc("registrar_movimentacao_caixa", {
-      p_caixa_id: caixa.id,
-      p_tipo: tipo,
-      p_valor: valor,
-      p_motivo: motivo,
-      p_operador_id: obterOperadorAtualId()
-    });
+    if (window.crvCaixaOffline?.completo()) {
+      await window.crvCaixaOffline.movimentar({ tipo, valor, motivo });
+    } else {
+      const { error } = await sb.rpc("registrar_movimentacao_caixa", {
+        p_caixa_id: caixa.id,
+        p_tipo: tipo,
+        p_valor: valor,
+        p_motivo: motivo,
+        p_operador_id: obterOperadorAtualId()
+      });
 
-    if (error) throw error;
+      if (error) throw error;
+    }
 
     const valorInput = document.getElementById("movCaixaValor");
     const motivoInput = document.getElementById("movCaixaMotivo");
@@ -1261,6 +1277,11 @@ async function registrarMovimentacaoCaixa() {
 async function cancelarMovimentacaoCaixa(movimentacaoId) {
   const movimentacao = caixaMovimentacoes.find(item => String(item.id) === String(movimentacaoId));
   if (!movimentacao || String(movimentacao.status || "ativa") === "cancelada") return;
+
+  if (!sistemaOnline()) {
+    await alertaCaixa("Precisa de internet", "Para cancelar uma movimentação, aguarde a conexão voltar.");
+    return;
+  }
 
   if (!operadorPodeEspecialCaixa(movimentacao.tipo)) {
     await alertaCaixa("Sem permissão", "Este operador não pode cancelar esta movimentação.");
@@ -2258,6 +2279,7 @@ async function fecharCaixa() {
      * imediatamente na tela de abertura.
      */
     ultimoFechamentoCaixa = caixaFechado;
+    await salvarCacheCaixa("caixa_ultimo_fechamento", caixaFechado);
 
     caixa = null;
     vendas = [];
@@ -2374,7 +2396,7 @@ function renderProdutosRapidos() {
       </div>
 
       <div class="quick-item-name">
-        ${produto.nome}
+        ${escaparHTMLCaixa(produto.nome)}
       </div>
 
       <div class="quick-item-price">
@@ -2534,6 +2556,7 @@ function renderTodosProdutosCaixa(termoBusca = "") {
   if (!lista) return;
 
   const termo = String(termoBusca || "").toLowerCase().trim();
+  const encontrados = new Set(buscarProdutosCaixa(termo));
 
   if (titulo) {
     titulo.textContent = filtroTipoModalCaixa === "todos"
@@ -2542,9 +2565,6 @@ function renderTodosProdutosCaixa(termoBusca = "") {
   }
 
   const filtrados = produtos.filter(produto => {
-    const nome = String(produto.nome || "").toLowerCase();
-    const codigo = String(produto.codigo || "").toLowerCase();
-    const codigoBarras = String(produto.codigo_barras || "").toLowerCase();
     const categoria = String(produto.trilhaCatalogo || produto.categoria || "").toLowerCase();
     const passaTipo = itemCombinaFiltroTipoCaixa(produto, filtroTipoModalCaixa);
 
@@ -2552,9 +2572,7 @@ function renderTodosProdutosCaixa(termoBusca = "") {
       passaTipo &&
       (
         !termo ||
-        nome.includes(termo) ||
-        codigo.includes(termo) ||
-        codigoBarras.includes(termo) ||
+        encontrados.has(produto) ||
         categoria.includes(termo)
       )
     );
@@ -2596,7 +2614,7 @@ function renderTodosProdutosCaixa(termoBusca = "") {
       >
         <div>
           <div class="produto-caixa-nome">
-            ${produto.nome || "Item"}
+            ${escaparHTMLCaixa(produto.nome || "Item")}
           </div>
 
           <div class="produto-caixa-meta">
@@ -2622,7 +2640,7 @@ function renderTodosProdutosCaixa(termoBusca = "") {
                    Est: ${estoque}
                  </span>`
               : `<span class="produto-caixa-sem-estoque">
-                   Sem estoque
+                   Não usa estoque
                  </span>`
           }
         </div>
@@ -2672,6 +2690,36 @@ function renderTodosProdutosCaixa(termoBusca = "") {
 // ======================================================
 // BUSCA
 // ======================================================
+// Busca sem diferenciar acentos: "agua" encontra "Água". Nomes que começam
+// pelo termo aparecem primeiro.
+function buscarProdutosCaixa(termo) {
+  const limpar = texto => String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  const busca = limpar(termo);
+
+  if (!busca) return [];
+
+  return produtos
+    .filter(produto =>
+      limpar(produto.nome).includes(busca) ||
+      limpar(produto.codigo).includes(busca) ||
+      limpar(produto.codigo_barras).includes(busca)
+    )
+    .sort((a, b) =>
+      Number(limpar(b.nome).startsWith(busca)) - Number(limpar(a.nome).startsWith(busca))
+    );
+}
+
+function marcarSugestaoCaixa(itens, indice) {
+  const alvo = (indice + itens.length) % itens.length;
+
+  itens.forEach((item, posicao) => item.classList.toggle("ativa", posicao === alvo));
+  itens[alvo].scrollIntoView({ block: "nearest" });
+}
+
 function setupBusca() {
 
   const input = document.getElementById("inputBusca");
@@ -2708,28 +2756,20 @@ function setupBusca() {
       return;
     }
 
-    const encontrados = produtos.filter(produto => {
+    renderSugestoes(buscarProdutosCaixa(termo));
+  });
 
-      const nome =
-        String(produto.nome || "")
-        .toLowerCase();
+  // Setas escolhem um item da lista de sugestões.
+  input.addEventListener("keydown", event => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
 
-      const codigo =
-        String(produto.codigo || "")
-        .toLowerCase();
+    const itens = [...document.querySelectorAll("#pdvSuggestions.open .suggestion-item")];
+    if (!itens.length) return;
 
-      const codigoBarras =
-        String(produto.codigo_barras || "")
-        .toLowerCase();
-
-      return (
-        nome.includes(termo) ||
-        codigo.includes(termo) ||
-        codigoBarras.includes(termo)
-      );
-    });
-
-    renderSugestoes(encontrados);
+    event.preventDefault();
+    const atual = itens.findIndex(item => item.classList.contains("ativa"));
+    const passo = event.key === "ArrowDown" ? 1 : -1;
+    marcarSugestaoCaixa(itens, atual < 0 && passo < 0 ? itens.length - 1 : atual + passo);
   });
 
   // ====================================================
@@ -2746,6 +2786,13 @@ function setupBusca() {
       .trim();
 
     if (!termo) return;
+
+    const sugestaoAtiva = document.querySelector("#pdvSuggestions.open .suggestion-item.ativa");
+
+    if (sugestaoAtiva && !(modoPDV === "comanda" && !comandaAtiva)) {
+      sugestaoAtiva.click();
+      return;
+    }
 
     // =========================================
     // MODO VENDA
@@ -2839,7 +2886,7 @@ function renderSugestoes(lista) {
     item.className = "suggestion-item";
 
     item.innerHTML = `
-      <span>${produto.nome}</span>
+      <span>${escaparHTMLCaixa(produto.nome)}</span>
 
       <span class="suggestion-price">
         ${fmt(produto.preco)}
@@ -2913,7 +2960,7 @@ async function adicionarCarrinho(produto) {
   if (controlaEstoque && estoqueDisponivel <= 0) {
     await alertaCaixa(
       "Sem estoque",
-      `Item sem estoque: <strong>${produto.nome}</strong>`
+      `Item sem estoque: <strong>${escaparHTMLCaixa(produto.nome)}</strong>`
     );
     return;
   }
@@ -2928,7 +2975,7 @@ async function adicionarCarrinho(produto) {
       "Estoque insuficiente",
       `
         Estoque insuficiente para
-        <strong>${produto.nome}</strong>.<br><br>
+        <strong>${escaparHTMLCaixa(produto.nome)}</strong>.<br><br>
         Disponível: ${estoqueDisponivel}
       `
     );
@@ -3158,10 +3205,7 @@ function renderCarrinho() {
   }
 
   if (!carrinho.length) {
-    if (modoBalcaoCaixa && modoPDV === "venda") {
-      pagamentoEscolhidoBalcao = false;
-      fecharSubopcoesCartaoCaixa();
-    }
+    limparFormaPagamentoCaixa();
     box.innerHTML = `
       <div class="empty-state">
         <i data-lucide="shopping-cart" width="28" height="28"></i>
@@ -3184,18 +3228,21 @@ function renderCarrinho() {
   carrinho.forEach((item, index) => {
     const div = document.createElement("div");
     const itemAgendaIndividual = Boolean(item.agenda_jogador_id);
+    const itemAgendaUnico = cobrancaUnicaAgendaCaixa(item);
 
     div.className = "cart-item";
 
     div.innerHTML = `
       <div class="cart-item-name">
-        ${item.nome}
+        ${escaparHTMLCaixa(item.nome)}
       </div>
 
     <div class="cart-item-qty">
       ${
         itemAgendaIndividual
           ? `<span class="qty-num" title="Cobrança individual vinculada à Agenda">1 jogador</span>`
+          : itemAgendaUnico
+          ? `<span class="cart-item-unico">Cobrança única</span>`
           : `
               <button class="qty-btn qty-minus" type="button">−</button>
               <span class="qty-num">${item.quantidade}</span>
@@ -3347,6 +3394,9 @@ function atualizarTotais() {
   const descontoEl = document.getElementById("descontoTotal");
   const totalEl = document.getElementById("totalGeral");
 
+  document.getElementById("caixaCarrinho")?.classList.toggle("sem-desconto", !(desconto > 0));
+  document.getElementById("caixaCarrinho")?.classList.toggle("modo-comanda", modoPDV === "comanda");
+
   if (subtotalEl) subtotalEl.textContent = fmt(subtotal);
   if (descontoEl) descontoEl.textContent = "- " + fmt(desconto);
   if (totalEl) totalEl.textContent = fmt(total);
@@ -3373,7 +3423,7 @@ function atualizarResumoComandaCaixa() {
   const valores = document.getElementById("cartResumoComandaValores");
   valores.hidden = true;
   status.hidden = false;
-  if (!sistemaOnline()) {
+  if (!caixaOperavel()) {
     status.textContent = "Conecte-se para consultar o saldo.";
     return;
   }
@@ -3383,7 +3433,7 @@ function atualizarResumoComandaCaixa() {
   const atendimento = comanda.crv_atendimento_id;
   const consultaVigente = () => consultaAtual === consultaResumoComandaCaixa &&
     modoPDV === "comanda" && comandaAtiva?.id === comanda.id &&
-    comandaAtiva.crv_atendimento_id === atendimento && obterEmpresaId() === empresa && sistemaOnline();
+    comandaAtiva.crv_atendimento_id === atendimento && obterEmpresaId() === empresa && caixaOperavel();
 
   agendamentoResumoComandaCaixa = setTimeout(async () => {
     if (!consultaVigente()) return;
@@ -3446,13 +3496,15 @@ function atualizarAcoesPagamentoBalcao() {
   ferramentasBalcao.atualizar();
   document.body.classList.toggle("caixa-balcao-sem-pagamento", vendaBalcao && !pagamentoEscolhidoBalcao);
   const finalizar = document.getElementById("btnFinalizar");
-  if (!finalizar || (!vendaBalcao && !finalizar.hasAttribute("data-bloqueio-balcao"))) return;
+  if (!finalizar) return;
 
   const bloqueado = vendaBalcao && (!carrinho.length || !pagamentoEscolhidoBalcao);
-  finalizar.toggleAttribute("data-bloqueio-balcao", bloqueado);
-  finalizar.disabled = vendaEmProcessamento || bloqueado;
+  if (vendaBalcao || finalizar.hasAttribute("data-bloqueio-balcao")) {
+    finalizar.toggleAttribute("data-bloqueio-balcao", bloqueado);
+    finalizar.disabled = vendaEmProcessamento || bloqueado;
+  }
   if (!vendaEmProcessamento && modoPDV === "venda") {
-    finalizar.querySelector("span").textContent = vendaBalcao && carrinho.length && !pagamentoEscolhidoBalcao
+    finalizar.querySelector("span").textContent = carrinho.length && !pagamentoEscolhidoBalcao
       ? "Selecione o pagamento"
       : "Finalizar Venda";
   }
@@ -3461,27 +3513,32 @@ function atualizarAcoesPagamentoBalcao() {
 function selecionarPagamento(botao) {
   if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
 
-  const metodo = botao.dataset.method || "dinheiro";
+  const metodo = botao.dataset.method;
 
   if (metodo === "cartao") {
-    if (modoBalcaoCaixa && modoPDV === "venda") {
-      const tipoAtual = pagamentoEscolhidoBalcao && ["debito", "credito"].includes(metodoPagamento)
-        ? metodoPagamento
-        : null;
-      if (!tipoAtual) {
-        pagamentoEscolhidoBalcao = false;
-        atualizarAcoesPagamentoBalcao();
-      }
-      abrirSubopcoesCartaoCaixa(tipoAtual);
-    } else {
-      aplicarMetodoPagamentoCaixa(botao, "debito");
-      abrirSubopcoesCartaoCaixa("debito");
+    // Débito ou crédito também é escolha de quem recebe.
+    const tipoAtual = ["debito", "credito"].includes(metodoPagamento) ? metodoPagamento : null;
+    if (!tipoAtual) {
+      limparFormaPagamentoCaixa();
+      botao.classList.add("active");
     }
+    abrirSubopcoesCartaoCaixa(tipoAtual);
     return;
   }
 
   fecharSubopcoesCartaoCaixa();
   aplicarMetodoPagamentoCaixa(botao, metodo);
+}
+
+function limparFormaPagamentoCaixa() {
+  metodoPagamento = "";
+  pagamentoEscolhidoBalcao = false;
+  document.querySelectorAll(".pay-btn").forEach(btn => btn.classList.remove("active"));
+  fecharSubopcoesCartaoCaixa();
+  const trocoBox = document.getElementById("cartTroco");
+  if (trocoBox) trocoBox.style.display = "none";
+  ferramentasBalcao.atualizarMetodo("");
+  atualizarAcoesPagamentoBalcao();
 }
 
 function aplicarMetodoPagamentoCaixa(botao, metodo) {
@@ -3493,7 +3550,7 @@ function aplicarMetodoPagamentoCaixa(botao, metodo) {
 
   metodoPagamento = metodo;
   ferramentasBalcao.atualizarMetodo(metodo);
-  if (modoBalcaoCaixa && modoPDV === "venda") pagamentoEscolhidoBalcao = true;
+  pagamentoEscolhidoBalcao = true;
   atualizarAcoesPagamentoBalcao();
 
   const trocoBox = document.getElementById("cartTroco");
@@ -3752,13 +3809,18 @@ async function processarRecebimentoAgendaAoAbrirCaixa() {
   }
 }
 
+function consultarOuCopiaCaixa(consulta, copia) {
+  return window.crvCaixaOffline ? window.crvCaixaOffline.consultar(consulta, copia) : consulta();
+}
+
 async function prepararRecebimentoMensalidadeAgendaCaixa(recebimento) {
-  const { data: mensalidade, error } = await sb
+  const { data: mensalidade, error } = await consultarOuCopiaCaixa(() => sb
     .from("agenda_mensalidades")
     .select("*")
     .eq("empresa_id", obterEmpresaId())
     .eq("id", recebimento.mensalidade_id)
-    .maybeSingle();
+    .maybeSingle(),
+  () => mensalidadesCaixa.find(item => String(item.id) === String(recebimento.mensalidade_id)) || null);
 
   if (error) throw error;
 
@@ -3818,8 +3880,8 @@ async function prepararRecebimentoMensalidadeAgendaCaixa(recebimento) {
   await abrirConfirmacaoCaixa({
     titulo: "Receber mensalidade",
     mensagem: `
-      <strong>${recebimento.cliente_nome || "Mensalista"}</strong><br>
-      ${recebimento.local_recurso || "Quadra/Campo"}
+      <strong>${escaparHTMLCaixa(recebimento.cliente_nome || "Mensalista")}</strong><br>
+      ${escaparHTMLCaixa(recebimento.local_recurso || "Quadra/Campo")}
       ${recebimento.hora_inicio ? ` · ${formatarHoraCaixa(recebimento.hora_inicio)} às ${formatarHoraCaixa(recebimento.hora_fim)}` : ""}<br><br>
       Mensalidade referente a
       <strong>${formatarCompetenciaCaixa(mensalidade.competencia)}</strong><br><br>
@@ -3838,12 +3900,13 @@ async function prepararRecebimentoMensalidadeAgendaCaixa(recebimento) {
 }
 
 async function prepararRecebimentoQuintaSemanaAgendaCaixa(recebimento) {
-  const { data: cobranca, error } = await sb
+  const { data: cobranca, error } = await consultarOuCopiaCaixa(() => sb
     .from("agenda_cobrancas_extras")
     .select("*")
     .eq("empresa_id", obterEmpresaId())
     .eq("id", recebimento.cobranca_id)
-    .maybeSingle();
+    .maybeSingle(),
+  () => cobrancasExtrasCaixa.find(item => String(item.id) === String(recebimento.cobranca_id)) || null);
 
   if (error) throw error;
 
@@ -3896,8 +3959,8 @@ async function prepararRecebimentoQuintaSemanaAgendaCaixa(recebimento) {
   await abrirConfirmacaoCaixa({
     titulo: "Receber 5ª semana",
     mensagem: `
-      <strong>${recebimento.cliente_nome || "Mensalista"}</strong><br>
-      ${recebimento.local_recurso || "Quadra/Campo"}<br><br>
+      <strong>${escaparHTMLCaixa(recebimento.cliente_nome || "Mensalista")}</strong><br>
+      ${escaparHTMLCaixa(recebimento.local_recurso || "Quadra/Campo")}<br><br>
       Cobrança extra da 5ª semana:<br>
       <strong>${fmt(cobranca.valor)}</strong><br><br>
       Escolha a forma de pagamento e finalize separadamente.
@@ -4105,8 +4168,8 @@ async function prepararRecebimentoAvulsoAgendaCaixa(recebimento) {
   await abrirConfirmacaoCaixa({
     titulo: "Receber jogo avulso",
     mensagem: `
-      <strong>${recebimento.cliente_nome || "Jogo avulso"}</strong><br>
-      ${recebimento.local_recurso || "Quadra/Campo"}
+      <strong>${escaparHTMLCaixa(recebimento.cliente_nome || "Jogo avulso")}</strong><br>
+      ${escaparHTMLCaixa(recebimento.local_recurso || "Quadra/Campo")}
       ${recebimento.hora_inicio ? ` · ${formatarHoraCaixa(recebimento.hora_inicio)} às ${formatarHoraCaixa(recebimento.hora_fim)}` : ""}<br><br>
       Jogadores cobrados:
       <strong>${carrinho.length}</strong><br><br>
@@ -4132,12 +4195,16 @@ async function finalizarVenda() {
     return;
   }
 
-  if (modoBalcaoCaixa && modoPDV === "venda" && !pagamentoEscolhidoBalcao) {
-    await alertaCaixa("Forma de pagamento", "Selecione Dinheiro, Débito, Crédito ou PIX antes de finalizar.");
+  if (modoPDV === "venda" && carrinho.length && !metodoPagamento) {
+    await alertaCaixa("Forma de pagamento", "Escolha Dinheiro, Débito, Crédito ou PIX antes de finalizar.");
     return;
   }
 
-if (!sistemaOnline()) {
+// Com o SQL do Caixa offline instalado, toda venda passa pela fila do aparelho
+// e é enviada na hora. Se a internet cair no meio, ela não se perde nem duplica.
+const vendaPelaFila = window.crvCaixaOffline?.completo() === true;
+
+if (!sistemaOnline() || vendaPelaFila) {
   if (!caixa || caixa.status !== "aberto") {
     await alertaCaixa(
       "Caixa fechado",
@@ -4162,7 +4229,22 @@ if (!sistemaOnline()) {
     return;
   }
 
-  if (carrinho.some(item => String(item.origem || "pdv") !== "pdv")) {
+  const itensAgendaFila = vendaPelaFila
+    ? carrinho.filter(item => String(item.origem || "pdv") !== "pdv")
+    : [];
+
+  if (itensAgendaFila.length && (
+    itensAgendaFila.length !== carrinho.length ||
+    new Set(carrinho.map(item => item.origem)).size > 1
+  )) {
+    await alertaCaixa(
+      "Finalize separadamente",
+      "Recebimentos da Agenda devem ser finalizados separadamente de produtos ou outras cobranças."
+    );
+    return;
+  }
+
+  if (!vendaPelaFila && carrinho.some(item => String(item.origem || "pdv") !== "pdv")) {
     await alertaCaixa(
       "Recebimento online",
       "Cobranças originadas da Agenda precisam de conexão. Produtos, serviços, taxas e cobranças avulsas continuam disponíveis offline."
@@ -4217,6 +4299,43 @@ if (!sistemaOnline()) {
     bloquearBotaoFinalizar(true);
     if (!await ferramentasBalcao.verificarVenda()) return;
 
+    if (itensAgendaFila.length) {
+      if (desconto > 0) {
+        await alertaCaixa(
+          "Desconto indisponível",
+          "As cobranças da Agenda usam os valores definidos na própria Agenda e devem ser recebidas sem desconto no Caixa."
+        );
+        return;
+      }
+
+      const recebido = await window.crvCaixaOffline.receberItensAgenda(itensAgendaFila, { total, valorRecebido });
+      limparRecebimentoAgendaStorage();
+      carrinho = [];
+      ["inputDesconto", "valorRecebido"].forEach(id => {
+        const campo = document.getElementById(id);
+        if (campo) campo.value = "";
+      });
+      await carregarDadosSupabase();
+      await carregarJogosCaixa();
+      renderCarrinho();
+      renderHistorico();
+      renderJogosAtivosNoCaixa();
+      atualizarInfobar();
+      exibirModalSucesso(recebido.valor, recebido.troco);
+      return;
+    }
+
+    const dadosBalcaoFila = vendaPelaFila ? ferramentasBalcao.dados() : { cliente: null, parcelas: null };
+
+    if (sistemaOnline()) {
+      try {
+        await validarCarrinhoComEstoque();
+      } catch (erroEstoque) {
+        // Queda durante a conferência não impede a venda; recusa real impede.
+        if (!/fetch|abort|network|internet/i.test(erroEstoque?.message || "")) throw erroEstoque;
+      }
+    }
+
     const escopo = obterEscopoOfflineCaixa();
 
     if (!escopo) {
@@ -4229,10 +4348,11 @@ if (!sistemaOnline()) {
     const dataVenda = new Date().toISOString();
     const vendaServidor = {
       caixa_id: caixa.id,
-      cliente_id: null,
-      subtotal,
-      desconto,
-      total,
+      cliente_id: dadosBalcaoFila.cliente?.id || null,
+      pagamentos_balcao: dadosBalcaoFila.parcelas || null,
+      subtotal: Math.round(subtotal * 100) / 100,
+      desconto: Math.round(desconto * 100) / 100,
+      total: Math.round(total * 100) / 100,
       forma_pagamento: metodoPagamento,
       troco,
       origem: "pdv",
@@ -4271,6 +4391,10 @@ if (!sistemaOnline()) {
       }
     });
 
+    const confirmada = vendaPelaFila
+      ? await window.crvCaixaOffline.enviarAgora(operacaoId)
+      : null;
+
     carrinho.forEach(item => {
       if (
         item.produto_manual ||
@@ -4293,14 +4417,17 @@ if (!sistemaOnline()) {
 
     atualizarProdutosRapidosCaixa();
 
-    const vendaLocal = {
-      id: `offline-${operacaoId}`,
-      empresa_id: escopo.empresa_id,
-      ...vendaServidor,
-      _offline: true,
-      _operacao_id: operacao.operacao_id,
-      _itens_balcao: itensServidor
-    };
+    const vendaLocal = confirmada?.venda
+      ? { ...confirmada.venda, _itens_balcao: itensServidor }
+      : {
+          id: `offline-${operacaoId}`,
+          empresa_id: escopo.empresa_id,
+          ...vendaServidor,
+          _offline: true,
+          _operacao_id: operacao.operacao_id,
+          _itens_balcao: itensServidor
+        };
+    if (dadosBalcaoFila.cliente) vendaLocal._cliente_balcao = dadosBalcaoFila.cliente.nome;
 
     vendas.unshift(vendaLocal);
     await salvarCacheCaixa("caixa_vendas", vendas);
@@ -4318,6 +4445,13 @@ if (!sistemaOnline()) {
     renderCarrinho();
     atualizarInfobar();
     renderHistorico();
+
+    if (confirmada) {
+      renderProdutosRapidos();
+      carregarProdutos().then(renderProdutosRapidos);
+      logVenda("Venda salva no Supabase.", "success");
+      return;
+    }
 
     crvToast({
       titulo: "Venda registrada offline",
@@ -4767,7 +4901,7 @@ function exibirModalSucesso(total, troco, venda = null) {
   }
 
   if (trocoBox) {
-    if (metodoPagamento === "dinheiro" && troco > 0) {
+    if (troco > 0) {
       trocoBox.style.display = "block";
       trocoBox.innerHTML = `Troco: <strong>${fmt(troco)}</strong>`;
     } else {
@@ -4846,7 +4980,18 @@ async function aplicarResultadoEstornoCaixa(venda, resultado) {
     const atual = vendas.find(v => String(v.id) === String(alterada.id));
     if (atual) Object.assign(atual, alterada);
   }
+  // Estorno de um único jogador separa a cobrança dele em um novo lançamento.
+  if ((resultado.vendas || []).some(alterada => !vendas.some(v => String(v.id) === String(alterada.id)))) {
+    await carregarDadosSupabase();
+  }
   await salvarCacheCaixa("caixa_vendas", vendas);
+  if (caixaPermiteJogos()) {
+    pagamentosTemporariosJogoCaixa = {};
+    jogadoresSelecionadosTemporariosJogoCaixa = {};
+    await carregarJogosCaixa();
+    renderJogosAtivosNoCaixa();
+    await atualizarBadgesModosCaixa();
+  }
   if (venda.comanda_id && venda.comanda_id === comandaAtiva?.id) atualizarResumoComandaCaixa();
   atualizarInfobar();
   renderHistorico();
@@ -5112,7 +5257,7 @@ if (event.key === "F4") {
   });
 }
 
-async function atualizarBadgesModosCaixa() {
+async function atualizarBadgesModosCaixa({ recarregarJogos = true } = {}) {
   if (!sistemaOnline()) return;
 
   try {
@@ -5135,7 +5280,7 @@ async function atualizarBadgesModosCaixa() {
     }
 
     if (permiteJogos) {
-      await carregarJogosCaixa();
+      if (recarregarJogos) await carregarJogosCaixa();
 
       qtdJogosAbertosCaixa = (jogosCaixa || []).filter(jogo => {
         if (jogoQuitadoCaixa(jogo)) return false;
@@ -5220,7 +5365,7 @@ async function alterarModoPDV(modo) {
   }
 
 
-  if (!sistemaOnline() && modo !== "venda") {
+  if (!caixaOperavel() && modo !== "venda") {
     await alertaCaixa(
       "Disponível com conexão",
       "Comandas e jogos ficam temporariamente protegidos durante o modo offline. A Venda rápida continua funcionando normalmente."
@@ -5332,7 +5477,7 @@ function atualizarApresentacaoBalcao() {
   } else {
     campoBusca.placeholder = aguardandoComanda
       ? "Aguardando seleção da comanda"
-      : "Ler produto ou digitar código de barras...";
+      : "Nome do produto ou código de barras...";
   }
   document.getElementById("caixaPagamentoInstrucao").textContent = aguardandoJogo
     ? "Selecione um jogo para abrir a cobrança."
@@ -5392,7 +5537,7 @@ function atualizarInterfaceModoPDV() {
       comandaCard.style.display = "none";
     }
 
-    inputBusca.placeholder = "Ler produto ou digitar código de barras...";
+    inputBusca.placeholder = "Nome do produto ou código de barras...";
     inputBusca.focus();
 
     renderComandasAbertasNoCaixa();
@@ -5443,7 +5588,7 @@ function atualizarInterfaceModoPDV() {
     }
 
     if (!modoBalcaoCaixa) {
-      inputBusca.placeholder = "Ler produto ou digitar código de barras...";
+      inputBusca.placeholder = "Nome do produto ou código de barras...";
       inputBusca.focus();
     }
 
@@ -5510,7 +5655,7 @@ function atualizarInterfaceModoPDV() {
     }
   }
 
-  inputBusca.placeholder = "Ler produto ou digitar código de barras...";
+  inputBusca.placeholder = "Nome do produto ou código de barras...";
   inputBusca.focus();
 
   renderComandasAbertasNoCaixa();
@@ -5705,7 +5850,7 @@ intervaloAvisosJogosCaixa = setInterval(async () => {
 
   await carregarJogosCaixa();
   verificarAvisosFimDeJogoCaixa();
-  await atualizarBadgesModosCaixa();
+  await atualizarBadgesModosCaixa({ recarregarJogos: false });
 
   if (modoPDV === "jogos") {
     renderJogosAtivosNoCaixa();
@@ -5717,18 +5862,10 @@ intervaloAvisosJogosCaixa = setInterval(async () => {
 function verificarAvisosFimDeJogoCaixa() {
   if (!caixaPermiteJogos()) return;
 
-  const agora = new Date();
-  const hoje = new Date().toISOString().slice(0, 10);
-  const minutosAgora = agora.getHours() * 60 + agora.getMinutes();
-
   jogosCaixa.forEach(jogo => {
-    if (String(jogo.data_agendamento || "").slice(0, 10) !== hoje) return;
-    if (jogo.status_jogo === "cancelado") return;
+    if (jogo.status_jogo === "cancelado" || !jogo.hora_inicio || !jogo.hora_fim) return;
 
-    const inicioMinutos = horaParaMinutosCaixa(jogo.hora_inicio);
-    const fimMinutos = horaParaMinutosCaixa(jogo.hora_fim);
-
-    if (!inicioMinutos || !fimMinutos) return;
+    const { agora: minutosAgora, inicio: inicioMinutos, fim: fimMinutos } = relogioJogoCaixa(jogo);
 
     if (minutosAgora >= inicioMinutos && minutosAgora <= inicioMinutos + 1) {
       const chave = `${jogo.id}-inicio-caixa`;
@@ -5919,10 +6056,17 @@ function obterHojeISOCaixa() {
   return `${ano}-${mes}-${dia}`;
 }
 
+let ultimaGeracaoMensalCaixa = { chave: "", em: 0 };
+
 async function gerarOcorrenciasMensaisCaixa(dataAlvo) {
   if (!dataAlvo || !caixaPermiteJogos() || !sistemaOnline()) return;
 
   const dataReferencia = String(dataAlvo).slice(0, 10);
+
+  // A Agenda já gera os jogos ao salvar. Aqui basta conferir de tempos em tempos,
+  // porque são várias consultas por mensalista a cada atualização do Caixa.
+  const chaveGeracao = `${obterEmpresaId()}|${dataReferencia}`;
+  if (ultimaGeracaoMensalCaixa.chave === chaveGeracao && Date.now() - ultimaGeracaoMensalCaixa.em < 600000) return;
   const { data: ciclos, error: erroCiclos } = await sb
     .from("agenda_mensalidades")
     .select("id, status, renovacao_status, data_inicio, data_fim")
@@ -5955,7 +6099,65 @@ async function gerarOcorrenciasMensaisCaixa(dataAlvo) {
 
   if (erroQuintas) {
     console.warn("[CAIXA][5A SEMANA] Sincronizacao indisponivel.", erroQuintas);
+    return;
   }
+
+  ultimaGeracaoMensalCaixa = { chave: chaveGeracao, em: Date.now() };
+}
+
+// O Supabase limita cada resposta. Busca todas as páginas em ordem estável.
+async function buscarPaginasCaixa(criarConsulta) {
+  const registros = [];
+  const tamanho = 500;
+
+  for (let inicio = 0; ; inicio += tamanho) {
+    const { data, error } = await criarConsulta()
+      .range(inicio, inicio + tamanho - 1);
+
+    if (error) throw error;
+
+    registros.push(...(data || []));
+
+    if (!data || data.length < tamanho) return registros;
+  }
+}
+
+// Divide os jogos em lotes para não estourar o tamanho da URL.
+async function buscarPorJogosCaixa(idsJogos, criarConsulta) {
+  const lotes = [];
+
+  for (let inicio = 0; inicio < idsJogos.length; inicio += 100) {
+    lotes.push(idsJogos.slice(inicio, inicio + 100));
+  }
+
+  const resultados = await Promise.all(
+    lotes.map(lote => buscarPaginasCaixa(() => criarConsulta(lote)))
+  );
+
+  return resultados.flat();
+}
+
+// Jogos em aberto aparecem sempre. Os já fechados ficam só por alguns dias,
+// para consulta; o histórico completo permanece na Agenda. Os mensais ficam
+// mais tempo porque a mensalidade pode ser recebida depois do jogo fechado.
+const DIAS_JOGOS_FECHADOS_CAIXA = 7;
+const DIAS_MENSAIS_FECHADOS_CAIXA = 45;
+
+function dataDiasAtrasCaixa(dias) {
+  const data = new Date(`${obterHojeISOCaixa()}T12:00:00`);
+  data.setDate(data.getDate() - dias);
+  return data.toISOString().slice(0, 10);
+}
+
+function filtroJogosVisiveisCaixa() {
+  const mensal =
+    "or(tipo_jogo.eq.mensalista,recorrencia.eq.mensal,recorrencia_origem_id.not.is.null)";
+
+  return [
+    "status_jogo.neq.fechado",
+    `data_agendamento.gte.${dataDiasAtrasCaixa(DIAS_JOGOS_FECHADOS_CAIXA)}`,
+    `and(data_agendamento.gte.${dataDiasAtrasCaixa(DIAS_MENSAIS_FECHADOS_CAIXA)},${mensal})`
+  ].join(",");
 }
 
 async function carregarJogosCaixa() {
@@ -5979,16 +6181,18 @@ async function carregarJogosCaixa() {
 
     await gerarOcorrenciasMensaisCaixa(obterHojeISOCaixa());
 
-    const { data: jogos, error: erroJogos } = await sb
+    const jogosVisiveis = filtroJogosVisiveisCaixa();
+
+    const jogos = await buscarPaginasCaixa(() => sb
       .from("agenda")
       .select("*")
       .eq("empresa_id", obterEmpresaId())
       .neq("status_jogo", "cancelado")
+      .or(jogosVisiveis)
       .order("data_agendamento", { ascending: true })
       .order("hora_inicio", { ascending: true })
-      .limit(300);
-
-    if (erroJogos) throw erroJogos;
+      .order("id", { ascending: true })
+    );
 
     const { data: mensalidades, error: erroMensalidades } = await sb
       .from("agenda_mensalidades")
@@ -6013,16 +6217,14 @@ async function carregarJogosCaixa() {
     let jogadores = [];
 
     if (idsAgenda.length) {
-      const { data: jogadoresData, error: erroJogadores } = await sb
+      jogadores = await buscarPorJogosCaixa(idsAgenda, lote => sb
         .from("agenda_jogadores")
         .select("*")
         .eq("empresa_id", obterEmpresaId())
-        .in("agenda_id", idsAgenda)
-        .neq("removido", true);
-
-      if (erroJogadores) throw erroJogadores;
-
-      jogadores = jogadoresData || [];
+        .in("agenda_id", lote)
+        .neq("removido", true)
+        .order("id", { ascending: true })
+      );
     }
 
     jogosCaixa = Array.isArray(jogos) ? jogos : [];
@@ -6032,7 +6234,7 @@ async function carregarJogosCaixa() {
       Array.isArray(cobrancasExtras) ? cobrancasExtras : [];
     jogadoresCaixaPorAgenda = agruparJogadoresCaixa(jogadores);
 
-    vinculosComandaJogadorCaixa = {};
+    const vinculosNovos = {};
 
     await salvarCacheCaixa("caixa_jogos", jogosCaixa);
     await salvarCacheCaixa("caixa_jogadores_agenda", jogadores);
@@ -6045,42 +6247,52 @@ async function carregarJogosCaixa() {
       cobrancasExtrasCaixa
     );
 
-    const idsJogadores = jogadores.map(jogador => jogador.id);
+    if (jogadores.length) {
+      try {
+        const idsComJogadores = [
+          ...new Set(jogadores.map(jogador => jogador.agenda_id))
+        ];
 
-    if (idsJogadores.length) {
-      const { data: vinculos, error: erroVinculos } = await sb
-        .from("comanda_itens")
-        .select(`
-          agenda_jogador_id,
-          comanda_id,
-          comandas (
-            codigo,
-            status,
-            nome_cliente,
-            total
-          )
-        `)
-        .eq("empresa_id", obterEmpresaId())
-        .in("agenda_jogador_id", idsJogadores);
+        const vinculos = await buscarPorJogosCaixa(idsComJogadores, lote => sb
+          .from("comanda_itens")
+          .select(`
+            agenda_jogador_id,
+            comanda_id,
+            comandas (
+              codigo,
+              status,
+              nome_cliente,
+              total
+            )
+          `)
+          .eq("empresa_id", obterEmpresaId())
+          .in("origem_id", lote)
+          .not("agenda_jogador_id", "is", null)
+          .order("id", { ascending: true })
+        );
 
-      if (!erroVinculos) {
-        (vinculos || []).forEach(vinculo => {
-          if (vinculo.agenda_jogador_id) {
-            vinculosComandaJogadorCaixa[vinculo.agenda_jogador_id] = {
-              comanda_id: vinculo.comanda_id,
-              codigo: vinculo.comandas?.codigo || "—",
-              status: vinculo.comandas?.status || "aberta",
-              nome_cliente: vinculo.comandas?.nome_cliente || "",
-              total: Number(vinculo.comandas?.total || 0)
-            };
-          }
+        vinculos.forEach(vinculo => {
+          vinculosNovos[vinculo.agenda_jogador_id] = {
+            comanda_id: vinculo.comanda_id,
+            codigo: vinculo.comandas?.codigo || "—",
+            status: vinculo.comandas?.status || "aberta",
+            nome_cliente: vinculo.comandas?.nome_cliente || "",
+            total: Number(vinculo.comandas?.total || 0)
+          };
         });
+
+        vinculosComandaJogadorCaixa = vinculosNovos;
 
         await salvarCacheCaixa(
           "caixa_vinculos_comanda_jogador",
           vinculosComandaJogadorCaixa
         );
+      } catch (erroVinculos) {
+        // Mantém os vínculos anteriores para não oferecer cobrança repetida.
+        console.warn("[CAIXA][VINCULOS COMANDA]", erroVinculos);
       }
+    } else {
+      vinculosComandaJogadorCaixa = vinculosNovos;
     }
 
     if (modalJogosAberto) {
@@ -6187,22 +6399,22 @@ function calcularStatusJogoCaixa(jogo) {
   if (jogo.status_jogo === "cancelado") return "cancelado";
   if (jogo.status_jogo === "fechado") return "fechado";
 
-  const hoje = new Date().toISOString().slice(0, 10);
-  const dataJogo = String(jogo.data_agendamento || "").slice(0, 10);
+  const { agora, inicio, fim } = relogioJogoCaixa(jogo);
 
-  if (dataJogo > hoje) return "agendado";
-  if (dataJogo < hoje) return "cobranca";
+  if (agora < inicio) return "agendado";
+  return agora < fim ? "andamento" : "cobranca";
+}
 
-  const agora = new Date();
-  const minutosAgora = agora.getHours() * 60 + agora.getMinutes();
-
+// Minutos contados desde a 0h da data do jogo. Assim um jogo das 23h30 às 00h30
+// termina no minuto 1470 e continua certo depois que o dia vira.
+function relogioJogoCaixa(jogo) {
+  const relogio = new Date();
+  const dias = Math.round((Date.parse(obterHojeISOCaixa()) -
+    Date.parse(String(jogo.data_agendamento || "").slice(0, 10))) / 86400000);
   const inicio = horaParaMinutosCaixa(jogo.hora_inicio);
-  const fim = horaParaMinutosCaixa(jogo.hora_fim || jogo.hora_inicio);
-
-  if (minutosAgora < inicio) return "agendado";
-  if (minutosAgora >= inicio && minutosAgora < fim) return "andamento";
-
-  return "cobranca";
+  let fim = horaParaMinutosCaixa(jogo.hora_fim || jogo.hora_inicio);
+  if (jogo.hora_fim && fim <= inicio) fim += 1440;
+  return { agora: dias * 1440 + relogio.getHours() * 60 + relogio.getMinutes(), inicio, fim };
 }
 
 function horaParaMinutosCaixa(hora) {
@@ -6295,7 +6507,7 @@ if (!jogosCaixaFiltrados.length) {
           <div class="jogo-caixa-local">
             ${formatarDataCaixa(jogo.data_agendamento)}
             ·
-            ${jogo.local_recurso || "Quadra/Campo"}
+            ${escaparHTMLCaixa(jogo.local_recurso || "Quadra/Campo")}
           </div>
         </div>
 
@@ -6305,7 +6517,7 @@ if (!jogosCaixaFiltrados.length) {
       </div>
 
       <div class="jogo-caixa-responsavel">
-        ${jogo.cliente_nome || "Responsável não informado"}
+        ${escaparHTMLCaixa(jogo.cliente_nome || "Responsável não informado")}
         ${
           textoMensalidade
             ? `<small>${textoMensalidade}</small>`
@@ -6368,7 +6580,7 @@ function capturarValoresJogoAtualCaixa() {
 
       if (selectPagamento) {
         pagamentosTemporariosJogoCaixa[jogoSelecionadoCaixa.id][jogadorId] =
-          selectPagamento.value || "dinheiro";
+          selectPagamento.value;
       }
 
       if (check && !check.disabled) {
@@ -6402,13 +6614,10 @@ function obterPagamentoTemporarioJogadorCaixa(jogador) {
   const mapaJogo =
     pagamentosTemporariosJogoCaixa[jogoSelecionadoCaixa?.id] || {};
 
-  const pagamentoTemporario = mapaJogo[jogador.id];
-
-  if (pagamentoTemporario) {
-    return pagamentoTemporario;
-  }
-
-  return jogador.forma_pagamento || metodoPagamento || "dinheiro";
+  // Pendente começa sem forma marcada, mesmo que o rateio antigo tenha guardado uma.
+  return jogadorPendenteCaixa(jogador)
+    ? mapaJogo[jogador.id] || ""
+    : jogador.forma_pagamento || "";
 }
 
 function montarRateioPendenteJogoCaixa() {
@@ -6423,7 +6632,7 @@ function montarRateioPendenteJogoCaixa() {
         row.querySelector(".jogo-caixa-valor-input")?.value || 0
       ),
       forma_pagamento:
-        row.querySelector(".jogo-caixa-pagamento")?.value || "dinheiro"
+        row.querySelector(".jogo-caixa-pagamento")?.value || null
     }));
 }
 
@@ -6452,7 +6661,7 @@ function atualizarRateioLocalJogoCaixa(rateio) {
     if (!item) return;
 
     jogador.valor = Number(item.valor || 0);
-    jogador.forma_pagamento = item.forma_pagamento || "dinheiro";
+    jogador.forma_pagamento = item.forma_pagamento || null;
   });
 }
 
@@ -6487,7 +6696,7 @@ function montarDescricaoJogoComandaCaixa(jogo, jogador) {
 }
 
 function normalizarFormaPagamentoAgendaRpcCaixa(formaPagamento) {
-  const forma = String(formaPagamento || "dinheiro").toLowerCase();
+  const forma = String(formaPagamento || "").toLowerCase();
 
   if (["debito", "credito", "cartao"].includes(forma)) {
     return "cartao";
@@ -6497,7 +6706,7 @@ function normalizarFormaPagamentoAgendaRpcCaixa(formaPagamento) {
     return forma;
   }
 
-  return "dinheiro";
+  throw new Error("Escolha a forma de pagamento.");
 }
 
 function normalizarNomeJogadorCaixa(valor) {
@@ -6532,7 +6741,7 @@ function ordenarJogadoresCobrancaCaixa(jogadores, jogo) {
 }
 
 async function adicionarAvulsoJogoCaixa() {
-  if (!sistemaOnline()) {
+  if (!caixaOperavel()) {
     await alertaCaixa(
       "Adição disponível com conexão",
       "Nenhum jogador foi adicionado. Tente novamente quando o sistema estiver online."
@@ -6587,9 +6796,7 @@ async function adicionarAvulsoJogoCaixa() {
   }
 
   const jogoId = jogoSelecionadoCaixa.id;
-  const { error } = await sb
-    .from("agenda_jogadores")
-    .insert([{
+  const novoJogador = {
       empresa_id: obterEmpresaId(),
       agenda_id: jogoId,
       nome,
@@ -6603,9 +6810,14 @@ async function adicionarAvulsoJogoCaixa() {
       origem_jogador: "avulso",
       mensalista: false,
       cobrar_no_jogo: true
-    }]);
+  };
 
-  if (error) throw error;
+  if (sistemaOnline()) {
+    const { error } = await sb.from("agenda_jogadores").insert([novoJogador]);
+    if (error) throw error;
+  } else {
+    await window.crvCaixaOffline.adicionarJogador(novoJogador);
+  }
 
   if (inputNome) inputNome.value = "";
   if (inputValor) inputValor.value = "";
@@ -6629,6 +6841,11 @@ async function removerAvulsoJogoCaixa(jogadorId) {
 
   if (!jogoId || !jogador) return;
 
+  if (!sistemaOnline()) {
+    await alertaCaixa("Precisa de internet", "Para remover um jogador do jogo, aguarde a conexão voltar.");
+    return;
+  }
+
   if (
     jogadorPagoCaixa(jogador) ||
     jogadorEmComandaCaixa(jogador) ||
@@ -6644,7 +6861,7 @@ async function removerAvulsoJogoCaixa(jogadorId) {
 
   const confirmou = await abrirConfirmacaoCaixa({
     titulo: "Remover avulso",
-    mensagem: `Remover <strong>${jogador.nome || "este jogador"}</strong> somente deste jogo?`,
+    mensagem: `Remover <strong>${escaparHTMLCaixa(jogador.nome || "este jogador")}</strong> somente deste jogo?`,
     textoConfirmar: "Remover jogador"
   });
 
@@ -6779,7 +6996,7 @@ function abrirFinalizacaoJogoCaixa(jogoId) {
           <small>
             ${qtdMensalistas}
             mensalista${qtdMensalistas !== 1 ? "s" : ""}
-            · responsável: ${jogo.cliente_nome || "não informado"}
+            · responsável: ${escaparHTMLCaixa(jogo.cliente_nome || "não informado")}
           </small>
         </div>
 
@@ -6874,7 +7091,7 @@ function abrirFinalizacaoJogoCaixa(jogoId) {
           ${mensalistasIncluidos.map(jogador => `
             <span class="jogo-caixa-mensalista-chip ${mensalidadePaga ? "pago" : "pendente"}">
               <i data-lucide="${mensalidadePaga ? "badge-check" : "clock-3"}" width="13" height="13"></i>
-              ${jogador.nome || "Mensalista"}
+              ${escaparHTMLCaixa(jogador.nome || "Mensalista")}
             </span>
           `).join("")}
         </div>
@@ -6887,6 +7104,20 @@ function abrirFinalizacaoJogoCaixa(jogoId) {
       String(jogo.status_jogo || "").toLowerCase()
     );
     painelAdicionarAvulso.style.display = jogoEncerrado ? "none" : "block";
+
+    // Jogo avulso sem jogadores: sugere cobrar o valor todo do responsável.
+    const nomeAvulso = document.getElementById("novoAvulsoJogoNome");
+    const valorAvulso = document.getElementById("novoAvulsoJogoValor");
+    const sugerir = !ehMensal && !jogoEncerrado && !todosJogadores.length;
+
+    if (nomeAvulso && valorAvulso && (sugerir || nomeAvulso.dataset.sugerido)) {
+      const previsto = Number(jogo.valor_total || jogo.valor_previsto || 0);
+      nomeAvulso.value = sugerir ? jogo.cliente_nome || "" : "";
+      valorAvulso.value = sugerir && previsto > 0
+        ? previsto.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : "";
+      nomeAvulso.dataset.sugerido = sugerir ? "sim" : "";
+    }
   }
 
   if (resumo) {
@@ -6918,6 +7149,11 @@ function abrirFinalizacaoJogoCaixa(jogoId) {
   if (totalizador) {
     totalizador.style.display =
       temCobrancaIndividualPendente ? "flex" : "none";
+  }
+
+  const btnCancelar = document.getElementById("btnCancelarFinalizarJogo");
+  if (btnCancelar) {
+    btnCancelar.textContent = temCobrancaIndividualPendente ? "Cancelar" : "Fechar";
   }
 
   if (btnConfirmar) {
@@ -6958,7 +7194,7 @@ function abrirFinalizacaoJogoCaixa(jogoId) {
             ${
               ehMensal
                 ? "Nenhum convidado ou suplente avulso foi lançado. A mensalidade do horário é recebida acima."
-                : "Nenhum jogador lançado neste jogo."
+                : "Nenhum jogador lançado. Para cobrar tudo do responsável, confira o nome e o valor acima e toque em Adicionar."
             }
           </p>
         </div>
@@ -7001,7 +7237,7 @@ function abrirFinalizacaoJogoCaixa(jogoId) {
 
             <div class="jogo-caixa-jogador-nome">
               <span class="jogo-caixa-jogador-texto">
-                ${jogador.nome || "Jogador"}${textoStatus}
+                ${escaparHTMLCaixa(jogador.nome || "Jogador")}${textoStatus}
               </span>
               ${ehResponsavel ? `<span class="jogo-caixa-responsavel-badge">Responsável</span>` : ""}
             </div>
@@ -7016,6 +7252,7 @@ function abrirFinalizacaoJogoCaixa(jogoId) {
             >
 
             <select class="input jogo-caixa-pagamento" ${bloqueado ? "disabled" : ""}>
+              <option value="" ${formaAtual ? "" : "selected"}>Escolha</option>
               <option value="dinheiro" ${formaAtual === "dinheiro" ? "selected" : ""}>Dinheiro</option>
               <option value="debito" ${formaAtual === "debito" || formaAtual === "cartao" ? "selected" : ""}>Débito</option>
               <option value="credito" ${formaAtual === "credito" ? "selected" : ""}>Crédito</option>
@@ -7039,7 +7276,7 @@ function abrirFinalizacaoJogoCaixa(jogoId) {
               type="button"
               data-jogador-id="${jogador.id}"
               title="Remover avulso deste jogo"
-              aria-label="Remover ${jogador.nome || "jogador"} deste jogo"
+              aria-label="Remover ${escaparHTMLCaixa(jogador.nome || "jogador")} deste jogo"
               ${bloqueado ? "disabled" : ""}
             >
               <i data-lucide="trash-2" width="14" height="14"></i>
@@ -7237,7 +7474,7 @@ async function prepararEnvioJogadorParaComandaCaixa(jogadorId) {
     "jogoCaixaMensalistasIncluidos"
   );
 
-  if (!sistemaOnline()) {
+  if (!caixaOperavel()) {
     await alertaCaixa(
       "Jogos disponíveis com conexão",
       "O envio para comanda não foi realizado. Use a Venda rápida enquanto estiver offline."
@@ -7300,7 +7537,7 @@ async function prepararEnvioJogadorParaComandaCaixa(jogadorId) {
     await alertaCaixa(
       "Jogador já vinculado",
       `
-        <strong>${jogador.nome || "Jogador"}</strong> já está vinculado à
+        <strong>${escaparHTMLCaixa(jogador.nome || "Jogador")}</strong> já está vinculado à
         comanda <strong>${vinculoExistente.codigo || "—"}</strong>.
       `
     );
@@ -7524,7 +7761,7 @@ async function finalizarEnvioJogadorParaComandaCaixa(comanda) {
   await alertaCaixa(
     "Jogador vinculado à comanda",
     `
-      <strong>${jogador.nome || "Jogador"}</strong> foi vinculado à
+      <strong>${escaparHTMLCaixa(jogador.nome || "Jogador")}</strong> foi vinculado à
       comanda <strong>${comandaAtualizada.codigo || "—"}</strong>.<br><br>
       A comanda ficou aberta para consumo.
     `
@@ -7584,7 +7821,7 @@ async function atualizarResumoAgendaAposComandaCaixa(agendaId) {
 }
 
 async function confirmarPagamentoJogoCaixa() {
-  if (!sistemaOnline()) {
+  if (!caixaOperavel()) {
     await alertaCaixa(
       "Jogos disponíveis com conexão",
       "O recebimento do jogo não foi alterado. Use a Venda rápida para vendas comuns offline."
@@ -7629,9 +7866,7 @@ async function confirmarPagamentoJogoCaixa() {
     const jogadorId = row.dataset.jogadorId;
 
     const formaPagamento =
-      row.querySelector(".jogo-caixa-pagamento")?.value ||
-      metodoPagamento ||
-      "dinheiro";
+      row.querySelector(".jogo-caixa-pagamento")?.value || "";
 
     const valorCobrado = normalizarNumero(
       row.querySelector(".jogo-caixa-valor-input")?.value || 0
@@ -7643,6 +7878,16 @@ async function confirmarPagamentoJogoCaixa() {
       valorCobrado
     };
   });
+
+  if (pagamentos.some(pagamento => !pagamento.formaPagamento)) {
+    await alertaCaixa(
+      "Forma de pagamento",
+      "Escolha a forma de pagamento de cada jogador selecionado."
+    );
+    linhasSelecionadas.find(row => !row.querySelector(".jogo-caixa-pagamento")?.value)
+      ?.querySelector(".jogo-caixa-pagamento")?.focus();
+    return;
+  }
 
   if (pagamentos.some(pagamento => pagamento.valorCobrado <= 0)) {
     await alertaCaixa(
@@ -7722,7 +7967,9 @@ const confirmar = await abrirConfirmacaoCaixa({
     // na mesma transação. Pendentes mantêm o valor e cada pago mantém sua
     // própria forma, enquanto a venda agregada continua alimentando caixa,
     // atividades, vendas e relatórios como antes.
-    const { data: recebimento, error: erroRecebimento } = await sb.rpc(
+    const { data: recebimento, error: erroRecebimento } = window.crvCaixaOffline?.completo()
+      ? { data: await window.crvCaixaOffline.receberJogo(jogoSelecionadoCaixa, pagamentos, totalSelecionado), error: null }
+      : await sb.rpc(
       "receber_avulsos_agenda_detalhado",
       {
         p_agenda_id: jogoSelecionadoCaixa.id,
@@ -7923,7 +8170,7 @@ const descricao =
         subtotal: totalPagoAgenda,
         desconto: 0,
         total: totalPagoAgenda,
-        forma_pagamento: formaPagamento || metodoPagamento,
+        forma_pagamento: formaPagamento,
         troco: 0,
         origem: "agenda",
         origem_id: jogo.id,
@@ -7946,7 +8193,7 @@ const descricao =
         subtotal: totalPagoAgenda,
         desconto: 0,
         total: totalPagoAgenda,
-        forma_pagamento: formaPagamento || metodoPagamento,
+        forma_pagamento: formaPagamento,
         troco: 0,
         origem: "agenda",
         origem_id: jogo.id,
@@ -8280,7 +8527,7 @@ const jogosAtivos = jogosCaixa.filter(jogo => {
           );
 
         let statusVisual = status;
-        let textoStatus = status;
+        let textoStatus = status === "cobranca" ? "em cobrança" : status;
 
         if (ehMensal && !mensalidade) {
           statusVisual = "cobranca";
@@ -8342,7 +8589,7 @@ const jogosAtivos = jogosCaixa.filter(jogo => {
 
             <div class="jogo-ativo-top">
               <strong>
-                ${jogo.local_recurso || "Quadra"}
+                ${escaparHTMLCaixa(jogo.local_recurso || "Quadra")}
               </strong>
 
               <span class="jogo-ativo-status ${statusVisual}">
@@ -8351,7 +8598,7 @@ const jogosAtivos = jogosCaixa.filter(jogo => {
             </div>
 
             <div class="jogo-ativo-middle">
-              ${jogo.cliente_nome || "Responsável"}
+              ${escaparHTMLCaixa(jogo.cliente_nome || "Responsável")}
             </div>
 
             <div class="jogo-ativo-bottom">
@@ -8359,7 +8606,11 @@ const jogosAtivos = jogosCaixa.filter(jogo => {
               ${detalhesPagamento}
 
               <strong>
-                ${fmt(valorPendente)}
+                ${
+                  !ehMensal && !jogadores.length && Number(jogo.valor_previsto || 0) > 0
+                    ? `${fmt(jogo.valor_previsto)} previsto`
+                    : fmt(valorPendente)
+                }
               </strong>
 
             </div>
@@ -8388,7 +8639,7 @@ const jogosAtivos = jogosCaixa.filter(jogo => {
 }
 
 async function abrirModalSelecionarComanda() {
-  if (!sistemaOnline()) {
+  if (!caixaOperavel()) {
     await alertaCaixa(
       "Comandas disponíveis com conexão",
       "As comandas não serão abertas ou alteradas no modo offline nesta etapa."
@@ -8579,6 +8830,14 @@ function filtrarComandasCaixa(termoBusca) {
       obs.includes(termo)
     );
   });
+
+  // Buscar o número de uma comanda livre no filtro "Abertas" mostrava lista vazia.
+  if (termo && filtroComandasCaixa === "abertas" && !comandasCaixaFiltradas.length) {
+    comandasCaixaFiltradas = comandasCaixa.filter(comanda =>
+      String(comanda.status || "livre").toLowerCase() === "livre" &&
+      normalizar(comanda.codigo).includes(termo)
+    );
+  }
 
   renderComandasCaixa();
 }
@@ -8874,6 +9133,7 @@ async function selecionarComandaCaixaInterno(comanda) {
         .update({
           status: "aberta",
           nome_cliente: identificacao || null,
+          operador_abertura_id: obterOperadorAtualId(),
           data_abertura: new Date().toISOString()
         })
         .eq("id", comanda.id)
@@ -8930,7 +9190,7 @@ async function processarLeituraProduto(codigoLido) {
 
   try {
 
-    const produto = produtos.find(produto => {
+    let produto = produtos.find(produto => {
 
       const codigo =
         String(produto.codigo || "")
@@ -8954,10 +9214,24 @@ async function processarLeituraProduto(codigoLido) {
       );
     });
 
+    // Nome digitado pela metade: um resultado entra direto; vários ficam na
+    // lista para escolher. Códigos longos vêm do leitor e exigem igualdade.
+    if (!produto && !/^\d{6,}$/.test(termo)) {
+      const parecidos = buscarProdutosCaixa(termo);
+
+      if (parecidos.length === 1) {
+        produto = parecidos[0];
+      } else if (parecidos.length) {
+        renderSugestoes(parecidos);
+        marcarSugestaoCaixa([...document.querySelectorAll("#pdvSuggestions .suggestion-item")], 0);
+        return;
+      }
+    }
+
     if (!produto) {
       await alertaCaixa(
         "Item não encontrado",
-        "Item não encontrado."
+        `Nenhum item com <strong>${escaparHTMLCaixa(codigoLido)}</strong>. Confira o nome ou o código.`
       );
 
       if (input) {
@@ -8971,7 +9245,7 @@ async function processarLeituraProduto(codigoLido) {
     if (produto.ativo !== true) {
       await alertaCaixa(
         "Item inativo",
-        `Item inativo: <strong>${produto.nome}</strong>`
+        `Item inativo: <strong>${escaparHTMLCaixa(produto.nome)}</strong>`
       );
 
       return;
@@ -8982,7 +9256,7 @@ async function processarLeituraProduto(codigoLido) {
     if (itemControlaEstoqueCaixa(produto) && estoque <= 0) {
       await alertaCaixa(
         "Sem estoque",
-        `Item sem estoque: <strong>${produto.nome}</strong>`
+        `Item sem estoque: <strong>${escaparHTMLCaixa(produto.nome)}</strong>`
       );
 
       return;
@@ -8994,7 +9268,7 @@ async function processarLeituraProduto(codigoLido) {
     if (preco <= 0) {
       await alertaCaixa(
         "Preço inválido",
-        `Item sem preço válido: <strong>${produto.nome}</strong>`
+        `Item sem preço válido: <strong>${escaparHTMLCaixa(produto.nome)}</strong>`
       );
 
       return;
@@ -9128,6 +9402,7 @@ if (!sistemaOnline()) {
               empresa_id: obterEmpresaId(),
               codigo: codigo,
               status: "aberta",
+              operador_abertura_id: obterOperadorAtualId(),
               data_abertura: new Date().toISOString(),
               total: 0
             }
@@ -9167,6 +9442,7 @@ const { data: aberta, error: erroAbrir } =
     .update({
       status: "aberta",
       nome_cliente: identificacao || null,
+      operador_abertura_id: obterOperadorAtualId(),
       data_abertura: new Date().toISOString()
     })
           .eq("id", comanda.id)
@@ -9267,7 +9543,7 @@ async function adicionarProdutoNaComandaInterno(produto) {
   if (preco <= 0) {
     await alertaCaixa(
       "Preço inválido",
-      `Item sem preço válido: <strong>${produto.nome}</strong>`
+      `Item sem preço válido: <strong>${escaparHTMLCaixa(produto.nome)}</strong>`
     );
     return;
   }
@@ -9275,7 +9551,7 @@ async function adicionarProdutoNaComandaInterno(produto) {
   if (controlaEstoque && estoque <= 0) {
     await alertaCaixa(
       "Sem estoque",
-      `Item sem estoque: <strong>${produto.nome}</strong>`
+      `Item sem estoque: <strong>${escaparHTMLCaixa(produto.nome)}</strong>`
     );
     return;
   }
@@ -9291,7 +9567,7 @@ async function adicionarProdutoNaComandaInterno(produto) {
       if (controlaEstoque && novaQtd > estoque) {
         await alertaCaixa(
           "Estoque insuficiente",
-          `Estoque insuficiente para <strong>${produto.nome}</strong>.<br><br>Disponível: ${estoque}`
+          `Estoque insuficiente para <strong>${escaparHTMLCaixa(produto.nome)}</strong>.<br><br>Disponível: ${estoque}`
         );
         return;
       }
@@ -9393,7 +9669,7 @@ async function adicionarProdutoNaComandaInterno(produto) {
     if (controlaEstoque && novaQtd > estoque) {
       await alertaCaixa(
         "Estoque insuficiente",
-        `Estoque insuficiente para <strong>${produto.nome}</strong>.<br><br>Disponível: ${estoque}`
+        `Estoque insuficiente para <strong>${escaparHTMLCaixa(produto.nome)}</strong>.<br><br>Disponível: ${estoque}`
       );
       return;
     }
@@ -9520,7 +9796,8 @@ async function adicionarItemManualNaComandaInterno({
         total,
         origem: "pdv",
         origem_id: null,
-        agenda_jogador_id: null
+        agenda_jogador_id: null,
+        operador_id: obterOperadorAtualId()
       }]);
 
     if (error) throw error;
@@ -9762,7 +10039,7 @@ async function removerItemCarrinhoInterno(index) {
   titulo: "Remover item",
   mensagem: `
     Remover
-    <strong>${item.nome}</strong>
+    <strong>${escaparHTMLCaixa(item.nome)}</strong>
     da comanda?
   `,
   textoConfirmar: "Remover"
@@ -9822,6 +10099,15 @@ async function removerItemCarrinhoInterno(index) {
       return;
     }
 
+    registrarAuditoriaCaixa({
+      modulo: "comandas",
+      acao: "remover_item_comanda",
+      tabela: "comandas",
+      registroId: comandaAtiva.id,
+      descricao: `Comanda ${comandaAtiva.codigo || ""}: ${item.nome} x${item.quantidade} removido`,
+      dadosAntes: { nome: item.nome, quantidade: item.quantidade, preco: item.preco }
+    });
+
     if (item.agenda_jogador_id && item.origem_id) {
       await atualizarResumoAgendaAposComandaCaixa(item.origem_id);
     }
@@ -9840,6 +10126,11 @@ async function removerItemCarrinhoInterno(index) {
 // ======================================================
 // ALTERAR QUANTIDADE DO CARRINHO / COMANDA
 // ======================================================
+// Mensalidade e 5ª semana são recebidas uma única vez.
+function cobrancaUnicaAgendaCaixa(item) {
+  return ["agenda_mensalidade", "agenda_quinta_semana"].includes(String(item?.origem || ""));
+}
+
 async function alterarQuantidadeCarrinhoInterno(index, delta) {
   if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
 
@@ -9863,6 +10154,8 @@ async function alterarQuantidadeCarrinhoInterno(index, delta) {
     return;
   }
 
+  if (cobrancaUnicaAgendaCaixa(item)) return;
+
   const novaQuantidade =
     Number(item.quantidade || 0) + Number(delta || 0);
 
@@ -9880,7 +10173,7 @@ async function alterarQuantidadeCarrinhoInterno(index, delta) {
     if (novaQuantidade > estoqueDisponivel) {
       await alertaCaixa(
         "Estoque insuficiente",
-        `Estoque insuficiente para <strong>${item.nome}</strong>.<br><br>Disponível: ${estoqueDisponivel}`
+        `Estoque insuficiente para <strong>${escaparHTMLCaixa(item.nome)}</strong>.<br><br>Disponível: ${estoqueDisponivel}`
       );
       return;
     }
@@ -9912,6 +10205,16 @@ async function alterarQuantidadeCarrinhoInterno(index, delta) {
       await mostrarErroEstoqueComanda(error, "Erro ao atualizar quantidade da comanda.");
       console.error(error);
       return;
+    }
+
+    if (delta < 0) {
+      registrarAuditoriaCaixa({
+        modulo: "comandas",
+        acao: "reduzir_item_comanda",
+        tabela: "comandas",
+        registroId: comandaAtiva.id,
+        descricao: `Comanda ${comandaAtiva.codigo || ""}: ${item.nome} de ${item.quantidade} para ${novaQuantidade}`
+      });
     }
 
     await carregarItensComanda({

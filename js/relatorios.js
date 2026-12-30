@@ -1159,11 +1159,13 @@ function renderHistoricoCaixas() {
         <div class="caixa-hist-col">
           <span class="caixa-hist-label">Abertura</span>
           <strong class="caixa-hist-val">${formatarDataHoraCaixa(caixa.data_abertura)}</strong>
+          <span class="caixa-hist-label" data-operador-caixa="${caixa.operador_abertura_id || ""}"></span>
         </div>
 
         <div class="caixa-hist-col">
           <span class="caixa-hist-label">Fechamento</span>
           <strong class="caixa-hist-val">${formatarDataHoraCaixa(caixa.data_fechamento)}</strong>
+          <span class="caixa-hist-label" data-operador-caixa="${caixa.operador_fechamento_id || ""}"></span>
         </div>
 
         <div class="caixa-hist-col">
@@ -1178,12 +1180,25 @@ function renderHistoricoCaixas() {
       </div>
     </div>
   `).join("");
+
+  window.crvCarregarNomesOperadores?.().then(nomes => {
+    if (!nomes) return;
+    container.querySelectorAll("[data-operador-caixa]").forEach(el => {
+      el.textContent = `por ${crvNomeOperador(el.dataset.operadorCaixa)}`;
+    });
+  });
+}
+
+// vendas.data vem do banco em UTC, sem indicar o fuso.
+function dataUTCRelatorio(data) {
+  const texto = String(data);
+  return /T[\d:.]+$/.test(texto) ? `${texto}Z` : data;
 }
 
 function formatarDataHoraCaixa(data) {
   if (!data) return "—";
 
-  return new Date(data).toLocaleString("pt-BR", {
+  return new Date(dataUTCRelatorio(data)).toLocaleString("pt-BR", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -1195,7 +1210,7 @@ function formatarDataHoraCaixa(data) {
 function formatarHora(data) {
   if (!data) return "—";
 
-  return new Date(data).toLocaleTimeString("pt-BR", {
+  return new Date(dataUTCRelatorio(data)).toLocaleTimeString("pt-BR", {
     hour: "2-digit",
     minute: "2-digit"
   });
@@ -1745,8 +1760,9 @@ function obterIndiceJogoMensalRelatorio(jogo, mensalidade) {
       return dataA.localeCompare(dataB);
     });
   const indice = ocorrencias.findIndex(item => String(item.id) === String(jogo.id));
-  const total = Number(mensalidade.quantidade_jogos_prevista || 4);
-  return indice >= 0 ? { atual: indice + 1, total, ehExtra: indice + 1 > total } : null;
+  // A mensalidade cobre quatro jogos; o quinto é a 5ª semana.
+  const total = Math.min(ocorrencias.length || 4, 4);
+  return indice >= 0 ? { atual: indice + 1, total, ehExtra: indice + 1 > 4 } : null;
 }
 
 async function montarControleJogosRelatorio() {

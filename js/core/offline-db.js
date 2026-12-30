@@ -162,6 +162,18 @@
     }
   }
 
+  // Ordem de envio crescente mesmo se o relógio do aparelho voltar no tempo.
+  let ultimaOrdem = 0;
+  function proximaOrdem() {
+    let salva = 0;
+    try { salva = Number(localStorage.getItem("crv:offline:ordem") || 0); } catch (err) { salva = 0; }
+    ultimaOrdem = Math.max(Date.now(), ultimaOrdem + 1, salva + 1);
+    try { localStorage.setItem("crv:offline:ordem", String(ultimaOrdem)); } catch (err) { /* segue em memória */ }
+    return ultimaOrdem;
+  }
+
+  const ordemDe = item => Number(item.ordem) || new Date(item.criado_em || 0).getTime();
+
   async function salvarOperacaoOffline({
     operacao_id,
     tipo,
@@ -195,6 +207,7 @@
       usuario_id,
       operador_id,
       criado_em: existente?.criado_em || criado_em || agora,
+      ordem: existente?.ordem || proximaOrdem(),
       atualizado_em: agora,
       status: existente?.status || "pendente",
       tentativas: Number(existente?.tentativas || 0),
@@ -204,9 +217,15 @@
     };
 
     const transactionEscrita = database.transaction([STORE_OPERATIONS], "readwrite");
-    await executarRequest(
-      transactionEscrita.objectStore(STORE_OPERATIONS).put(registro)
-    );
+    // Só confirma na tela depois que o navegador gravou de verdade.
+    await new Promise((resolve, reject) => {
+      transactionEscrita.oncomplete = resolve;
+      transactionEscrita.onerror = () => reject(transactionEscrita.error);
+      transactionEscrita.onabort = () => reject(
+        transactionEscrita.error || new Error("O aparelho não conseguiu gravar a operação.")
+      );
+      transactionEscrita.objectStore(STORE_OPERATIONS).put(registro);
+    });
     logOffline("OFFLINE", `${tipo} salvo com operação ${operacao_id}`, "warn");
 
     document.dispatchEvent(new CustomEvent("crv:pendencias-alteradas"));
@@ -235,7 +254,7 @@
         .filter(item => !empresa_id || String(item.empresa_id) === String(empresa_id))
         .filter(item => !usuario_id || String(item.usuario_id) === String(usuario_id))
         .filter(item => !statusAceitos || statusAceitos.includes(item.status))
-        .sort((a, b) => new Date(a.criado_em || 0) - new Date(b.criado_em || 0));
+        .sort((a, b) => ordemDe(a) - ordemDe(b));
     } catch (err) {
       logOffline("OFFLINE", err.message, "error");
       return [];

@@ -2,6 +2,35 @@ window.crvPermissoes = (() => {
 
   let operadorSelecionado = null;
   let operadoresCache = [];
+  const semPermissoesGeradas = new Set();
+
+  function escapar(valor) {
+    const el = document.createElement("span");
+    el.textContent = String(valor ?? "");
+    return el.innerHTML.replace(/"/g, "&quot;");
+  }
+
+  // Só a conta principal e operadores Admin mexem em acesso de Admin.
+  // Um operador comum também não altera o próprio acesso.
+  function podeAlterarOperador(operador, perfilNovo = "") {
+    if (!podeGerenciarOperadores()) return false;
+    const atual = window.crvObterOperadorAtual();
+    if (!atual.id || atual.perfil === "admin") return true;
+    return operador?.perfil !== "admin" &&
+      perfilNovo !== "admin" &&
+      String(operador?.id || "") !== String(atual.id);
+  }
+
+  function auditar(acao, operadorId, descricao, dadosDepois = null) {
+    window.crvRegistrarAuditoria?.({
+      modulo: "operadores",
+      acao,
+      tabela: "operadores_internos",
+      registroId: operadorId,
+      descricao,
+      dadosDepois
+    });
+  }
 
   function valorCampo(id) {
     return String(document.getElementById(id)?.value || "").trim();
@@ -136,7 +165,7 @@ window.crvPermissoes = (() => {
       movimentar_estoque: podeGerenciarOperacao,
       sangria: podeGerenciarOperacao,
       suprimento: podeGerenciarOperacao,
-      configurar_empresa: true
+      configurar_empresa: perfilNormalizado === "admin"
     };
   }
 
@@ -157,6 +186,8 @@ window.crvPermissoes = (() => {
       operadoresCache = data || [];
 
       renderOperadores(operadoresCache);
+      prepararFiltroHistorico();
+      await carregarHistorico();
 
     } catch (err) {
       console.error("[OPERADORES]", err);
@@ -183,15 +214,21 @@ window.crvPermissoes = (() => {
 
         <div class="operador-info">
           <div class="operador-nome">
-            ${op.nome}
+            ${escapar(op.nome)}
           </div>
 
           <div class="operador-usuario">
-            @${op.usuario}
+            @${escapar(op.usuario)}
           </div>
 
           <span class="operador-perfil">
-            ${labelPerfil(op.perfil)}
+            ${escapar(labelPerfil(op.perfil))}
+          </span>
+
+          <span class="operador-usuario">
+            ${op.ativo === false ? "Inativo · " : ""}${op.ultimo_login_em
+              ? `Último acesso: ${new Date(op.ultimo_login_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`
+              : "Ainda não acessou"}
           </span>
         </div>
 
@@ -334,6 +371,12 @@ window.crvPermissoes = (() => {
       const usuario = normalizarUsuarioOperador(valorCampo("operadorUsuario"));
       const senha = valorCampo("operadorSenha");
       const perfil = valorCampo("operadorPerfil") || "operador";
+      const anterior = operadoresCache.find(op => String(op.id) === String(id));
+
+      if (!podeAlterarOperador(anterior, perfil)) {
+        cfgFeedback("Somente a conta principal ou um operador Admin pode fazer esta alteração.", "erro");
+        return;
+      }
 
       if (!nome) {
         cfgFeedback("Informe o nome do operador.", "erro");
@@ -364,18 +407,39 @@ window.crvPermissoes = (() => {
       if (error) throw error;
       if (!operadorId) throw new Error("O operador não foi salvo.");
 
-      await aplicarPermissoesPadrao(operadorId, perfil);
+      // Trocar só o nome ou a senha não pode apagar as permissões ajustadas.
+      const mudouPerfil = Boolean(anterior) && anterior.perfil !== perfil;
+      if (!id || mudouPerfil || semPermissoesGeradas.has(operadorId)) {
+        // Se falhar aqui, salvar de novo atualiza este cadastro em vez de duplicar.
+        semPermissoesGeradas.add(operadorId);
+        document.getElementById("operadorIdEdicao").value = operadorId;
+        await aplicarPermissoesPadrao(operadorId, perfil);
+        semPermissoesGeradas.delete(operadorId);
+      }
+
+      auditar(
+        id ? "editar_operador" : "criar_operador",
+        operadorId,
+        `${nome} (${labelPerfil(perfil)})${id && senha ? ", senha alterada" : ""}`
+      );
 
       fecharModal();
 
       await carregarOperadores();
 
       if (operadorSelecionado === operadorId) {
-        await selecionarOperador(operadorId);
+        operadorSelecionado = null;
+      }
+
+      if (String(window.crvObterOperadorAtual().id || "") === String(operadorId)) {
+        await window.crvCarregarPermissoesOperadorAtual();
+        window.crvAplicarPermissoesInterface();
       }
 
       cfgFeedback(
-        id
+        mudouPerfil
+          ? "Perfil alterado. As permissões voltaram ao padrão do novo perfil."
+          : id
           ? "Operador atualizado com sucesso."
           : "Operador cadastrado com sucesso.",
         "sucesso"
@@ -534,18 +598,32 @@ window.crvPermissoes = (() => {
 
       if (!empresaId || !operador) return;
 
+      if (!podeAlterarOperador(operador)) {
+        cfgFeedback("Somente a conta principal ou um operador Admin pode fazer esta alteração.", "erro");
+        return;
+      }
+
+      if (String(window.crvObterOperadorAtual().id || "") === String(id)) {
+        cfgFeedback("Troque de operador antes de inativar o que está em uso.", "erro");
+        return;
+      }
+
       const novoStatus = operador.ativo === false;
 
-      const { error } = await sb
+      const { data: alterados, error } = await sb
         .from("operadores_internos")
         .update({
           ativo: novoStatus,
           atualizado_em: new Date().toISOString()
         })
         .eq("id", id)
-        .eq("empresa_id", empresaId);
+        .eq("empresa_id", empresaId)
+        .select("id");
 
       if (error) throw error;
+      if (!alterados?.length) throw new Error("Nenhum operador foi alterado.");
+
+      auditar(novoStatus ? "ativar_operador" : "inativar_operador", id, operador.nome);
 
       await carregarOperadores();
 
@@ -578,9 +656,27 @@ window.crvPermissoes = (() => {
       return;
     }
 
+    // Excluir apaga o nome de quem fez cada venda. Quem já usou o sistema só é inativado.
+    if (operador.ultimo_login_em) {
+      if (operador.ativo === false) {
+        cfgFeedback("Este operador já usou o sistema. Ele fica inativo para preservar o histórico de quem fez cada venda.");
+        return;
+      }
+
+      if (await crvConfirmarAcao({
+        titulo: "Inativar operador?",
+        mensagem: `${operador.nome} já usou o sistema, então o cadastro é mantido para o histórico mostrar quem fez cada venda. O acesso será bloqueado.`,
+        acao: "Inativar operador",
+        perigo: true
+      })) {
+        await alternarAtivoOperador(id);
+      }
+      return;
+    }
+
     if (await crvConfirmarAcao({
       titulo: "Excluir operador?",
-      mensagem: `O acesso de ${operador.nome} será removido. As vendas registradas continuarão no histórico.`,
+      mensagem: `${operador.nome} nunca acessou o sistema. O cadastro será removido.`,
       acao: "Excluir operador",
       perigo: true
     })) {
@@ -609,6 +705,12 @@ window.crvPermissoes = (() => {
         return;
       }
 
+      const operador = operadoresCache.find(op => String(op.id) === String(id));
+      if (!podeAlterarOperador(operador)) {
+        cfgFeedback("Somente a conta principal ou um operador Admin pode fazer esta alteração.", "erro");
+        return;
+      }
+
       const { error } = await sb
         .from("operadores_internos")
         .delete()
@@ -616,6 +718,12 @@ window.crvPermissoes = (() => {
         .eq("empresa_id", empresaId);
 
       if (error) throw error;
+
+      window.crvRegistrarAuditoria?.({
+        modulo: "operadores",
+        acao: "excluir_operador",
+        descricao: operador?.nome || null
+      });
 
       if (operadorSelecionado === id) {
         operadorSelecionado = null;
@@ -656,6 +764,15 @@ if (modalPermissoes) {
 
     if (texto && operador) {
       texto.textContent = `Configurando permissões de ${operador.nome}.`;
+    }
+
+    if (operador?.perfil === "admin") {
+      box.innerHTML = `
+        <div class="operadores-empty">
+          O perfil Admin sempre tem acesso completo. Para limitar este operador, escolha outro perfil no cadastro dele.
+        </div>
+      `;
+      return;
     }
 
     box.innerHTML = `
@@ -721,6 +838,9 @@ function renderPermissoes(permissoes, especiais = []) {
     box.innerHTML = `
       <div class="operadores-empty">
         Este operador ainda não possui permissões geradas.
+        <button class="btn-secondary" type="button" onclick="crvPermissoes.gerarPermissoes()">
+          <span>Gerar permissões do perfil</span>
+        </button>
       </div>
     `;
     return;
@@ -780,18 +900,159 @@ function renderPermissoes(permissoes, especiais = []) {
   `;
 }
 
+  async function gerarPermissoes() {
+    const operador = operadoresCache.find(op => String(op.id) === String(operadorSelecionado));
+
+    if (!operador || !podeAlterarOperador(operador)) {
+      cfgFeedback("Somente a conta principal ou um operador Admin pode fazer esta alteração.", "erro");
+      return;
+    }
+
+    try {
+      await aplicarPermissoesPadrao(operador.id, operador.perfil);
+      await selecionarOperador(operador.id);
+    } catch (err) {
+      console.error("[PERMISSÕES]", err);
+      cfgFeedback("Erro ao gerar permissões.", "erro");
+    }
+  }
+
+  // ======================================================
+  // HISTÓRICO DE AÇÕES
+  // ======================================================
+  const HISTORICO_POR_PAGINA = 30;
+  let historicoCarregado = 0;
+  let historicoConsulta = 0;
+
+  const ACOES_HISTORICO = {
+    abrir_caixa: "Abriu o caixa",
+    fechar_caixa: "Fechou o caixa",
+    cancelar_movimentacao: "Cancelou sangria ou suprimento",
+    ajustar_estoque: "Ajustou estoque",
+    movimentar_estoque: "Movimentou estoque",
+    sangria: "Registrou sangria",
+    suprimento: "Registrou suprimento",
+    cancelar_venda: "Cancelou venda",
+    estorno_integral: "Estornou venda",
+    estorno_parcial_comanda: "Estornou pagamento de comanda",
+    parcial_comanda: "Recebeu parte de uma comanda",
+    fechamento_comanda: "Fechou comanda",
+    entrada_operador: "Entrou no sistema",
+    retorno_conta_principal: "Retomou a conta principal",
+    criar_operador: "Cadastrou operador",
+    editar_operador: "Alterou operador",
+    ativar_operador: "Ativou operador",
+    inativar_operador: "Inativou operador",
+    excluir_operador: "Excluiu operador",
+    alterar_permissoes: "Alterou permissões",
+    alterar_empresa: "Alterou dados da empresa",
+    remover_item_comanda: "Removeu item de comanda",
+    reduzir_item_comanda: "Reduziu item de comanda",
+    liberar_comanda: "Liberou comanda",
+    cancelar_comanda: "Cancelou comanda",
+    excluir_comanda: "Excluiu comanda",
+    criar_cliente: "Cadastrou cliente",
+    editar_cliente: "Alterou cliente",
+    excluir_cliente: "Excluiu cliente",
+    criar_jogo: "Marcou jogo",
+    editar_jogo: "Alterou jogo",
+    cancelar_jogo: "Cancelou jogo",
+    cancelar_ciclo_mensal: "Cancelou ciclo mensal",
+    editar_produto: "Alterou produto",
+    excluir_produto: "Excluiu produto"
+  };
+
+  function labelAcao(acao) {
+    const texto = String(acao || "Ação").replace(/_/g, " ");
+    return ACOES_HISTORICO[acao] || texto.charAt(0).toUpperCase() + texto.slice(1);
+  }
+
+  function prepararFiltroHistorico() {
+    const select = document.getElementById("historicoOperador");
+    if (!select) return;
+
+    const escolhido = select.value;
+    [...select.options].slice(2).forEach(option => option.remove());
+    operadoresCache.forEach(op => select.append(new Option(op.nome, op.id)));
+    select.value = [...select.options].some(o => o.value === escolhido) ? escolhido : "";
+    select.onchange = () => carregarHistorico();
+    document.getElementById("btnHistoricoMais").onclick = () => carregarHistorico(true);
+  }
+
+  async function carregarHistorico(continuar = false) {
+    const lista = document.getElementById("listaHistoricoAcoes");
+    const botaoMais = document.getElementById("btnHistoricoMais");
+    if (!lista || !botaoMais) return;
+
+    const consultaAtual = ++historicoConsulta;
+    const inicio = continuar ? historicoCarregado : 0;
+    const filtro = document.getElementById("historicoOperador")?.value || "";
+
+    let consulta = sb
+      .from("auditoria_sistema")
+      .select("id, criado_em, operador_id, acao, descricao")
+      .eq("empresa_id", window.APP_EMPRESA_ID)
+      // A baixa de cada item vendido já aparece na venda e no estoque.
+      .or('descricao.is.null,descricao.not.in.("Baixa automática por venda","Fechamento de comanda")');
+
+    if (filtro === "principal") consulta = consulta.is("operador_id", null);
+    else if (filtro) consulta = consulta.eq("operador_id", filtro);
+
+    const { data, error } = await consulta
+      .order("criado_em", { ascending: false })
+      .range(inicio, inicio + HISTORICO_POR_PAGINA - 1);
+
+    if (consultaAtual !== historicoConsulta) return;
+
+    if (error) {
+      console.error("[HISTÓRICO]", error);
+      if (!continuar) {
+        lista.innerHTML = `<div class="operadores-empty">Não foi possível carregar o histórico.</div>`;
+        botaoMais.hidden = true;
+      } else {
+        cfgFeedback("Não foi possível carregar mais ações.", "erro");
+      }
+      return;
+    }
+
+    const nomes = new Map(operadoresCache.map(op => [String(op.id), op.nome]));
+    const html = (data || []).map(item => `
+      <div class="historico-item">
+        <strong>${escapar(labelAcao(item.acao))}</strong>
+        <time datetime="${escapar(item.criado_em)}">${new Date(item.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</time>
+        <span>${escapar(item.descricao || "")}</span>
+        <span class="historico-autor">${escapar(item.operador_id
+          ? nomes.get(String(item.operador_id)) || "Operador não identificado"
+          : "Conta principal")}</span>
+      </div>
+    `).join("");
+
+    if (continuar) lista.insertAdjacentHTML("beforeend", html);
+    else lista.innerHTML = html || `<div class="operadores-empty">Nenhuma ação registrada ainda.</div>`;
+
+    historicoCarregado = inicio + (data?.length || 0);
+    botaoMais.hidden = (data?.length || 0) < HISTORICO_POR_PAGINA;
+  }
+
   async function salvarPermissoes() {
     if (!podeGerenciarOperadores()) {
       cfgFeedback("Este operador não pode alterar permissões.", "erro");
       return;
     }
+    const operador = operadoresCache.find(op => String(op.id) === String(operadorSelecionado));
+
+    if (!operador || !podeAlterarOperador(operador)) {
+      cfgFeedback("Somente a conta principal ou um operador Admin pode fazer esta alteração.", "erro");
+      return;
+    }
+
     try {
       const checksModulos = document.querySelectorAll("[data-permissao-id]");
 
       for (const input of checksModulos) {
         const liberado = input.checked === true;
 
-        const { error } = await sb
+        const { data, error } = await sb
           .from("operador_permissoes")
           .update({
             pode_visualizar: liberado,
@@ -800,9 +1061,13 @@ function renderPermissoes(permissoes, especiais = []) {
             pode_excluir: liberado,
             atualizado_em: new Date().toISOString()
           })
-          .eq("id", input.dataset.permissaoId);
+          .eq("id", input.dataset.permissaoId)
+          .eq("empresa_id", window.APP_EMPRESA_ID)
+          .eq("operador_id", operadorSelecionado)
+          .select("id");
 
         if (error) throw error;
+        if (!data?.length) throw new Error("Permissão não encontrada.");
       }
 
       const checksEspeciais = document.querySelectorAll("[data-permissao-especial-id]");
@@ -823,6 +1088,14 @@ function renderPermissoes(permissoes, especiais = []) {
       if (modalPermissoes) {
         modalPermissoes.style.display = "none";
       }
+
+      const marcados = seletor =>
+        [...document.querySelectorAll(seletor)].filter(item => item.checked);
+
+      auditar("alterar_permissoes", operadorSelecionado, `Permissões de ${operador.nome} alteradas`, {
+        telas: marcados("[data-permissao-id]").map(item => item.dataset.modulo),
+        acoes: marcados("[data-permissao-especial-id]").map(item => item.dataset.especial)
+      });
 
       cfgFeedback("Permissões salvas com sucesso.", "sucesso");
 
@@ -890,6 +1163,7 @@ function renderPermissoes(permissoes, especiais = []) {
     confirmarExcluirOperador,
     excluirOperador,
     salvarOperador,
+    gerarPermissoes,
     salvarPermissoes
   };
 

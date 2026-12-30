@@ -1172,3 +1172,11 @@ textarea.input {
     font-size: .79rem;
   }
 }
+
+/* O Lucide troca <i> por <svg>. */
+.comandas-search-wrap svg {
+  position: absolute;
+  left: 14px;
+  color: var(--text-muted);
+  pointer-events: none;
+}

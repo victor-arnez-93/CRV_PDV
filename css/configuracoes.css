@@ -1923,3 +1923,56 @@
     font-size: .8rem;
   }
 }
+
+/* HISTÓRICO DE AÇÕES */
+
+.historico-filtro {
+  min-width: 210px;
+}
+
+.historico-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.historico-item strong {
+  color: var(--text-primary);
+  font-size: .88rem;
+}
+
+.historico-item span,
+.historico-item time {
+  color: var(--text-muted);
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+
+.historico-item time {
+  white-space: nowrap;
+}
+
+.historico-item .historico-autor {
+  color: var(--text-primary);
+  text-align: right;
+}
+
+.historico-mais {
+  margin-top: 14px;
+}
+
+@media (max-width: 600px) {
+  .historico-filtro {
+    width: 100%;
+  }
+
+  .historico-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .historico-item .historico-autor {
+    text-align: left;
+  }
+}

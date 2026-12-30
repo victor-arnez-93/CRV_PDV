@@ -2299,6 +2299,7 @@ function abrirModalNovo(modoCompra = false) {
   }
 
   resetCompraInicial();
+  origemEstoquePendente = tipoInicial === "produto" && !modoCompra;
   document.getElementById("produtoId").value = "";
   document.getElementById("produtoTipoItem").value = tipoInicial;
   document.getElementById("produtoNome").value = "";
@@ -2339,7 +2340,8 @@ function abrirModalNovo(modoCompra = false) {
     atualizarCompraInicial();
   }
   modal.querySelector(".modal-body").scrollTop = 0;
-  const focoInicial = tipoInicial === "produto" ? "produtoCodigo" : "produtoNome";
+  const focoInicial = escolhendoOrigemEstoque() ? "compraInicialGrupo"
+    : tipoInicial === "produto" ? "produtoCodigo" : "produtoNome";
   document.getElementById(focoInicial)?.focus({ preventScroll: true });
 
   if (window.lucide) {
@@ -2423,6 +2425,7 @@ async function duplicarProduto(id) {
     tiposItemCatalogo[tipoItem].tituloDuplicar;
 
   resetCompraInicial();
+  origemEstoquePendente = tipoItem === "produto";
   document.getElementById("produtoId").value = "";
   document.getElementById("produtoTipoItem").value = tipoItem;
 
@@ -2465,7 +2468,7 @@ async function duplicarProduto(id) {
   document.getElementById("modalProduto").style.display = "flex";
 
   setTimeout(() => {
-    document.getElementById("produtoNome")?.focus();
+    document.getElementById(escolhendoOrigemEstoque() ? "compraInicialGrupo" : "produtoNome")?.focus();
   }, 100);
 
   if (window.lucide) {
@@ -2802,7 +2805,7 @@ async function persistirProduto() {
   }
   if (!id && estoque > 0 && !document.getElementById("compraInicialGrupo").hidden &&
       !compraInicial && !document.getElementById("saldoAnterior").checked) {
-    await abrirAlertaProduto({titulo:"Qual é a origem do estoque?", mensagem:"Escolha se já tinha esse saldo ou se comprou o produto agora. Só a segunda opção registra uma compra."});
+    await abrirAlertaProduto({titulo:"Qual é a situação deste produto?", mensagem:"Escolha se você já tem esse estoque ou se comprou agora. Só a segunda opção registra uma compra."});
     document.getElementById("saldoAnterior").focus();
     return;
   }
@@ -2879,6 +2882,19 @@ async function persistirProduto() {
   });
 
   if (nomeExistente) {
+    if (!id && podeAtualizarEstoqueExistente(nomeExistente)) {
+      const comoCompra = !document.getElementById("saldoAnterior").checked;
+      const seguir = await abrirAlertaProduto({
+        titulo: "Este produto já está cadastrado",
+        mensagem: `<strong>${escaparHTMLProduto(nomeExistente.nome)}</strong> já existe, com saldo de ${Number(nomeExistente.estoque || 0)}. ${comoCompra
+          ? "Para somar a quantidade que chegou, use a reposição."
+          : "Para informar quantos você tem, corrija o saldo dele."} Não é preciso cadastrar de novo.`,
+        textoConfirmar: comoCompra ? "Repor este produto" : "Corrigir o saldo",
+        mostrarCancelar: true
+      });
+      if (seguir) await abrirEstoqueProdutoExistente(nomeExistente.id, comoCompra);
+      return;
+    }
     await abrirAlertaProduto({
       titulo: "Item duplicado",
       mensagem: "Já existe um item com este nome cadastrado."
@@ -2955,6 +2971,14 @@ async function persistirProduto() {
 
       logProdutos(`${configuracaoTipo.singular} atualizado.`, "success");
 
+      window.crvRegistrarAuditoria?.({
+        modulo: "produtos",
+        acao: "editar_produto",
+        tabela: "produtos",
+        registroId: id,
+        descricao: `${payload.nome} alterado (venda ${Number(payload.preco || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})`
+      });
+
     } else if (compraInicial) {
       if (operadorCompraInicial !== obterOperadorAtualIdProdutos() || empresaCompraInicial !== obterEmpresaId() || idCompraInicial !== idDuplicidade) throw new Error("O contexto do cadastro mudou. Reabra o formulário.");
       const { error } = await sb.rpc("crv_cadastrar_produto_com_compra", {
@@ -2965,15 +2989,42 @@ async function persistirProduto() {
       if (error) throw error;
       logProdutos("Produto criado e compra inicial registrada.", "success");
     } else {
+      // O saldo que a pessoa já tinha entra como carga inicial, para ficar no histórico com o operador.
+      const cargaInicial = document.getElementById("saldoAnterior").checked ? estoque : 0;
       const { data: produtoCriado, error } = await sb
         .from("produtos")
-        .insert([payload])
+        .insert([cargaInicial ? { ...payload, estoque: 0 } : payload])
         .select("id")
         .single();
 
       if (error) throw error;
 
       await salvarItensComboProduto(produtoCriado.id);
+
+      if (cargaInicial) {
+        let erroCarga = null;
+        try {
+          ({ error: erroCarga } = await sb.rpc("movimentar_estoque_produto", {
+            p_produto_id: produtoCriado.id, p_tipo: "carga_inicial", p_quantidade: cargaInicial,
+            p_motivo: "Estoque existente no cadastro", p_operador_id: operadorCompraInicial,
+            p_referencia_tipo: "manual", p_referencia_id: null, p_venda_id: null, p_caixa_id: null
+          }));
+        } catch (falha) {
+          erroCarga = falha;
+        }
+        if (erroCarga) {
+          logProdutos("Carga inicial sem confirmação: " + erroCarga.message, "error");
+          fecharModal();
+          await carregarProdutos();
+          preencherFiltrosCategoriaProduto();
+          renderProdutos();
+          await abrirAlertaProduto({
+            titulo: "Produto salvo, confira o saldo",
+            mensagem: `O produto foi cadastrado, mas a quantidade (${cargaInicial}) não foi confirmada. Confira o saldo na lista e, se precisar, use Ajustar inventário em Repor / movimentar estoque.`
+          });
+          return;
+        }
+      }
 
       logProdutos(`${configuracaoTipo.singular} criado.`, "success");
     }
@@ -3016,14 +3067,37 @@ function podeRegistrarCompraEstoque() {
 let idCompraInicial = null;
 let consultaCompraInicial = 0;
 let fornecedorRapidoContexto = null;
+let origemEstoquePendente = false; // Novo produto: a situação ainda não foi escolhida.
 
 function podeCriarCompraInicial() {
   return podeRegistrarCompraEstoque() && window.crvOperadorPodeModulo("produtos","criar");
 }
 
+function escolhendoOrigemEstoque() {
+  return origemEstoquePendente && !document.getElementById("compraInicialGrupo").hidden;
+}
+
+function podeAtualizarEstoqueExistente(produto) {
+  return Boolean(produto) && podeRegistrarCompraEstoque() && produto.ativo === true
+    && obterTipoItemProduto(produto) === "produto" && itemControlaEstoque(produto);
+}
+
+// Leva do cadastro repetido para o produto certo: soma uma compra ou corrige a contagem.
+async function abrirEstoqueProdutoExistente(id, comoCompra) {
+  fecharModal();
+  await abrirModalMovimentacaoEstoque(id, comoCompra);
+  if (comoCompra || String(produtoMovimentacaoSelecionado?.id) !== String(id)) return;
+  document.getElementById("movEstoqueTipo").value = "ajuste";
+  document.getElementById("movEstoqueMotivo").value = "Contagem do estoque existente";
+  atualizarFormularioMovimentacaoEstoque();
+  setTimeout(() => document.getElementById("movEstoqueNovoTotal")?.focus(), 100);
+}
+
 function resetCompraInicial() {
   idCompraInicial = null;
+  origemEstoquePendente = false;
   delete document.getElementById("compraInicialGrupo").dataset.compraInterrompida;
+  delete document.getElementById("compraInicialGrupo").dataset.origem;
   consultaCompraInicial++;
   const campo = document.getElementById("compraInicialAtiva");
   campo.checked = false;
@@ -3052,20 +3126,34 @@ function atualizarCompraInicial() {
   if (!disponivel) {
     if (campo.checked) grupo.dataset.compraInterrompida = "1";
     campo.checked = saldo.checked = false;
-  } else if (campo.checked || saldo.checked) {
-    delete grupo.dataset.compraInterrompida;
+  } else {
+    // Ao religar o controle de estoque, mantém a situação que a pessoa já havia escolhido.
+    if (!campo.checked && !saldo.checked) {
+      campo.checked = grupo.dataset.origem === "compra";
+      saldo.checked = grupo.dataset.origem === "saldo";
+    }
+    if (campo.checked || saldo.checked) {
+      grupo.dataset.origem = campo.checked ? "compra" : "saldo";
+      delete grupo.dataset.compraInterrompida;
+    }
+  }
+  const escolheuAgora = origemEstoquePendente && (campo.checked || saldo.checked);
+  if (escolheuAgora) origemEstoquePendente = false;
+  document.querySelector("#modalProduto .modal-item-catalogo").classList.toggle("escolhendo-origem", escolhendoOrigemEstoque());
+  if (escolheuAgora && !window.matchMedia("(pointer:coarse)").matches) {
+    document.getElementById("produtoCodigo").focus({ preventScroll: true });
   }
   orientacao.textContent = !disponivel ? "Este cadastro não registra compra. Verifique o tipo de item, o controle de estoque, o status e as permissões."
     : campo.checked ? "Informe apenas a quantidade comprada agora. A compra não retira dinheiro do caixa."
-    : saldo.checked ? "Informe o que já tinha antes de usar o PDV. Para compras posteriores, use Repor produto cadastrado."
-    : "Para cadastrar sem estoque, deixe o saldo em zero. Se houver quantidade, escolha a origem no início do formulário.";
+    : saldo.checked ? "Conte quantos você tem agora. Se não tiver nenhum, deixe 0. Quando chegar mais, use Repor cadastrado."
+    : "Para cadastrar sem estoque, deixe o saldo em zero. Se houver quantidade, escolha a situação no início do formulário.";
   document.getElementById("novoFornecedorInicial").hidden = !campo.checked || !window.crvFornecedores.pode("criar");
-  document.getElementById("btnSalvarProduto").querySelector("span").textContent = campo.checked ? "Salvar e registrar compra" : saldo.checked ? "Salvar sem compra" : "Salvar";
+  document.getElementById("btnSalvarProduto").querySelector("span").textContent = campo.checked ? "Salvar e registrar compra" : saldo.checked ? "Salvar produto" : "Salvar";
   document.getElementById("produtoCustoAjuda").textContent = campo.checked ? "Informe o custo de uma unidade." : "Custo unitário opcional.";
   detalhes.hidden = !campo.checked;
   const labelQtd = document.querySelector('label[for="produtoEstoque"]');
   const labelCusto = document.querySelector('label[for="produtoPrecoCusto"]');
-  if (labelQtd) labelQtd.textContent = campo.checked ? "Qtd. comprada *" : novo ? "Saldo inicial" : "Saldo atual";
+  if (labelQtd) labelQtd.textContent = campo.checked ? "Quantidade *" : saldo.checked ? "Quantos tem" : novo ? "Saldo inicial" : "Saldo atual";
   if (labelCusto) labelCusto.textContent = campo.checked ? "Preço de custo (R$) *" : "Preço de custo (R$)";
   if (!campo.checked) {
     document.getElementById("compraInicialFornecedor").value = "";
@@ -3310,7 +3398,7 @@ function atualizarFormularioMovimentacaoEstoque() {
   if (grupoNovoTotal) grupoNovoTotal.style.display = tipo === "ajuste" ? "flex" : "none";
   const ocultarCompra = tipo !== "compra";
   document.getElementById("efeitoMovimentacao").textContent = ({
-    compra: "Soma ao estoque e registra em Compras, mesmo sem fornecedor. Não altera o caixa.",
+    compra: "Soma ao estoque e registra em Compras, mesmo sem fornecedor. Não altera o caixa. Se você não comprou agora, troque para Entrada manual.",
     entrada: "Soma ao estoque sem registrar compra. Use para brindes ou saldo anterior.",
     ajuste: "Substitui o saldo atual pela quantidade contada. Não registra compra."
   })[tipo] || "Retira a quantidade informada do estoque. Não registra compra.";
@@ -3734,6 +3822,7 @@ async function excluirProduto(id) {
 
   try {
     const empresaId = obterEmpresaId();
+    const removido = produtos.find(item => item.id === id);
 
     const { error } = await sb
       .from("produtos")
@@ -3742,6 +3831,14 @@ async function excluirProduto(id) {
       .eq("empresa_id", empresaId);
 
     if (error) throw error;
+
+    window.crvRegistrarAuditoria?.({
+      modulo: "produtos",
+      acao: "excluir_produto",
+      tabela: "produtos",
+      registroId: id,
+      descricao: `${removido?.nome || "Item"} excluído`
+    });
 
     logProdutos("Item excluído.", "success");
 
@@ -3909,9 +4006,11 @@ function limparConsultaProdutoEan() {
   const botao = document.getElementById("btnConsultarProdutoEan");
   botao.hidden = !disponivel;
   botao.disabled = false;
-  const acao = document.getElementById("btnAcaoProdutoEan");
-  acao.hidden = true;
-  acao.onclick = null;
+  for (const idAcao of ["btnAcaoProdutoEan", "btnReporProdutoEan"]) {
+    const acao = document.getElementById(idAcao);
+    acao.hidden = true;
+    acao.onclick = null;
+  }
   document.getElementById("linkConsultaSiteGs1").hidden = true;
   document.getElementById("produtoEanCreditos").hidden = true;
   const botaoCopiar = document.getElementById("btnCopiarProdutoEan");
@@ -4004,6 +4103,15 @@ async function consultarProdutoEan() {
     && (String(item.codigo_barras || "") === ean || String(item.codigo || "") === ean));
   const exibirDuplicado = item => {
     status.textContent = `Código já cadastrado para ${item.nome || "outro item"}.`;
+    const existente = produtos.find(produto => produto.id === item.id);
+    if (podeAtualizarEstoqueExistente(existente)) {
+      const comoCompra = !document.getElementById("saldoAnterior").checked;
+      const repor = document.getElementById("btnReporProdutoEan");
+      status.textContent += ` Saldo atual: ${Number(existente.estoque || 0)}. Não é preciso cadastrar de novo.`;
+      repor.hidden = false;
+      repor.textContent = comoCompra ? "Repor este produto" : "Corrigir o saldo";
+      repor.onclick = () => abrirEstoqueProdutoExistente(existente.id, comoCompra);
+    }
     if (produtos.some(produto => produto.id === item.id) && crvOperadorPodeModulo("produtos", "editar")) {
       acao.hidden = false;
       acao.textContent = "Abrir produto existente";

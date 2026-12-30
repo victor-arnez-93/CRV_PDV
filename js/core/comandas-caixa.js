@@ -10,6 +10,8 @@ window.crvComandasCaixa = (() => {
     return NaN;
   };
   const campoMoeda = v => moeda(v).replace(/\u00a0/g, ' ');
+  // vendas.data vem do banco em UTC, sem indicar o fuso.
+  const dataHora = v => new Date(/T[\d:.]+$/.test(v || '') ? v + 'Z' : v).toLocaleString('pt-BR', {dateStyle:'short',timeStyle:'short'});
   function mascararMoeda(input) {
     const digitos = input.value.replace(/\D/g, '').slice(0, 11);
     input.value = digitos ? campoMoeda(Number(digitos) / 100) : '';
@@ -42,7 +44,24 @@ window.crvComandasCaixa = (() => {
     dialogo.addEventListener('close',()=>{foco?.focus?.();});
   }
   function pendente() {try{return JSON.parse(sessionStorage.getItem(chave())||'null');}catch{return null;}}
+  // Sem internet, com o SQL do Caixa offline instalado, usa a cópia deste aparelho.
+  const local = () => window.crvCaixaOffline?.semInternet() ? window.crvCaixaOffline : null;
+  const respostaDoBanco = erro => /^[0-9A-Z]{5}$/.test(erro?.code || '') && !/^08/.test(erro.code);
+
+  async function confirmarNoServidor(pedido) {
+    if (!local()) {
+      const resposta = await sb.rpc('crv_receber_comanda', pedido);
+      // Queda na resposta: a mesma confirmação segue para a fila e o banco reconhece se já gravou.
+      if (!resposta.error || respostaDoBanco(resposta.error) || !window.crvCaixaOffline?.completo()) return resposta;
+      await window.testarSupabase?.({ silencioso: true });
+      if (!local()) return resposta;
+    }
+    try { return { data: await local().receberComanda(pedido), error: null }; }
+    catch (e) { return { data: null, error: { code: 'P0001', message: e.message } }; }
+  }
+
   async function consultar(id) {
+    if (local()) return local().detalhes(id);
     if(!sistemaOnline())throw Error('Conecte-se à internet para consultar e receber comandas.');
     const {data,error}=await sb.rpc('crv_comanda_detalhes',{p_comanda_id:id});
     if(error)throw Error(error.code==='PGRST202'?'O banco de dados ainda não disponibiliza a consulta de comandas. Avise o responsável pelo sistema.':error.message);
@@ -58,8 +77,8 @@ window.crvComandasCaixa = (() => {
       const anterior=JSON.parse(sessionStorage.getItem(key)||'null');
       if(anterior){
         if(anterior.p_operador_id!==obterOperadorAtualId())throw Error('Há confirmação pendente de outro operador neste dispositivo. Entre com esse operador para consultá-la.');
-        if(!sistemaOnline())throw Error('Reconecte para consultar a confirmação pendente.');
-        const {data,error}=await sb.rpc('crv_receber_comanda',anterior);
+        if(!caixaOperavel())throw Error('Reconecte para consultar a confirmação pendente.');
+        const {data,error}=await confirmarNoServidor(anterior);
         if(error){if(/^[0-9A-Z]{5}$/.test(error.code||'')&&!/^08/.test(error.code))sessionStorage.removeItem(key);throw error;}
         sessionStorage.removeItem(key);
         if(data.fechada){
@@ -118,7 +137,8 @@ window.crvComandasCaixa = (() => {
                 <input id="ccValor" inputmode="decimal" autocomplete="off" placeholder="R$ 0,00" />
               </label>
               <label>Forma de pagamento
-                <select id="ccForma">
+                <select id="ccForma" required>
+                  <option value="">Escolha</option>
                   <option value="dinheiro">Dinheiro</option>
                   <option value="pix">Pix</option>
                   <option value="debito">Cartão de débito</option>
@@ -128,7 +148,7 @@ window.crvComandasCaixa = (() => {
               <label>Quem pagou
                 <select id="ccPagadorOpcao" required>
                   <option value="">Selecione</option>
-                  ${c.nome_cliente?.trim() ? `<option value="responsavel">${esc(c.nome_cliente)}</option>` : ''}
+                  ${c.nome_cliente?.trim() ? `<option value="responsavel" selected>${esc(c.nome_cliente)}</option>` : '<option value="anonimo" selected>Não identificado</option>'}
                   <option value="outro">Outra pessoa</option>
                 </select>
               </label>
@@ -151,7 +171,7 @@ window.crvComandasCaixa = (() => {
           <p id="ccErro" class="cc-feedback cc-feedback-erro" role="alert"></p>
         </form>
         <div class="cc-consumo">
-          ${c.data_abertura ? `<p class="cc-sub">Aberta em ${esc(new Date(c.data_abertura).toLocaleString('pt-BR'))}</p>` : ''}
+          ${c.data_abertura ? `<p class="cc-sub">Aberta em ${esc(dataHora(c.data_abertura))}</p>` : ''}
           ${c.observacoes ? `<p class="cc-observacoes">${esc(c.observacoes)}</p>` : ''}
           <section class="cc-painel">
             <div class="cc-section-title">
@@ -169,7 +189,7 @@ window.crvComandasCaixa = (() => {
             <div class="cc-historico">${d.pagamentos.length ? d.pagamentos.map(p => `
               <div class="cc-item ${p.status_operacional === 'cancelada' ? 'cc-cancelado' : ''}">
                 <span><b>${moeda(p.total)} · ${esc(p.forma_pagamento)}</b>
-                  <small>${esc(new Date(p.data).toLocaleString('pt-BR'))}${p.comanda_pagador ? ' · ' + esc(p.comanda_pagador) : ''} · ${p.status_operacional === 'cancelada' ? 'Estornado' : 'Recebido'} · ${esc(p.id.slice(0, 8))}</small>
+                  <small>${esc(dataHora(p.data))}${p.comanda_pagador ? ' · ' + esc(p.comanda_pagador) : ''} · ${p.status_operacional === 'cancelada' ? 'Estornado' : 'Recebido'} · ${esc(p.id.slice(0, 8))}</small>
                 </span>
                 ${window.crvEstornos?.permitido(p, caixa?.id) ? `<button type="button" class="btn-ghost" data-estorno="${esc(p.id)}">Estornar</button>` : ''}
               </div>`).join('') : '<p class="cc-vazio">Nenhum pagamento registrado.</p>'}</div>
@@ -257,7 +277,12 @@ window.crvComandasCaixa = (() => {
   }
 
   function selecionarModo(parcial) {
-    if (parcial !== pagamentoParcial()) $('ccEntregue').value = '';
+    if (parcial !== pagamentoParcial()) {
+      $('ccEntregue').value = '';
+      // No parcial cada pessoa paga uma parte: quem pagou precisa ser escolhido.
+      $('ccPagadorOpcao').value = parcial ? '' : $('ccPagadorOpcao').options[1].value;
+      $('ccPagadorOpcao').onchange();
+    }
     marcarModoPagamento(parcial);
     $('ccErro').textContent = '';
     atualizarPagamento();
@@ -296,7 +321,9 @@ window.crvComandasCaixa = (() => {
     ajuda.textContent = saldo === 0 ? 'Encerramento sem nova cobrança.'
       : !temSaldo ? 'Confira o desconto aplicado.'
       : parcial ? 'A comanda continua aberta.' : '';
-    if (temSaldo && !dinheiro) {
+    if (temSaldo && !$('ccForma').value) {
+      ajuda.textContent += (ajuda.textContent ? ' ' : '') + 'Escolha a forma de pagamento.';
+    } else if (temSaldo && !dinheiro) {
       const meio = $('ccForma').value === 'pix' ? 'o Pix' : 'a aprovação do cartão';
       ajuda.textContent += (ajuda.textContent ? ' ' : '') + `Confira ${meio} antes de registrar.`;
     }
@@ -365,6 +392,10 @@ window.crvComandasCaixa = (() => {
         $('ccValor').focus();
         throw Error(`Informe um valor maior que zero e menor que ${moeda(saldo)}. Para receber tudo, selecione Quitar saldo.`);
       }
+      if (pagar > 0 && !forma) {
+        $('ccForma').focus();
+        throw Error('Escolha a forma de pagamento.');
+      }
       const dinheiroInformado = pagar > 0 && forma === 'dinheiro' && $('ccEntregue').value.trim();
       const entregue = dinheiroInformado ? valor($('ccEntregue').value) : pagar;
       if (!Number.isFinite(entregue) || entregue < pagar) {
@@ -373,14 +404,15 @@ window.crvComandasCaixa = (() => {
       }
       const opcao = $('ccPagadorOpcao').value;
       const c = detalhe.comanda;
-      const pagador = opcao === 'responsavel' ? c.nome_cliente : $('ccPagador').value.trim();
+      const pagador = opcao === 'responsavel' ? c.nome_cliente
+        : opcao === 'anonimo' ? 'Não identificado' : $('ccPagador').value.trim();
       if (pagar > 0 && (!opcao || !pagador)) {
         (opcao === 'outro' ? $('ccPagador') : $('ccPagadorOpcao')).focus();
         throw Error('Informe quem pagou para registrar o recebimento.');
       }
       const pedido = {
         p_comanda_id: c.id, p_caixa_id: contexto.caixa, p_atendimento_id: c.crv_atendimento_id,
-        p_revisao: c.crv_revisao, p_valor: pagar, p_forma: forma, p_desconto: desconto,
+        p_revisao: c.crv_revisao, p_valor: pagar, p_forma: forma || 'dinheiro', p_desconto: desconto,
         p_entregue: entregue, p_fechar: fechar, p_operacao_id: novaConfirmacao(),
         p_operador_id: contexto.operador, p_pagador: pagar > 0 ? formatarPagador(pagador) : null
       };
@@ -397,9 +429,9 @@ window.crvComandasCaixa = (() => {
     const desbloquear = bloquearControles();
     let confirmado=false;
     try {
-      if(!sistemaOnline())throw Error('Sem conexão. Reconecte e consulte esta mesma confirmação; não registre novamente.');
+      if(!caixaOperavel())throw Error('Sem conexão. Reconecte e consulte esta mesma confirmação; não registre novamente.');
       if(obterEmpresaId()!==contexto.empresa||obterOperadorAtualId()!==contexto.operador)throw Error('Sessão alterada. Entre novamente com o operador que iniciou o recebimento.');
-      const {data,error}=await sb.rpc('crv_receber_comanda',pedido);
+      const {data,error}=await confirmarNoServidor(pedido);
       if(error){
         // Erro SQL explícito garante rollback; falha de transporte mantém a mesma chave.
         if(/^[0-9A-Z]{5}$/.test(error.code||'')&&!/^08/.test(error.code))sessionStorage.removeItem(chave());
@@ -438,7 +470,7 @@ window.crvComandasCaixa = (() => {
   async function sincronizar() {
     await carregarDadosSupabase();
     // Não confirma saldo financeiro a partir de cache após uma mutação.
-    if(caixa?.id){
+    if(caixa?.id&&!local()){
       const {data,error}=await sb.from('vendas').select('*').eq('empresa_id',obterEmpresaId()).eq('caixa_id',caixa.id);
       if(error)throw error;
       vendas=data||[];await salvarCacheCaixa('caixa_vendas',vendas);

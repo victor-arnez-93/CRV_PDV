@@ -133,6 +133,13 @@ function crvLerJSONLocal(chave) {
   }
 }
 
+function crvSemConexaoGlobal() {
+  return navigator.onLine === false || Boolean(
+    window.CRV_SESSAO_LOCAL ||
+    (window.APP_STATUS?.supabase_testado && !window.APP_STATUS.supabase_ok)
+  );
+}
+
 function crvObterOperadorAtual() {
   const operadorSessao = {
     id: sessionStorage.getItem("CRV_OPERADOR_ID") || null,
@@ -140,7 +147,7 @@ function crvObterOperadorAtual() {
     perfil: sessionStorage.getItem("CRV_OPERADOR_PERFIL") || null
   };
 
-  if (operadorSessao.id || navigator.onLine !== false) {
+  if (operadorSessao.id || !crvSemConexaoGlobal()) {
     return operadorSessao;
   }
 
@@ -160,9 +167,15 @@ function crvObterOperadorAtual() {
 }
 
 function crvLimparOperadorAtual() {
-  sessionStorage.removeItem("CRV_OPERADOR_ID");
-  sessionStorage.removeItem("CRV_OPERADOR_NOME");
-  sessionStorage.removeItem("CRV_OPERADOR_PERFIL");
+  if (window.crvOperadorDispositivo) {
+    window.crvOperadorDispositivo.salvar(null);
+  } else {
+    // A tela de login não carrega o boot.js.
+    localStorage.setItem("CRV_OPERADOR_ATIVO", JSON.stringify({ id: null }));
+  }
+  ["CRV_OPERADOR_ID", "CRV_OPERADOR_NOME", "CRV_OPERADOR_PERFIL"].forEach(chave => {
+    sessionStorage.removeItem(chave);
+  });
 
   const chave = crvChaveOfflineGlobal("operador-atual");
   if (chave) localStorage.removeItem(chave);
@@ -172,6 +185,7 @@ function crvSalvarOperadorAtual(operador) {
   sessionStorage.setItem("CRV_OPERADOR_ID", operador.id);
   sessionStorage.setItem("CRV_OPERADOR_NOME", operador.nome || "");
   sessionStorage.setItem("CRV_OPERADOR_PERFIL", operador.perfil || "");
+  window.crvOperadorDispositivo?.salvar(operador);
 
   const chave = crvChaveOfflineGlobal("operador-atual");
 
@@ -183,6 +197,74 @@ function crvSalvarOperadorAtual(operador) {
     }));
   }
 }
+
+window.crvLimparOperadorAtual = crvLimparOperadorAtual;
+window.crvObterOperadorAtual = crvObterOperadorAtual;
+
+// Nomes para mostrar quem fez cada ação, inclusive operadores inativos.
+let crvNomesOperadoresCache = null;
+
+async function crvCarregarNomesOperadores() {
+  const empresaId = crvObterEmpresaIdGlobal();
+  if (!empresaId || !window.sb || navigator.onLine === false) {
+    return crvNomesOperadoresCache;
+  }
+
+  const { data, error } = await sb
+    .from("operadores_internos")
+    .select("id, nome")
+    .eq("empresa_id", empresaId);
+
+  if (error) {
+    console.warn("[CRV OPERADORES]", error);
+  } else {
+    crvNomesOperadoresCache = new Map((data || []).map(item => [String(item.id), item.nome]));
+  }
+
+  return crvNomesOperadoresCache;
+}
+
+function crvNomeOperador(id) {
+  if (!id) return "Conta principal";
+  return crvNomesOperadoresCache?.get(String(id)) || "Operador não identificado";
+}
+
+window.crvCarregarNomesOperadores = crvCarregarNomesOperadores;
+window.crvNomeOperador = crvNomeOperador;
+
+// Registro de "quem fez o quê". Nunca impede a operação já concluída.
+async function crvRegistrarAuditoria({
+  modulo,
+  acao,
+  tabela = null,
+  registroId = null,
+  descricao = null,
+  dadosAntes = null,
+  dadosDepois = null
+}) {
+  if (!window.sb || navigator.onLine === false) return false;
+
+  try {
+    const { error } = await sb.rpc("registrar_auditoria", {
+      p_operador_id: crvObterOperadorAtual().id,
+      p_modulo: modulo,
+      p_acao: acao,
+      p_tabela: tabela,
+      p_registro_id: registroId,
+      p_descricao: descricao,
+      p_dados_antes: dadosAntes,
+      p_dados_depois: dadosDepois
+    });
+
+    if (error) throw error;
+    return true;
+  } catch (err) {
+    console.warn("[CRV AUDITORIA]", err);
+    return false;
+  }
+}
+
+window.crvRegistrarAuditoria = crvRegistrarAuditoria;
 
 function crvNotificarTrocaOperador(operador = null) {
   document.dispatchEvent(new CustomEvent("crv:operador-alterado", {
@@ -198,12 +280,19 @@ window.CRV_PERMISSOES_OPERADOR = {
   modulosNegocio: {}
 };
 
+function crvPermissoesVazias() {
+  return { modulos: {}, especiais: {}, modulosNegocio: {} };
+}
+
 function crvRestaurarPermissoesOffline() {
   const permissoes = crvLerJSONLocal(
     crvChaveOfflineGlobal("permissoes-operador")
   );
 
-  if (!permissoes) return null;
+  // O cache de um operador nunca pode servir para outro.
+  if (!permissoes || (permissoes.operadorId || null) !== crvObterOperadorAtual().id) {
+    return null;
+  }
 
   window.CRV_PERMISSOES_OPERADOR = permissoes;
   return permissoes;
@@ -220,22 +309,31 @@ function crvSalvarPermissoesOffline() {
   }
 }
 
+let crvCargaPermissoes = 0;
+
 async function crvCarregarPermissoesOperadorAtual() {
-  window.CRV_PERMISSOES_OPERADOR = {
-    modulos: {},
-    especiais: {},
-    modulosNegocio: {}
-  };
+  const carga = ++crvCargaPermissoes;
+  const novas = crvPermissoesVazias();
+  window.CRV_PERMISSOES_OPERADOR = crvPermissoesVazias();
+  window.CRV_OPERADOR_INDISPONIVEL = false;
+
+  const usarCache = () =>
+    crvRestaurarPermissoesOffline() || window.CRV_PERMISSOES_OPERADOR;
+
+  // Registro deixado por outra conta neste navegador não vale para esta.
+  const registro = window.crvOperadorDispositivo?.ler();
+  const conta = crvObterUserGlobal()?.id;
+  if (registro?.id && registro.conta && conta && registro.conta !== conta) {
+    crvLimparOperadorAtual();
+  }
 
   const empresaId = crvObterEmpresaIdGlobal();
 
-  if (!empresaId || !window.sb) {
-    return crvRestaurarPermissoesOffline() || window.CRV_PERMISSOES_OPERADOR;
+  if (!empresaId || !window.sb || crvSemConexaoGlobal()) {
+    return usarCache();
   }
 
-  if (navigator.onLine === false) {
-    return crvRestaurarPermissoesOffline() || window.CRV_PERMISSOES_OPERADOR;
-  }
+  const operador = crvObterOperadorAtual();
 
   const { data: empresa, error: erroEmpresa } = await sb
     .from("empresas")
@@ -245,6 +343,8 @@ async function crvCarregarPermissoesOperadorAtual() {
 
   if (erroEmpresa) {
     console.warn("[CRV PERMISSÕES][EMPRESA]", erroEmpresa);
+    const permissoesSalvas = crvRestaurarPermissoesOffline();
+    if (permissoesSalvas) return permissoesSalvas;
   }
 
   const tipoNegocio = empresa?.tipo_negocio || null;
@@ -261,54 +361,66 @@ async function crvCarregarPermissoesOperadorAtual() {
     }
 
     (modulosNegocio || []).forEach(item => {
-      window.CRV_PERMISSOES_OPERADOR.modulosNegocio[item.modulo_codigo] = true;
+      novas.modulosNegocio[item.modulo_codigo] = true;
     });
   }
 
-  const operador = crvObterOperadorAtual();
+  // Outra carga (troca de operador) começou no meio: esta não vale mais.
+  const superada = () => carga !== crvCargaPermissoes;
 
-  if (!operador.id) {
-    crvSalvarPermissoesOffline();
-    return window.CRV_PERMISSOES_OPERADOR;
+  if (operador.id) {
+    const [cadastro, modulos, especiais] = await Promise.all([
+      sb.from("operadores_internos")
+        .select("id, nome, perfil, ativo")
+        .eq("id", operador.id)
+        .eq("empresa_id", empresaId)
+        .maybeSingle(),
+      sb.from("operador_permissoes")
+        .select("*")
+        .eq("empresa_id", empresaId)
+        .eq("operador_id", operador.id),
+      sb.from("operador_permissoes_especiais")
+        .select("*")
+        .eq("empresa_id", empresaId)
+        .eq("operador_id", operador.id)
+    ]);
+
+    if (superada()) return window.CRV_PERMISSOES_OPERADOR;
+
+    const erro = cadastro.error || modulos.error || especiais.error;
+    if (erro) {
+      console.warn("[CRV PERMISSÕES][OPERADOR]", erro);
+      return usarCache();
+    }
+
+    if (!cadastro.data || cadastro.data.ativo === false) {
+      // Desativado ou excluído: perde o acesso e nunca volta sozinho ao principal.
+      crvSalvarOperadorAtual({ ...operador, perfil: "inativo" });
+      window.CRV_OPERADOR_INDISPONIVEL = true;
+    } else {
+      crvSalvarOperadorAtual(cadastro.data);
+
+      (modulos.data || []).forEach(item => {
+        novas.modulos[item.modulo_codigo] = {
+          visualizar: item.pode_visualizar === true,
+          criar: item.pode_criar === true,
+          editar: item.pode_editar === true,
+          excluir: item.pode_excluir === true
+        };
+      });
+
+      (especiais.data || []).forEach(item => {
+        novas.especiais[item.permissao] = item.permitido === true;
+      });
+    }
   }
 
-  const { data: modulos, error: erroModulos } = await sb
-    .from("operador_permissoes")
-    .select("*")
-    .eq("empresa_id", empresaId)
-    .eq("operador_id", operador.id);
+  if (superada()) return window.CRV_PERMISSOES_OPERADOR;
 
-  if (erroModulos) {
-    console.warn("[CRV PERMISSÕES][MÓDULOS]", erroModulos);
-    return crvRestaurarPermissoesOffline() || window.CRV_PERMISSOES_OPERADOR;
-  }
-
-  const { data: especiais, error: erroEspeciais } = await sb
-    .from("operador_permissoes_especiais")
-    .select("*")
-    .eq("empresa_id", empresaId)
-    .eq("operador_id", operador.id);
-
-  if (erroEspeciais) {
-    console.warn("[CRV PERMISSÕES][ESPECIAIS]", erroEspeciais);
-  }
-
-  (modulos || []).forEach(item => {
-    window.CRV_PERMISSOES_OPERADOR.modulos[item.modulo_codigo] = {
-      visualizar: item.pode_visualizar === true,
-      criar: item.pode_criar === true,
-      editar: item.pode_editar === true,
-      excluir: item.pode_excluir === true
-    };
-  });
-
-  (especiais || []).forEach(item => {
-    window.CRV_PERMISSOES_OPERADOR.especiais[item.permissao] =
-      item.permitido === true;
-  });
-
+  novas.operadorId = operador.id;
+  window.CRV_PERMISSOES_OPERADOR = novas;
   crvSalvarPermissoesOffline();
-  return window.CRV_PERMISSOES_OPERADOR;
+  return novas;
 }
 
 function crvModuloPorHref(href) {
@@ -485,7 +597,7 @@ function crvPrimeiraTelaPermitida() {
     crvOperadorPodeModulo(item, "visualizar")
   );
 
-  return rotas[modulo] || "dashboard.html";
+  return rotas[modulo] || null;
 }
 
 function crvValidarPermissaoPaginaAtual() {
@@ -494,13 +606,33 @@ function crvValidarPermissaoPaginaAtual() {
 
   if (!modulo) return;
 
-  if (!crvOperadorPodeModulo(modulo, "visualizar")) {
-    crvAvisoGlobal("Operador sem permissão para acessar este módulo.", "erro");
-
-    setTimeout(() => {
-      window.location.href = crvPrimeiraTelaPermitida();
-    }, 700);
+  if (crvOperadorPodeModulo(modulo, "visualizar")) {
+    document.documentElement.classList.remove("crv-acesso-negado");
+    return;
   }
+
+  document.documentElement.classList.add("crv-acesso-negado");
+
+  const destino = crvPrimeiraTelaPermitida();
+
+  if (!destino) {
+    // Sem nenhuma tela liberada, redirecionar recarregaria a página sem parar.
+    const operador = crvObterOperadorAtual();
+    crvAbrirModalTrocarOperadorGlobal({
+      motivo: window.CRV_OPERADOR_INDISPONIVEL
+        ? `O acesso de ${operador.nome || "este operador"} foi desativado. Entre com outro operador ou com a conta principal.`
+        : operador.id
+          ? `${operador.nome || "Este operador"} não tem nenhuma tela liberada. Entre com outro operador ou com a conta principal.`
+          : "Nenhuma tela está liberada para este tipo de negócio."
+    });
+    return;
+  }
+
+  crvAvisoGlobal("Operador sem permissão para acessar este módulo.", "erro");
+
+  setTimeout(() => {
+    window.location.href = destino;
+  }, 700);
 }
 
 function crvInterceptarCliqueBloqueado() {
@@ -540,6 +672,31 @@ function crvObservarMudancasInterface() {
     subtree: true
   });
 }
+
+// Troca de operador concluída nesta aba ou recebida de outra aba.
+async function crvAplicarTrocaOperador() {
+  await crvCarregarPermissoesOperadorAtual();
+  crvAplicarPermissoesInterface();
+  crvValidarPermissaoPaginaAtual();
+  await crvAtualizarSaudacao();
+  crvNotificarTrocaOperador();
+}
+
+window.addEventListener("storage", async event => {
+  const dispositivo = window.crvOperadorDispositivo;
+  if (!dispositivo || event.key !== dispositivo.CHAVE) return;
+
+  const anterior = sessionStorage.getItem("CRV_OPERADOR_ID") || null;
+  dispositivo.sincronizar();
+  if ((sessionStorage.getItem("CRV_OPERADOR_ID") || null) === anterior) return;
+  if (!crvObterEmpresaIdGlobal()) return;
+
+  document.getElementById("modalTrocarOperador")?.remove();
+  await crvAplicarTrocaOperador();
+  crvAvisoGlobal(
+    `Operador alterado em outra aba: ${crvObterOperadorAtual().nome || "conta principal"}`
+  );
+});
 
 async function crvInicializarPermissoesSistema() {
   document.documentElement.classList.add("crv-permissoes-carregando");
@@ -890,11 +1047,11 @@ function crvOrganizarSidebarPorSecoes() {
     },
     {
       titulo: "Cadastros",
-      rotas: ["agenda.html", "produtos.html", "fornecedores.html", "clientes.html", "comandas.html"]
+      rotas: ["agenda.html", "clientes.html", "comandas.html", "fornecedores.html", "produtos.html"]
     },
     {
       titulo: "Gestão",
-      rotas: ["compras.html", "vendas.html", "relatorios.html"],
+      rotas: ["compras.html", "relatorios.html", "vendas.html"],
       rotaPreferencias: "vendas.html"
     },
     {
@@ -1099,7 +1256,7 @@ function crvCriarModalUsuarioGlobal() {
         </div>
 
         <div class="user-actions">
-          <button class="btn-secondary" id="btnUserConfiguracoes" type="button">
+          <button class="btn-secondary" id="btnUserConfiguracoes" data-crv-modulo="configuracoes" type="button">
             <span>Configurações</span>
           </button>
 
@@ -1159,14 +1316,15 @@ async function crvPreencherModalUsuarioGlobal() {
       ? `Operador interno · sessão de ${email || "conta principal"}`
       : email || "E-mail não encontrado";
   }
-  if (perfilEl) perfilEl.textContent = window.APP_USER?.perfil || "Operador";
 
   if (operadorEl) {
     operadorEl.textContent = operadorAtual.nome || `${nome || "Conta"} · principal`;
   }
 
   if (perfilEl) {
-    perfilEl.textContent = operadorAtual.perfil || window.APP_USER?.perfil || "Principal";
+    perfilEl.textContent = operadorAtual.id
+      ? crvLabelPerfilOperador(operadorAtual.perfil)
+      : "Conta principal (acesso completo)";
   }
 
     if (btnAlterarSenha) {
@@ -1380,7 +1538,20 @@ function crvInicializarBotaoSair() {
   menu.append(botao);
 }
 
-async function crvAbrirModalTrocarOperadorGlobal() {
+function crvLabelPerfilOperador(perfil) {
+  return {
+    admin: "Admin",
+    gerente: "Gerente",
+    operador: "Operador",
+    caixa: "Caixa",
+    agenda: "Agenda",
+    relatorios: "Relatórios",
+    inativo: "Acesso desativado"
+  }[String(perfil || "").toLowerCase()] || perfil || "Operador";
+}
+
+// Com motivo, a troca é obrigatória: não há como fechar sem se identificar.
+async function crvAbrirModalTrocarOperadorGlobal({ motivo = "" } = {}) {
   const modalExistente = document.getElementById("modalTrocarOperador");
 
   if (modalExistente) {
@@ -1393,7 +1564,7 @@ async function crvAbrirModalTrocarOperadorGlobal() {
 
   const modal = document.createElement("div");
   modal.id = "modalTrocarOperador";
-  modal.className = "modal-overlay";
+  modal.className = motivo ? "modal-overlay crv-troca-obrigatoria" : "modal-overlay";
 
   modal.innerHTML = `
     <div class="user-modal" style="max-width:440px;">
@@ -1486,6 +1657,18 @@ select.addEventListener("change", () => {
 
 select.dispatchEvent(new Event("change"));
 
+  if (motivo) {
+    feedback.textContent = motivo;
+    document.getElementById("btnFecharTrocarOperador").hidden = true;
+    document.getElementById("btnCancelarTrocarOperador").style.display = "none";
+  }
+
+  senhaInput.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    document.getElementById("btnConfirmarTrocarOperador")?.click();
+  });
+
   const fechar = () => modal.remove();
 
   document.getElementById("btnFecharTrocarOperador").onclick = fechar;
@@ -1511,7 +1694,7 @@ select.dispatchEvent(new Event("change"));
       .forEach(operador => {
         const option = document.createElement("option");
         option.value = operador.id;
-        option.textContent = `${operador.nome} — ${operador.perfil}`;
+        option.textContent = `${operador.nome} (${crvLabelPerfilOperador(operador.perfil)})`;
         option.dataset.nome = operador.nome || "";
         option.dataset.perfil = operador.perfil || "";
         select.appendChild(option);
@@ -1524,7 +1707,10 @@ select.dispatchEvent(new Event("change"));
 
   document.getElementById("btnConfirmarTrocarOperador").onclick = async () => {
     const operadorId = select.value;
-    const senha = String(senhaInput.value || "").trim();
+    // A senha da conta principal é conferida exatamente como digitada.
+    const senha = operadorId
+      ? String(senhaInput.value || "").trim()
+      : String(senhaInput.value || "");
 
     if (!operadorId) {
       if (exigeSenhaParaPrincipal && !senha) {
@@ -1555,12 +1741,15 @@ select.dispatchEvent(new Event("change"));
         }
 
         crvLimparOperadorAtual();
+        await crvAplicarTrocaOperador();
 
-        await crvCarregarPermissoesOperadorAtual();
-        crvAplicarPermissoesInterface();
-        crvValidarPermissaoPaginaAtual();
-        await crvAtualizarSaudacao();
-        crvNotificarTrocaOperador();
+        if (exigeSenhaParaPrincipal) {
+          crvRegistrarAuditoria({
+            modulo: "operadores",
+            acao: "retorno_conta_principal",
+            descricao: `Conta principal retomada após ${operadorAntesDaTroca.nome || "operador"}`
+          });
+        }
 
         fechar();
 
@@ -1599,14 +1788,16 @@ select.dispatchEvent(new Event("change"));
       }
 
       crvSalvarOperadorAtual(data);
-
-      await crvCarregarPermissoesOperadorAtual();
-      crvAplicarPermissoesInterface();
-      crvValidarPermissaoPaginaAtual();
-      await crvAtualizarSaudacao();
-      crvNotificarTrocaOperador(data);
-
       fechar();
+      await crvAplicarTrocaOperador();
+
+      crvRegistrarAuditoria({
+        modulo: "operadores",
+        acao: "entrada_operador",
+        tabela: "operadores_internos",
+        registroId: data.id,
+        descricao: `${data.nome} entrou no sistema`
+      });
 
       await crvPreencherModalUsuarioGlobal();
 
@@ -1685,6 +1876,7 @@ if (sidebarLogo && !sidebarLogo.src.includes("logo1.png")) {
       logo.remove();
     }
 
+    document.querySelector(".dash-greeting")?.classList.remove("com-logo-empresa");
     return;
   }
 
@@ -1700,7 +1892,18 @@ if (sidebarLogo && !sidebarLogo.src.includes("logo1.png")) {
   "body.caixa-modo-balcao #caixaLogoClienteBalcao"
 );
 
-(destinoBalcao || titulo.parentElement).appendChild(logo);
+// No Dashboard, a logo da empresa acompanha a saudação.
+const saudacao = document.querySelector(".dash-greeting > div:first-child");
+
+if (saudacao) {
+  logo.classList.add("empresa-logo-saudacao");
+  logo.alt = "Logo da empresa";
+  logo.onload = () => saudacao.parentElement.classList.add("com-logo-empresa");
+  logo.onerror = () => saudacao.parentElement.classList.remove("com-logo-empresa");
+  saudacao.prepend(logo);
+} else {
+  (destinoBalcao || titulo.parentElement).appendChild(logo);
+}
   }
 
   if (logo.src !== logoUrl) {
@@ -1755,9 +1958,9 @@ crvAplicarNomeEmpresaSidebar(
 }
 
 function crvIconeClima(codigo, noite = false) {
-  const tempestade = "ico_tempestade.webp";
+  const tempestade = "ico_tempestade.png";
   const chuva = "ico_chuva.png";
-  const nublado = noite ? "ico_nublado_noite.webp" : "ico_nublado.png";
+  const nublado = noite ? "ico_nublado_noite.png" : "ico_nublado.png";
   const limpo = noite ? "ico_noite.png" : "ico_dia.png";
   const condicoes = {
     0: [limpo, "Céu limpo"],
@@ -1924,7 +2127,7 @@ crvInicializarModalUsuario();
 
   if (document.querySelector(".topbar") && typeof window.HTMLDialogElement !== "undefined") {
     const assistente = document.createElement("script");
-    assistente.src = "js/core/assistente.js?v=5";
+    assistente.src = "js/core/assistente.js?v=6";
     document.head.append(assistente);
   }
 

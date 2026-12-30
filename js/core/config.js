@@ -57,10 +57,47 @@ const CRV_FUNDOS_PRESET = Object.freeze({
 // CARREGAR CONFIG EMPRESA
 // ======================================================
 
+// Última configuração confirmada, para a tela abrir igual sem internet.
+function crvRestaurarConfiguracaoSalva() {
+  const chave = window.crvOfflineContext?.chaveEscopo?.("configuracao-empresa");
+  let salva = null;
+
+  try {
+    salva = chave ? JSON.parse(localStorage.getItem(chave) || "null") : null;
+  } catch (err) {
+    console.warn("[CRV CONFIG GLOBAL] Cópia local inválida.", err);
+  }
+
+  if (!salva?.empresa) return null;
+
+  Object.assign(window.CRV_CONFIG, salva);
+  window.CRV_SEGMENTO = salva.segmento;
+  window.CRV_MODULOS = salva.modulos;
+  window.CRV_FEATURES = salva.features;
+  aplicarConfiguracoesSistema(salva.empresa);
+  document.dispatchEvent(new CustomEvent("crv:config-pronta", {
+    detail: {
+      empresa: salva.empresa,
+      segmento: salva.segmento,
+      modulos: salva.modulos,
+      features: salva.features
+    }
+  }));
+  return salva.empresa;
+}
+
 async function crvCarregarConfiguracoesEmpresa() {
+  let falhou = false;
+  const marcarFalha = () => { falhou = true; };
+
   try {
     if (!window.APP_EMPRESA_ID) {
       return null;
+    }
+
+    if (navigator.onLine === false || window.CRV_SESSAO_LOCAL) {
+      const empresaSalva = crvRestaurarConfiguracaoSalva();
+      if (empresaSalva) return empresaSalva;
     }
 
     const { data: empresa, error: empresaError } = await sb
@@ -84,8 +121,19 @@ async function crvCarregarConfiguracoesEmpresa() {
       fundoConfirmado
     );
 
-    await crvCarregarModulosSegmento(window.CRV_SEGMENTO);
-    await crvCarregarFeaturesEmpresa();
+    await crvCarregarModulosSegmento(window.CRV_SEGMENTO, marcarFalha);
+    await crvCarregarFeaturesEmpresa(marcarFalha);
+
+    if (falhou && crvRestaurarConfiguracaoSalva()) return window.CRV_CONFIG.empresa;
+
+    if (!falhou) {
+      const chave = window.crvOfflineContext?.chaveEscopo?.("configuracao-empresa");
+      try {
+        if (chave) localStorage.setItem(chave, JSON.stringify(window.CRV_CONFIG));
+      } catch (err) {
+        console.warn("[CRV CONFIG GLOBAL] Cópia local não salva.", err);
+      }
+    }
 
     aplicarConfiguracoesSistema(empresa);
 
@@ -102,7 +150,7 @@ async function crvCarregarConfiguracoesEmpresa() {
 
   } catch (err) {
     console.error("[CRV CONFIG GLOBAL]", err);
-    return null;
+    return crvRestaurarConfiguracaoSalva();
   }
 }
 
@@ -111,7 +159,7 @@ async function crvCarregarConfiguracoesEmpresa() {
 // Padrao do tipo de negocio + excecoes manuais.
 // ======================================================
 
-async function crvCarregarFeaturesEmpresa() {
+async function crvCarregarFeaturesEmpresa(aoFalhar) {
   try {
     const { data, error } = await sb.rpc("get_features_empresa");
 
@@ -134,6 +182,7 @@ async function crvCarregarFeaturesEmpresa() {
     return mapa;
   } catch (err) {
     console.error("[CRV FEATURES]", err);
+    aoFalhar?.();
 
     window.CRV_CONFIG.featuresLista = [];
     window.CRV_CONFIG.features = {};
@@ -147,7 +196,7 @@ async function crvCarregarFeaturesEmpresa() {
 // CARREGAR MÓDULOS DO SEGMENTO
 // ======================================================
 
-async function crvCarregarModulosSegmento(tipoNegocio) {
+async function crvCarregarModulosSegmento(tipoNegocio, aoFalhar) {
   try {
     const tipo = String(tipoNegocio || "comercio_geral").trim();
 
@@ -191,6 +240,7 @@ async function crvCarregarModulosSegmento(tipoNegocio) {
 
   } catch (err) {
     console.error("[CRV MÓDULOS]", err);
+    aoFalhar?.();
 
     window.CRV_MODULOS = {
       dashboard: true,

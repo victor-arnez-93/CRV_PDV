@@ -60,7 +60,7 @@ const ferramentasBalcao = (() => {
       ? `Misto · ${parcelas.map(p => formas[p.forma]).join(" + ")}`
       : "Dividir pagamento";
     campo("balcaoDividir").classList.toggle("active", Boolean(parcelas));
-    campo("balcaoDividir").disabled = !carrinho.length || centavos(calcularTotalCarrinho()) < 2 || !sistemaOnline() || vendaEmProcessamento || Boolean(envioPendente);
+    campo("balcaoDividir").disabled = !carrinho.length || centavos(calcularTotalCarrinho()) < 2 || !caixaOperavel() || vendaEmProcessamento || Boolean(envioPendente);
     campo("balcaoCliente").disabled = vendaEmProcessamento || Boolean(envioPendente);
     campo("balcaoEspera").disabled = vendaEmProcessamento || Boolean(envioPendente);
   }
@@ -221,10 +221,10 @@ const ferramentasBalcao = (() => {
   }
 
   function abrirDivisao() {
-    if (!disponivel() || !sistemaOnline() || !carrinho.length || envioPendente) return;
+    if (!disponivel() || !caixaOperavel() || !carrinho.length || envioPendente) return;
     const total = centavos(calcularTotalCarrinho());
     if (total < 2) return;
-    const opcoes = Object.keys(formas).slice(0, 4)
+    const opcoes = '<option value="">Escolha</option>' + Object.keys(formas).slice(0, 4)
       .map(forma => `<option value="${forma}">${formas[forma]}</option>`).join("");
     const linha = (numero, forma, valor) => `<div class="balcao-form-linha">
       <div class="input-group"><label class="input-label" for="balcaoForma${numero}">Forma ${numero}</label>
@@ -235,8 +235,8 @@ const ferramentasBalcao = (() => {
     abrir("Dividir pagamento", `
       <p class="balcao-modal-ajuda">Total ${fmt(total / 100)}. Registre a quantia aplicada em cada forma, já descontado eventual troco.</p>
       <form id="balcaoDivisaoForm" class="balcao-form">
-        ${linha(1, parcelas?.[0].forma || "pix", parcelas?.[0].valor)}
-        ${linha(2, parcelas?.[1].forma || "debito", (total - centavos(parcelas?.[0].valor)) / 100)}
+        ${linha(1, parcelas?.[0].forma || "", parcelas?.[0].valor)}
+        ${linha(2, parcelas?.[1].forma || "", (total - centavos(parcelas?.[0].valor)) / 100)}
         <p class="balcao-modal-aviso" id="balcaoModalAviso" role="status"></p>
         <button class="btn-secondary" type="submit">Aplicar divisão</button>
       </form>`);
@@ -256,6 +256,10 @@ const ferramentasBalcao = (() => {
         forma: campo(`balcaoForma${i + 1}`).value,
         valor: centavos(normalizarNumero(input.value)) / 100
       }));
+      if (nova.some(p => !p.forma)) {
+        mensagem("Escolha as duas formas de pagamento.");
+        return;
+      }
       if (nova[0].forma === nova[1].forma || nova.some(p => p.valor <= 0)) {
         mensagem("Use duas formas diferentes e preencha os dois valores.");
         return;
@@ -283,9 +287,7 @@ const ferramentasBalcao = (() => {
     cliente = null;
     parcelas = null;
     envioPendente = null;
-    if (modoBalcaoCaixa) pagamentoEscolhidoBalcao = false;
-    if (metodoPagamento === "misto") metodoPagamento = "dinheiro";
-    atualizar();
+    limparFormaPagamentoCaixa();
   }
 
   async function verificarVenda() {
@@ -294,7 +296,7 @@ const ferramentasBalcao = (() => {
       await alertaCaixa("Permissão alterada", "Remova o cliente vinculado para continuar com a venda.");
       return false;
     }
-    if (!sistemaOnline()) {
+    if (!caixaOperavel()) {
       await alertaCaixa("Conexão necessária", "Reconecte para concluir esta venda vinculada a cliente ou com pagamento misto.");
       return false;
     }

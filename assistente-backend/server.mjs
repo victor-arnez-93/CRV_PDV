@@ -117,12 +117,12 @@ async function classificar(messages, signal) {
   const response = await fetch(provider.url, {
     method: "POST",
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages, max_completion_tokens: 256, ...options }),
+    body: JSON.stringify({ model, messages, max_completion_tokens: 512, ...options }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(32_000)])
   });
   if (!response.ok) {
     console.warn("[Assistente] Provedor HTTP", response.status);
-    return { status: response.status === 429 ? 429 : 502, code: response.status === 429 ? "limite_provedor" : "indisponivel" };
+    return { status: response.status };
   }
   const data = await response.json();
   const text = data?.choices?.[0]?.message?.content;
@@ -174,11 +174,12 @@ const server = createServer({ requestTimeout: 20_000, headersTimeout: 10_000 }, 
     activeUsers.add(access.userId);
     res.once("close", abort);
     try {
-      const result = await classificar(plano.mensagens, controller.signal);
+      const result = await classificar(plano.mensagens, controller.signal).catch(error => {
+        if (!controller.signal.aborted) console.warn("[Assistente] Provedor sem resposta", error.name);
+        return { status: 502 };
+      });
       if (res.destroyed) return;
-      return result.status
-        ? reply(res, result.status, { codigo: result.code }, cors)
-        : reply(res, 200, plano.concluir(result.codigo), cors);
+      return reply(res, 200, result.status ? plano.semModelo() : plano.concluir(result.codigo), cors);
     } finally {
       res.off("close", abort);
       activeUsers.delete(access.userId);

@@ -1556,3 +1556,25 @@ html[data-theme="dark"] .comandas-header > :first-child {
   --trama:rgba(52,78,113,.115);
   --reflexo:rgba(107,150,198,.15);
 }
+
+/* Operador sem acesso à tela: o conteúdo não aparece antes do redirecionamento. */
+html.crv-acesso-negado .main-content {
+  visibility: hidden;
+}
+
+.modal-overlay.crv-troca-obrigatoria {
+  background: var(--bg-primary);
+}
+
+/* ===== CAMPOS: EXEMPLO DIFERENTE DE VALOR PREENCHIDO ===== */
+.input::placeholder { opacity: .62; }
+
+/* Ícones de relógio e calendário visíveis no tema escuro. */
+[data-theme="dark"] input:is([type="date"], [type="time"], [type="month"], [type="datetime-local"]) {
+  color-scheme: dark;
+}
+
+/* No celular o cabeçalho não comporta a logo sem cortar os botões da direita. */
+@media (max-width: 480px) {
+  .empresa-logo-topbar:not(.empresa-logo-saudacao) { display: none; }
+}

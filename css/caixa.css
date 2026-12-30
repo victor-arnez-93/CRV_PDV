@@ -6011,3 +6011,136 @@ body.caixa-modo-balcao .balcao-topo-pagamento {
 .balcao-comprovante-sucesso[hidden] {
   display: none;
 }
+
+/* Caixa no modo normal (computador): carrinho começa na linha do "Iniciar no
+   Caixa" e cabe na tela. A página só rola com cobrança avulsa ou atividades
+   recentes abertas; com muitos itens, rola a lista do carrinho. */
+@media (min-width: 1101px) {
+  body:not(.caixa-modo-balcao) #mainContent {
+    --caixa-topo-carrinho: 164px;
+    padding-top: 20px;
+    padding-bottom: 12px;
+  }
+  body:not(.caixa-modo-balcao) .caixa-infobar {
+    flex-wrap: nowrap;
+    gap: 12px;
+    padding: 12px 16px;
+    margin-bottom: 20px;
+  }
+  body:not(.caixa-modo-balcao) .caixa-info-item {
+    min-width: 0;
+  }
+  body:not(.caixa-modo-balcao) .caixa-info-abertura {
+    flex: 0 0 auto;
+    padding-right: 12px;
+  }
+  body:not(.caixa-modo-balcao) .caixa-info-label,
+  body:not(.caixa-modo-balcao) .caixa-info-value {
+    white-space: nowrap;
+  }
+  /* O aviso de conexão não pode cobrir o botão Finalizar Venda. */
+  body:not(.caixa-modo-balcao) .crv-network-badge {
+    right: 448px;
+  }
+  body:not(.caixa-modo-balcao) .caixa-preferencia-inicio {
+    width: fit-content;
+  }
+  body:not(.caixa-modo-balcao) .caixa-preferencia-inicio + .pdv-grid .pdv-right {
+    margin-top: -54px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart {
+    padding: 12px 16px;
+    gap: 8px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-items {
+    min-height: 84px;
+    max-height: max(84px, calc(100dvh - var(--caixa-topo-carrinho) - 480px));
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-items .empty-state {
+    min-height: 84px;
+    padding: 0;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .divider {
+    margin: 8px 0 !important;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-totals {
+    gap: 4px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-total-row.total {
+    margin-top: 2px;
+    padding: 8px 10px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-payment-label {
+    margin: 8px 0 6px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .pay-btn {
+    padding: 8px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-troco {
+    margin-top: 8px;
+    padding: 8px 10px;
+    gap: 4px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-troco .input-group {
+    display: grid;
+    grid-template-columns: auto minmax(0, 150px);
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-troco .input {
+    padding-block: 8px;
+  }
+}
+@media (min-width: 1101px) and (max-height: 740px) {
+  body:not(.caixa-modo-balcao) #mainContent {
+    --caixa-topo-carrinho: 150px;
+    padding-top: 10px;
+    padding-bottom: 6px;
+  }
+  body:not(.caixa-modo-balcao) .caixa-infobar {
+    padding-block: 10px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart {
+    padding-block: 8px;
+    gap: 4px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-items {
+    min-height: 74px;
+    max-height: max(74px, calc(100dvh - var(--caixa-topo-carrinho) - 426px));
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-items .empty-state {
+    min-height: 74px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .pay-btn {
+    box-sizing: border-box;
+    width: 100%;
+    flex-direction: row;
+    justify-content: center;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .divider {
+    margin: 4px 0 !important;
+  }
+}
+
+/* ===== CARRINHO: MAIS ITENS À VISTA ===== */
+body:not(.caixa-modo-balcao) .pdv-cart.sem-desconto .cart-total-row:not(.total) { display: none; }
+@media (min-width: 1101px) {
+  body:not(.caixa-modo-balcao) .pdv-cart.sem-desconto .cart-items {
+    max-height: max(130px, calc(100dvh - var(--caixa-topo-carrinho) - 432px));
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart.modo-comanda .cart-items {
+    max-height: max(130px, calc(100dvh - var(--caixa-topo-carrinho) - 340px));
+  }
+}
+@media (min-width: 1101px) and (max-height: 740px) {
+  body:not(.caixa-modo-balcao) .pdv-cart.sem-desconto:not(.modo-comanda) .cart-items {
+    max-height: max(112px, calc(100dvh - var(--caixa-topo-carrinho) - 384px));
+  }
+}
+.cart-item-unico { font-size: .72rem; color: var(--text-muted); white-space: nowrap; }
+.suggestion-item.ativa { background: rgba(212,168,67,.18); box-shadow: inset 3px 0 #d4a843; }
+
+/* O nome do campo não some mais atrás do aviso de cobrança. */
+.jogo-ativo-top { flex-wrap: wrap; row-gap: 4px; }
+.jogo-ativo-top strong { min-width: 0; }

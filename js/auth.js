@@ -40,9 +40,56 @@ async function aguardarEmpresaCRV(timeoutMs = 10000) {
   // ==========================================
   // 🔍 VERIFICAR SESSÃO
   // ==========================================
-async function verificarSessao() {
+// Usuário da sessão guardada neste navegador, mesmo com o token vencido.
+// Serve só para continuar operando sem internet; o servidor valida tudo depois.
+function usuarioSessaoSalva() {
   try {
-    const { data, error } = await sb.auth.getSession();
+    const chave = sb.auth.storageKey ||
+      Object.keys(localStorage).find(item => /^sb-.+-auth-token$/.test(item));
+    const sessao = JSON.parse(localStorage.getItem(chave) || "null");
+    return sessao?.user?.id && sessao.refresh_token ? sessao.user : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function continuarSemInternet() {
+  const usuario = usuarioSessaoSalva();
+  if (!usuario) return false;
+
+  USER = usuario;
+  window.USER = usuario;
+
+  if (!window.crvOfflineContext?.restaurarContexto(usuario.id)) {
+    USER = null;
+    window.USER = null;
+    return false;
+  }
+
+  window.CRV_SESSAO_LOCAL = true;
+  log("Sem internet: acesso mantido pela sessão deste aparelho.", "warn");
+  return true;
+}
+
+async function obterSessao() {
+  // Com o token vencido, o Supabase insiste por até 30 segundos sem internet.
+  let relogio;
+  const limite = new Promise((_, rejeitar) => {
+    relogio = setTimeout(() => rejeitar(new Error("A internet não respondeu.")), 5000);
+  });
+
+  try {
+    return await Promise.race([sb.auth.getSession(), limite]);
+  } finally {
+    clearTimeout(relogio);
+  }
+}
+
+async function verificarSessao() {
+  if (navigator.onLine === false && !paginaPublica() && continuarSemInternet()) return;
+
+  try {
+    const { data, error } = await obterSessao();
 
     if (error) throw error;
 
@@ -107,6 +154,8 @@ async function verificarSessao() {
       log("Nenhuma sessão encontrada", "warn");
     }
   } catch (err) {
+    // Chega aqui só por falha de rede ou de leitura; sessão recusada vem sem erro.
+    if (!paginaPublica() && usuarioSessaoSalva() && continuarSemInternet()) return;
     log("Erro ao verificar sessão: " + err.message, "error");
   }
 }
@@ -126,6 +175,9 @@ async function verificarSessao() {
       if (error) throw error;
 
       USER = data.user;
+
+      // E-mail e senha corretos identificam a conta principal.
+      window.crvLimparOperadorAtual?.();
 
       log("Login realizado com sucesso", "success");
 
@@ -236,7 +288,8 @@ async function enviarRecuperacaoSenha(email) {
   // ==========================================
   async function logout() {
     try {
-      await sb.auth.signOut();
+      await sb.auth.signOut({ scope: "local" });
+      window.crvLimparOperadorAtual?.();
 
       USER = null;
 
@@ -303,6 +356,12 @@ window.aguardarEmpresaCRV = aguardarEmpresaCRV;
   // ==========================================
   // 🚀 INIT
   // ==========================================
+  document.addEventListener("crv:sessao-encerrada", () => {
+    if (paginaPublica() || usuarioSessaoSalva()) return;
+    log("Sessão encerrada pelo servidor", "warn");
+    window.location.href = "login.html";
+  });
+
   document.addEventListener("DOMContentLoaded", async () => {
     log("Inicializando módulo de autenticação...");
 

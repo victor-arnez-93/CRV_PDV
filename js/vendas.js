@@ -523,6 +523,8 @@ if (idsVendas.length) {
   classificacaoAtual=await window.crvTrilha?.porProduto(empresaId,itensSupabase.map(i=>i.produto_id))||new Map();
 }
 
+      await window.crvCarregarNomesOperadores?.();
+
       vendas = Array.isArray(vendasSupabase) ? vendasSupabase : [];
       itens = Array.isArray(itensSupabase) ? itensSupabase : [];
 
@@ -561,6 +563,8 @@ if (idsVendas.length) {
     pagamentos_balcao: v.pagamentos_balcao,
         origem: v.origem || "pdv",
         origem_id: v.origem_id || null,
+        operador_id: v.operador_id || null,
+        cancelada_operador_id: v.cancelada_operador_id || v.cancelada_por_operador_id || null,
         caixa_id: v.caixa_id || null,
         comanda_id: v.comanda_id || null,
         agenda_id: v.agenda_id || null,
@@ -620,6 +624,8 @@ vendasData = vendas.map(v => {
     pagamentos_balcao: v.pagamentos_balcao,
     origem: v.origem || "pdv",
     origem_id: v.origem_id || null,
+    operador_id: v.operador_id || null,
+    cancelada_operador_id: v.cancelada_operador_id || v.cancelada_por_operador_id || null,
     caixa_id: v.caixa_id || null,
     comanda_id: v.comanda_id || null,
     agenda_id: v.agenda_id || null,
@@ -945,7 +951,7 @@ function verDetalhe(id) {
     <div class="vendas-comanda-pagamentos">${pagamentos.map((item, index) => `
       <div class="vendas-comanda-pagamento">
         <strong>${index + 1}. ${item.comanda_evento === 'fechamento' ? 'Fechamento' : 'Parcial'} · ${fmt(Number(item.total || 0))}</strong>
-        <small>${escaparHTMLVendas(new Date(item.data).toLocaleString('pt-BR'))} · ${escaparHTMLVendas(labelPagto[normalizarPagamento(item.forma_pagamento)] || item.forma_pagamento || 'Outro')}${item.comanda_pagador ? ' · ' + escaparHTMLVendas(item.comanda_pagador) : ''}${vendaCanceladaVendas(item) ? ' · Estornado' : ''}</small>
+        <small>${escaparHTMLVendas(new Date(/T[\d:.]+$/.test(item.data || '') ? item.data + 'Z' : item.data).toLocaleString('pt-BR'))} · ${escaparHTMLVendas(labelPagto[normalizarPagamento(item.forma_pagamento)] || item.forma_pagamento || 'Outro')}${item.comanda_pagador ? ' · ' + escaparHTMLVendas(item.comanda_pagador) : ''}${vendaCanceladaVendas(item) ? ' · Estornado' : ''}</small>
       </div>`).join('')}</div>` : venda.comanda_evento ? `<div class="detalhe-row"><strong>Recebimento parcial — comanda aberta no momento do pagamento</strong></div>
     <div class="detalhe-row"><span>Consumo no momento</span><span>${fmt(venda.comanda_total_consumido)}</span></div>
     <div class="detalhe-row"><span>Recebido anteriormente</span><span>${fmt(venda.comanda_total_recebido_antes)}</span></div>
@@ -957,11 +963,16 @@ function verDetalhe(id) {
       <div class="detalhe-cancelamento">
         <strong>Venda cancelada</strong>
         <span>${escaparHTMLVendas(venda.motivo_cancelamento || "Motivo não informado")}</span>
+        <span>Estornada por ${escaparHTMLVendas(crvNomeOperador(venda.cancelada_operador_id))}</span>
       </div>
     ` : ""}
     <div class="detalhe-row">
       <span>Horário</span>
       <span style="font-family:'Courier New',monospace;">${venda.hora}</span>
+    </div>
+    <div class="detalhe-row">
+      <span>Registrada por</span>
+      <span>${escaparHTMLVendas(crvNomeOperador(venda.operador_id))}</span>
     </div>
 
 ${vendaTemJogoVendas(venda) || vendaEhComandaVendas(venda) ? `

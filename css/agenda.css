@@ -3295,3 +3295,57 @@ body.light .agenda-alteracao-info {
     padding-inline: 12px;
   }
 }
+
+/* ===== VALORES POR DURAÇÃO COM TÍTULO EM CADA CAMPO ===== */
+.agenda-valor-inline-item { align-items: end !important; }
+.agenda-valor-campo { display: grid; gap: 5px; min-width: 0; }
+.agenda-valor-campo > span { font-size: .72rem; font-weight: 700; color: var(--text-secondary); }
+.agenda-valor-campo .input { width: 100%; }
+.agenda-aviso-quinta {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(212,168,67,.55);
+  border-radius: var(--radius-md);
+  background: rgba(212,168,67,.10);
+  color: var(--text-primary);
+  font-size: .8rem;
+}
+.agenda-aviso-quinta[hidden] { display: none; }
+@media (max-width: 768px) {
+  .agenda-valor-campo { grid-column: 1 / -1; }
+}
+
+/* A lista rola em vez de espremer os cartões e sobrepor o texto. */
+.agenda-coluna-body > .agenda-card { flex-shrink: 0; }
+
+.btn-receber-quinta-semana {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(212,168,67,.48);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.btn-receber-quinta-semana svg { width: 16px; height: 16px; }
+
+/* Em telas comuns a coluna é estreita: situação e botões cabem sem cortar. */
+@media (min-width: 769px) and (max-width: 1800px) {
+  #agendaFinalizados .agenda-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "horario status"
+      "local actions"
+      "nome actions"
+      "cobranca cobranca"
+      "valores valores";
+    column-gap: 10px;
+    padding: 14px;
+  }
+  #agendaFinalizados .agenda-card-cobranca-info { grid-area: cobranca; }
+  #agendaFinalizados .agenda-card-status { justify-self: end; }
+  #agendaFinalizados .agenda-card-actions { justify-self: end; }
+  #agendaFinalizados .agenda-card-footer { flex-direction: row; justify-content: space-between; margin-top: 8px; }
+}

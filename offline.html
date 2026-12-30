@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#080808" />
+  <title>CRV PDV — Sem conexão</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <script src="js/core/boot.js"></script>
+  <style>
+    :root { color-scheme: dark; --fundo: #000; --card: #111; --borda: #2A2A2A; --texto: #fff; --marca: #D4A843; --sobre-marca: #000; }
+    [data-theme="light"] { color-scheme: light; --fundo: #F0F2F5; --card: #fff; --borda: #D8DCE8; --texto: #000; --marca: #003887; --sobre-marca: #fff; }
+    * { box-sizing: border-box; margin: 0; }
+    body { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: var(--fundo); color: var(--texto); font: 400 1rem/1.55 Inter, system-ui, sans-serif; }
+    main { width: min(440px, 100%); padding: 32px 24px; border: 1px solid var(--borda); border-radius: 20px; background: var(--card); text-align: center; }
+    img { width: 72px; height: 72px; margin-bottom: 16px; }
+    h1 { font-size: 1.4rem; line-height: 1.25; margin-bottom: 10px; }
+    .acoes { display: grid; gap: 10px; margin-top: 24px; }
+    a, button { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; border: 1px solid var(--borda); border-radius: 999px; background: transparent; color: var(--texto); font-family: inherit; font-size: 1rem; font-weight: 600; line-height: 1; text-decoration: none; cursor: pointer; }
+    a { border-color: var(--marca); background: var(--marca); color: var(--sobre-marca); }
+    :focus-visible { outline: 3px solid var(--marca); outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="assets/app/icone-192.png" alt="">
+    <h1>Esta tela precisa de internet</h1>
+    <p>Sem conexão, você pode continuar vendendo pelo Caixa. As vendas ficam salvas neste aparelho e são enviadas quando a internet voltar.</p>
+    <div class="acoes">
+      <a href="caixa.html">Ir para o Caixa</a>
+      <button type="button" id="tentar">Tentar de novo</button>
+    </div>
+  </main>
+  <script>
+    document.getElementById("tentar").addEventListener("click", () => location.reload());
+    window.addEventListener("online", () => location.reload());
+  </script>
+</body>
+</html>

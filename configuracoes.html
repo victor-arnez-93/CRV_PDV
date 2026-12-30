@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <script src="js/core/boot.js"></script>
   <title>CRV PDV — Configurações</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
@@ -11,6 +11,17 @@
 
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <!-- Aplicativo instalável e ajustes de celular (manter por último) -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#080808">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CRV PDV">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png">
+  <link rel="stylesheet" href="css/mobile.css">
+  <script src="js/core/pwa.js" defer></script>
+  <script src="js/core/sw-register.js" defer></script>
 </head>
 <body>
 
@@ -139,7 +150,7 @@
   </div>
 
 <div class="page-header-actions">
-  <button class="btn-secondary" id="btnEditarConfiguracoes" type="button" style="display:none;">
+  <button class="btn-secondary" id="btnEditarConfiguracoes" data-crv-especial="configurar_empresa" type="button" style="display:none;">
     <i class="fa-solid fa-pen"></i>
     <span>Editar dados</span>
   </button>
@@ -158,7 +169,7 @@
     Aparência
   </button>
 
-  <button class="config-tab" id="tabOperadores" type="button">
+  <button class="config-tab" id="tabOperadores" data-crv-especial="configurar_empresa" type="button">
     <i class="fa-solid fa-users-gear"></i>
     Operadores
   </button>
@@ -456,6 +467,31 @@
                 Nenhum operador carregado ainda.
               </div>
             </div>
+          </div>
+
+          <div class="card config-card config-card-wide">
+            <div class="operadores-header">
+              <div>
+                <h2>Histórico de ações</h2>
+                <p class="config-muted">
+                  Veja quem abriu e fechou o caixa, estornou, mexeu em comandas, cadastros e acessos.
+                </p>
+              </div>
+
+              <label class="historico-filtro">
+                <span class="input-label">Mostrar ações de</span>
+                <select class="input" id="historicoOperador">
+                  <option value="">Todos</option>
+                  <option value="principal">Conta principal</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="historico-lista" id="listaHistoricoAcoes" aria-live="polite"></div>
+
+            <button class="btn-secondary historico-mais" id="btnHistoricoMais" type="button" hidden>
+              <span>Mostrar mais</span>
+            </button>
           </div>
 
         </section>

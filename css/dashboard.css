@@ -22,9 +22,9 @@
 
 .dash-operacional-mini {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 270px));
-  gap: 14px;
-  margin: -4px 0 24px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 0 16px;
 }
 
 .dash-op-mini-card {
@@ -110,6 +110,16 @@
 .dash-op-icon.jogo {
   background: rgba(84, 205, 22, .14);
   color: #3a9b12;
+}
+
+.dash-op-icon.vendas {
+  background: rgba(14, 140, 150, .14);
+  color: #0b7580;
+}
+
+[data-theme="dark"] .dash-op-icon.vendas {
+  background: rgba(45, 200, 210, .14);
+  color: #3cc8d2;
 }
 
 [data-theme="dark"] .dash-op-icon.produto {
@@ -386,6 +396,8 @@ html.crv-agenda-ativa .dash-only-agenda {
 ====================================================== */
 
 @media (max-width: 1100px) {
+  .dash-operacional-mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
   .dash-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
@@ -521,7 +533,7 @@ html.crv-agenda-ativa .dash-only-agenda {
 
   .dash-operacional-mini {
     width: 100%;
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     margin: 0 0 12px;
   }
@@ -531,8 +543,8 @@ html.crv-agenda-ativa .dash-only-agenda {
     max-width: 100%;
     min-width: 0;
     min-height: 64px;
-    padding: 10px 12px;
-    gap: 12px;
+    padding: 10px;
+    gap: 10px;
     overflow: hidden;
   }
 
@@ -892,3 +904,26 @@ html.crv-agenda-ativa .dash-only-agenda {
 .dash-periodo-controles > label { font-weight: 700; }
 .dash-periodo .input { width: auto; max-width: 100%; padding: 7px 10px; }
 #dashPeriodoStatus { font-size: .83rem; color: var(--text-secondary); }
+
+/* ===== LOGO DA EMPRESA AO LADO DA SAUDAÇÃO ===== */
+.empresa-logo-saudacao { display: none; }
+.dash-greeting.com-logo-empresa > div:first-child {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 18px;
+}
+.com-logo-empresa .empresa-logo-saudacao {
+  display: block;
+  grid-row: 1 / 3;
+  width: auto;
+  height: auto;
+  max-width: 150px;
+  max-height: 64px;
+  margin: 0;
+  border-radius: 8px;
+}
+@media (max-width: 560px) {
+  .dash-greeting.com-logo-empresa > div:first-child { column-gap: 12px; }
+  .com-logo-empresa .empresa-logo-saudacao { max-width: 84px; max-height: 52px; }
+}

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <script src="js/core/boot.js"></script>
   <title>CRV PDV — Dashboard</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
@@ -11,6 +11,17 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <!-- Aplicativo instalável e ajustes de celular (manter por último) -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#080808">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CRV PDV">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png">
+  <link rel="stylesheet" href="css/mobile.css">
+  <script src="js/core/pwa.js" defer></script>
+  <script src="js/core/sw-register.js" defer></script>
 </head>
 <body>
 
@@ -171,6 +182,61 @@
         </a>
       </div>
 
+<!-- AÇÕES OPERACIONAIS -->
+<div class="dash-operacional-mini">
+
+  <a href="produtos.html" data-crv-modulo="produtos" class="card dash-op-mini-card dash-op-produto">
+    <div class="dash-op-icon produto">
+      <i class="fa-solid fa-box-open"></i>
+    </div>
+
+    <div>
+      <strong>Atenção ao estoque</strong>
+      <span id="dashEstoqueResumo">Estoque em dia</span>
+    </div>
+  </a>
+
+  <a href="configuracoes.html?aba=operadores" data-crv-modulo="configuracoes" class="card dash-op-mini-card dash-op-operador">
+    <div class="dash-op-icon operador">
+      <i class="fa-solid fa-user-gear"></i>
+      <span class="dash-op-plus">
+        <i class="fa-solid fa-plus"></i>
+      </span>
+    </div>
+
+    <div>
+      <strong>Novo operador</strong>
+      <span>Gerenciar acessos do sistema</span>
+    </div>
+  </a>
+
+  <a href="agenda.html" data-crv-modulo="agenda" class="card dash-op-mini-card dash-op-jogo dash-only-agenda">
+    <div class="dash-op-icon jogo">
+      <i class="fa-solid fa-futbol"></i>
+      <span class="dash-op-plus">
+        <i class="fa-solid fa-plus"></i>
+      </span>
+    </div>
+
+    <div>
+      <strong>Novo jogo</strong>
+      <span><b id="dashJogosHoje">0</b> jogos agendados hoje</span>
+    </div>
+  </a>
+
+  <a href="vendas.html" data-crv-modulo="vendas" class="card dash-op-mini-card dash-op-vendas">
+    <div class="dash-op-icon vendas">
+      <i class="fa-solid fa-receipt"></i>
+    </div>
+
+    <div>
+      <strong>Vendas</strong>
+      <span>Consultar vendas realizadas</span>
+    </div>
+  </a>
+
+</div>
+
       <form class="card dash-periodo" id="dashFiltroPeriodo">
         <div class="dash-periodo-controles">
           <label for="dashPeriodo">Período</label>
@@ -232,50 +298,6 @@
         </div>
 
       </div>
-
-<!-- AÇÕES OPERACIONAIS -->
-<div class="dash-operacional-mini">
-
-  <a href="produtos.html" class="card dash-op-mini-card dash-op-produto">
-    <div class="dash-op-icon produto">
-      <i class="fa-solid fa-box-open"></i>
-    </div>
-
-    <div>
-      <strong>Atenção ao estoque</strong>
-      <span id="dashEstoqueResumo">Estoque em dia</span>
-    </div>
-  </a>
-
-  <a href="configuracoes.html?aba=operadores" class="card dash-op-mini-card dash-op-operador">
-    <div class="dash-op-icon operador">
-      <i class="fa-solid fa-user-gear"></i>
-      <span class="dash-op-plus">
-        <i class="fa-solid fa-plus"></i>
-      </span>
-    </div>
-
-    <div>
-      <strong>Novo operador</strong>
-      <span>Gerenciar acessos do sistema</span>
-    </div>
-  </a>
-
-  <a href="agenda.html" class="card dash-op-mini-card dash-op-jogo dash-only-agenda">
-    <div class="dash-op-icon jogo">
-      <i class="fa-solid fa-futbol"></i>
-      <span class="dash-op-plus">
-        <i class="fa-solid fa-plus"></i>
-      </span>
-    </div>
-
-    <div>
-      <strong>Novo jogo</strong>
-      <span><b id="dashJogosHoje">0</b> jogos agendados hoje</span>
-    </div>
-  </a>
-
-</div>
 
       <!-- GRÁFICO + PAGAMENTOS -->
       <div class="dash-middle">

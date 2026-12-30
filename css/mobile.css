@@ -1,0 +1,498 @@
+/* ======================================================
+   CRV PDV — CELULAR, TABLET E APLICATIVO INSTALADO
+   Carregado por último em todas as páginas. Reúne só ajustes
+   de tela pequena/toque; o desktop continua nos outros CSS.
+====================================================== */
+
+/* ===== APLICATIVO INSTALADO ===== */
+.crv-instalar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 24px);
+  min-height: 44px;
+  margin: 0 12px 12px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font: 500 .9rem/1.2 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.crv-instalar[hidden] { display: none; }
+.crv-instalar svg { width: 18px; height: 18px; flex: 0 0 18px; color: var(--text-accent); }
+.crv-instalar:hover { border-color: var(--text-accent); }
+.crv-instalar:focus-visible { outline: 2px solid var(--text-accent); outline-offset: 2px; }
+#loginForm ~ .crv-instalar {
+  width: 100%;
+  margin: 14px 0 0;
+  justify-content: center;
+  border-color: #ffffff38;
+  background: transparent;
+  color: #fff;
+}
+#loginForm ~ .crv-instalar svg { color: inherit; }
+
+.crv-instalar-dialogo {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 26px 22px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  text-align: center;
+}
+.crv-instalar-dialogo::backdrop { background: #0009; }
+.crv-instalar-dialogo img { margin: 0 auto 12px; }
+.crv-instalar-dialogo h2 { font-size: 1.35rem; }
+.crv-instalar-dialogo ol { margin: 16px 0 22px; padding-left: 22px; text-align: left; line-height: 1.5; }
+.crv-instalar-dialogo li + li { margin-top: 10px; }
+
+.crv-barra-carrinho { display: none; }
+
+/* Sem mouse, a dica fica presa sobre o conteúdo depois do toque. */
+@media (hover: none) {
+  .crv-tooltip-texto,
+  .crv-assistente-tooltip { display: none !important; }
+}
+
+/* Recorte da câmera e barra de gestos */
+@media (max-width: 768px), (max-height: 480px) {
+  .topbar {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .main-content {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+}
+
+@media (max-width: 768px) {
+  /* ===== BASE ===== */
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+
+  /* Abaixo de 16px o iPhone aplica zoom ao tocar no campo. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  select,
+  textarea { font-size: 16px !important; }
+
+  select.input { min-height: 46px; padding-block: 0; line-height: 1.3; text-overflow: ellipsis; }
+
+  .main-content { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+  /* ===== MENU E CABEÇALHO ===== */
+  .sidebar {
+    width: min(280px, 86vw);
+    height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+    overscroll-behavior: contain;
+  }
+  .sidebar-toggle { display: none !important; }
+  .nav-section-toggle { min-height: 44px; }
+  .sidebar .nav-item { min-height: 44px; }
+  .topbar-title { max-width: none; letter-spacing: 0; }
+  .topbar-weather { min-width: 0; padding-inline: 8px; gap: 4px; }
+
+  /* Aviso de conexão abaixo do cabeçalho: no rodapé ele cobria os botões das janelas,
+     e acima das janelas cobriria o título. */
+  .crv-network-badge {
+    top: calc(64px + env(safe-area-inset-top));
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    z-index: 95;
+    transform: translateX(-50%);
+    padding: 5px 10px;
+    background-color: var(--bg-card) !important;
+    font-size: .6rem;
+    white-space: nowrap;
+  }
+  .crv-network-badge.is-dismissed { transform: translate(-50%, -8px); }
+
+  /* ===== BUSCA E FILTROS ===== */
+  :is(.filtro-search-wrap, .comandas-search-wrap) > svg {
+    position: absolute;
+    top: 50%;
+    left: 13px;
+    z-index: 1;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+  :is(.filtro-search-wrap, .comandas-search-wrap) > input.input { padding-left: 38px; }
+
+  .filtros-right,
+  #navDataVendas,
+  #filtroOrigemArena {
+    display: flex !important;
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    gap: 8px !important;
+    width: 100%;
+    margin-left: 0 !important;
+  }
+  :is(.filtros-right, #navDataVendas, #filtroOrigemArena, .produtos-visualizacao) .filtro-btn {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    min-height: 42px;
+    margin: 0;
+    padding-inline: 14px;
+  }
+  #dataSelecionadaVendas { flex: 1 0 100%; margin-left: 0 !important; }
+
+  .produtos-filtros-extra {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+  .fornecedores-page .produtos-filtros-extra { grid-template-columns: minmax(0, 1fr); }
+  .produtos-filtros-extra .filtro-select,
+  .fornecedores-page .produtos-filtros-extra .filtro-select {
+    width: 100%;
+    max-width: none;
+    height: 44px;
+    padding-inline: 14px 8px;
+  }
+  .produtos-visualizacao { grid-column: 1 / -1; display: flex; gap: 8px; }
+  .produtos-visualizacao .filtro-btn { flex: 1 1 0; }
+
+  .catalogo-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .catalogo-tab {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 6px;
+    padding: 8px 4px;
+    text-align: center;
+  }
+  .catalogo-tab strong { margin-left: 0; }
+
+  .agenda-date-actions {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 6px;
+  }
+  .agenda-date-actions .agenda-date-btn {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    padding-inline: 10px;
+  }
+
+  .agenda-gerenciar-toolbar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 8px;
+  }
+  .agenda-gerenciar-toolbar :is(.input, select) { grid-column: 1 / -1; width: 100%; }
+  .agenda-gerenciar-toolbar .agenda-date-btn {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding-inline: 10px;
+  }
+
+  /* ===== CARTÕES DE RESUMO: DOIS POR LINHA ===== */
+  .vendas-resumo,
+  .comandas-cards,
+  .agenda-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+  .vendas-resumo .resumo-card,
+  .comandas-cards .comandas-card,
+  .agenda-stats .agenda-stat-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 12px;
+  }
+  :is(.vendas-resumo .card-value, .comandas-card-value, .agenda-stat-card strong) {
+    font-size: 1.15rem;
+    text-align: left;
+  }
+  :is(.comandas-card-sub, .agenda-stat-card small) { white-space: normal; }
+
+  .comandas-header-actions { flex-flow: row wrap; }
+  .comandas-header-actions > :is(#btnGerarLote, #btnNovaComanda) {
+    flex: 1 1 140px;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+    padding-inline: 12px;
+  }
+
+  /* ===== TABELAS VIRAM CARTÕES ===== */
+  .vendas-table:not(.compras-precos-table),
+  .comandas-table { display: block; width: 100%; min-width: 0 !important; }
+
+  .vendas-table:not(.compras-precos-table) thead,
+  .comandas-table thead { display: none; }
+
+  .vendas-table:not(.compras-precos-table) tbody,
+  .comandas-table tbody { display: block; }
+
+  .vendas-scroll-area,
+  .comandas-table-wrap { max-height: none; }
+
+  :is(#vendasTableBody, #comprasTableBody, #tbodyComandas) tr {
+    display: grid;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  :is(#vendasTableBody, #comprasTableBody, #tbodyComandas) tr:last-child { border-bottom: 0; }
+  :is(#vendasTableBody, #comprasTableBody, #tbodyComandas) td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    font-size: .82rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :is(#vendasTableBody, #comprasTableBody, #tbodyComandas) tr > td[colspan] {
+    grid-column: 1 / -1;
+    padding: 28px 12px !important;
+    text-align: center;
+  }
+
+  /* Vendas: nº, horário e total em cima; item; pagamento e olho embaixo */
+  #vendasTableBody tr { grid-template-columns: auto minmax(0, 1fr) auto; }
+  #vendasTableBody td:nth-child(3) { grid-row: 2; grid-column: 1 / -1; }
+  #vendasTableBody td:nth-child(4) { grid-row: 3; grid-column: 1 / 3; }
+  #vendasTableBody td:nth-child(5) { display: none; }
+  #vendasTableBody td:nth-child(6) { grid-row: 1; grid-column: 3; }
+  #vendasTableBody td:nth-child(7) { grid-row: 3; grid-column: 3; justify-self: end; }
+  .venda-itens { max-width: none; }
+  .venda-item-nome { font-size: .9rem; white-space: normal; }
+
+  /* Compras */
+  #comprasTableBody tr { grid-template-columns: auto minmax(0, 1fr) auto; }
+  #comprasTableBody td:nth-child(3),
+  #comprasTableBody td:nth-child(4) { grid-column: 1 / -1; }
+  #comprasTableBody td:nth-child(5) { display: block; grid-row: 4; grid-column: 1; }
+  #comprasTableBody td:nth-child(5)::before { content: "Qtd. "; }
+  #comprasTableBody td:nth-child(6) { grid-row: 4; grid-column: 2; }
+  #comprasTableBody td:nth-child(6)::before { content: "Custo "; }
+  #comprasTableBody td:nth-child(7) { grid-row: 1; grid-column: 3; }
+  #comprasTableBody td:nth-child(8) { grid-row: 4; grid-column: 3; }
+
+  /* Comandas */
+  #tbodyComandas tr { grid-template-columns: auto minmax(0, 1fr) auto; }
+  #tbodyComandas td:nth-child(1) { font-size: 1.05rem; }
+  #tbodyComandas td:nth-child(4) { grid-row: 1; grid-column: 3; font-size: 1rem; }
+  #tbodyComandas td:nth-child(2) { grid-row: 2; grid-column: 1 / -1; font-size: .9rem; }
+  #tbodyComandas td:nth-child(5),
+  #tbodyComandas td:nth-child(6) { grid-column: 1 / -1; font-size: .76rem; }
+  #tbodyComandas td:nth-child(5)::before { content: "Abertura: "; }
+  #tbodyComandas td:nth-child(6)::before { content: "Fechamento: "; }
+  #tbodyComandas td:nth-child(7) { grid-column: 1 / -1; }
+  #tbodyComandas small { white-space: normal; }
+  .comanda-actions-table { justify-content: flex-start; gap: 8px; }
+
+  .btn-ver,
+  .comanda-action-btn,
+  .cliente-btn {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+  }
+
+  /* ===== CLIENTES ===== */
+  .cliente-card { flex-wrap: wrap; }
+  .cliente-info { flex: 1 1 0; }
+  .cliente-actions {
+    flex: 1 0 100%;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-self: auto;
+  }
+
+  /* ===== RELATÓRIOS ===== */
+  .page-header > div { max-width: 100%; }
+  .main-content .btn-ghost { justify-content: center; }
+
+  /* ===== JANELAS ===== */
+  .modal-footer .btn-primary,
+  .modal-footer .btn-secondary,
+  .modal-footer .btn-ghost,
+  .modal-footer .btn-danger { min-height: 46px; }
+  .modal-footer { padding-bottom: env(safe-area-inset-bottom); }
+
+  :is(.modal-header, .user-modal-header) > :is(.btn-ghost, .modal-close) {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px !important;
+    min-width: 44px;
+    height: 44px !important;
+    min-height: 44px;
+    padding: 0 !important;
+  }
+  .modal-header { min-height: 64px; }
+  .modal-header > :last-child:is(.btn-ghost) { top: 8px; }
+  .crv-dica-campo > span { white-space: normal; animation: none; transform: none; }
+
+  .jogo-filtro-btn,
+  .modal-itens-tipos button,
+  .filtros-comandas-caixa button { box-sizing: border-box; display: inline-flex; align-items: center; }
+  .jogo-filtro-btn,
+  .modal-itens-tipos button,
+  .filtros-comandas-caixa button,
+  .modal :is(.btn-ghost, .btn-secondary, .btn-primary, .btn-danger),
+  .balcao-ferramentas .btn-ghost,
+  .balcao-dividir,
+  .main-content .btn-ghost { min-height: 42px; }
+
+  /* ===== CAIXA ===== */
+  body:not(.caixa-modo-balcao) .caixa-infobar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body:not(.caixa-modo-balcao) .caixa-info-item { padding: 11px 12px; border-bottom: 1px solid var(--border); }
+  body:not(.caixa-modo-balcao) .caixa-infobar-actions { grid-column: 1 / -1; max-width: none; }
+  .caixa-infobar-actions .caixa-view-toggle span { white-space: normal; line-height: 1.15; }
+
+  .caixa-preferencia-inicio { min-height: 44px; }
+  .pdv-quick-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+
+  .payment-methods { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .payment-methods .pay-btn {
+    box-sizing: border-box;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    height: auto;
+    min-height: 58px;
+    padding: 8px 4px;
+  }
+  .cartao-subopcoes { grid-template-columns: minmax(0, 1fr); }
+  .cart-discount { flex-direction: row; align-items: center; justify-content: space-between; }
+  #inputDesconto { width: 130px !important; min-height: 44px; }
+  #btnLimparCarrinho { min-height: 44px; }
+
+  .jogo-caixa-status { align-self: flex-start; flex: 0 0 auto; width: auto; height: auto; }
+
+  .crv-barra-carrinho:not([hidden]) {
+    position: fixed;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 54px;
+    padding: 0 20px;
+    border: 1px solid var(--crv-golden);
+    border-radius: var(--radius-pill);
+    background: #003887;
+    color: #fff;
+    box-shadow: 0 8px 24px #0008;
+    font: 600 .95rem/1.2 var(--font-body);
+    cursor: pointer;
+  }
+  .crv-barra-carrinho strong { font: 700 1.2rem/1 var(--font-display); white-space: nowrap; }
+  .crv-barra-carrinho:focus-visible { outline: 3px solid var(--crv-golden); outline-offset: 2px; }
+  #caixaCarrinho,
+  #caixaItensBalcao { scroll-margin-top: 72px; }
+}
+
+@media (max-width: 480px) {
+  .lista-jogos-caixa,
+  .jogos-caixa-lista { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 340px) {
+  .topbar-weather { display: none; }
+}
+
+/* Tablet em pé: o menu fixo ocupa parte da largura */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .topbar { padding-inline: 16px; gap: 10px; }
+  .topbar-title { white-space: nowrap; }
+  .topbar-datetime { display: none; }
+  .caixa-status { white-space: nowrap; }
+  .main-content { padding-inline: 18px; }
+  .relatorio-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vendas-table :is(th, td),
+  .comandas-table :is(th, td) { padding-inline: 8px; }
+  :is(.filtro-search-wrap, .comandas-search-wrap) > svg {
+    position: absolute;
+    top: 50%;
+    left: 13px;
+    z-index: 1;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+}
+
+/* Celular deitado: menos altura, janelas ocupam a tela toda */
+@media (max-height: 480px) and (orientation: landscape) {
+  .modal-overlay { padding-block: 6px; }
+  .modal { max-height: calc(100dvh - 12px); }
+  .sidebar-logo-img { max-height: 56px; }
+  .modal .modal-footer {
+    display: flex;
+    flex-flow: row-reverse nowrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 4px;
+    padding-block: 6px;
+  }
+  .modal .modal-footer > :is(button, a) { flex: 1 1 0; width: auto; min-width: 0; margin: 0; }
+  .modal .modal-header { min-height: 52px; padding-block: 4px; margin-bottom: 4px; }
+}
+
+/* ===== AVISO DE VERSÃO NOVA (todas as larguras) ===== */
+.crv-versao-nova {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 9000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 12px 16px;
+  transform: translateX(-50%);
+  border: 1px solid #c9a23f;
+  border-radius: 14px;
+  background: #141414;
+  color: #fff;
+  font: 500 14px/1.4 Inter, sans-serif;
+}
+
+.crv-versao-nova button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #c9a23f;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.crv-versao-nova span + button {
+  background: #c9a23f;
+  color: #141414;
+}

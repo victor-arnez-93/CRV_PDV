@@ -30,3 +30,5 @@
   }
 }
 .crv-estorno-dialog button:disabled { opacity: .6; cursor: wait; }
+.crv-estorno-dialog [hidden] { display: none; }
+#estornoAlvoCampo select { margin-top: 6px; width: 100%; }

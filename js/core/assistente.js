@@ -3,7 +3,7 @@
 
   // Preencha com a URL HTTPS do Web Service criado para o Assistente CRV PDV.
   const webService = "https://assistente-crv-pdv.onrender.com";
-  const version = "4";
+  const version = "5";
   const awakeImage = "assets/pdv_assistente.png";
   const restingImage = "assets/pdv_assistente_repouso.png";
   const supportUrl = "https://wa.me/5515997021387";
@@ -11,6 +11,21 @@
     dashboard: "Dashboard", caixa: "Caixa / PDV", agenda: "Agenda", comandas: "Comandas",
     produtos: "Produtos", fornecedores: "Fornecedores", clientes: "Clientes", compras: "Compras", vendas: "Vendas",
     relatorios: "Relatórios", configuracoes: "Configurações"
+  };
+
+  // Perguntas prontas de cada tela. São as mesmas de "iniciais" em assistente-backend/conhecimento.mjs.
+  const starters = {
+    dashboard: ["Por onde começo a usar o sistema?", "Como o lucro bruto é calculado?", "Como tiro um relatório?"],
+    caixa: ["Como faço uma venda?", "Como divido o pagamento em duas formas?", "Como fecho o caixa?"],
+    comandas: ["Como cadastro comandas?", "Como abro uma comanda para um cliente?", "Como libero uma comanda para usar de novo?"],
+    agenda: ["Como marco um horário na quadra?", "Como cadastro um mensalista?", "Como recebo o pagamento de um jogo?"],
+    produtos: ["Como cadastro um produto?", "Já tenho o produto na geladeira, como cadastro sem lançar compra?", "Chegou mercadoria de um produto que já existe, como lanço?"],
+    fornecedores: ["Como cadastro um fornecedor?", "Chegou mercadoria de um produto que já existe, como lanço?", "Onde vejo o que comprei e quanto custou?"],
+    clientes: ["Como cadastro um cliente?", "Como mando uma promoção pelo WhatsApp?", "Como edito ou removo um cliente?"],
+    compras: ["Chegou mercadoria de um produto que já existe, como lanço?", "Onde vejo o que comprei e quanto custou?", "A compra desconta do caixa?"],
+    vendas: ["Onde vejo as vendas de outro dia?", "Como estorno ou cancelo uma venda?", "Por que os números das telas não batem?"],
+    relatorios: ["Como tiro um relatório?", "Como vejo os produtos mais vendidos?", "Onde vejo os caixas já fechados?"],
+    configuracoes: ["Como cadastro um funcionário?", "Qual a diferença entre os perfis?", "Como coloco minha logo?"]
   };
 
   const page = location.pathname.split("/").pop().replace(/\.html$/i, "");
@@ -23,6 +38,8 @@
   stylesheet.rel = "stylesheet";
   stylesheet.href = "css/assistente.css?v=" + version;
   stylesheet.addEventListener("load", mount, { once: true });
+  // Fonte externa bloqueada também dispara "error", mesmo com o CSS do assistente carregado.
+  stylesheet.addEventListener("error", () => { if (stylesheet.sheet) mount(); }, { once: true });
   document.head.append(stylesheet);
 
   function mount() {
@@ -56,7 +73,7 @@
       '<p id="crvAssistenteLimparTitulo">Limpar esta conversa?</p>',
       '<div><button type="button" data-clear-back>Voltar</button><button type="button" data-clear-confirm>Limpar conversa</button></div>',
       '</div>',
-      '<div class="crv-assistente-messages" role="log" aria-live="polite" aria-label="Conversa"></div>',
+      '<div class="crv-assistente-messages" role="log" aria-live="polite" aria-label="Conversa"><div class="crv-assistente-sugestoes" role="group" aria-label="Perguntas sugeridas" hidden></div></div>',
       '<section class="crv-assistente-review" aria-labelledby="crvAssistenteSupportLabel" hidden>',
       '<label id="crvAssistenteSupportLabel" for="crvAssistenteResumo" tabindex="-1">Revise a mensagem para o suporte</label>',
       '<p class="crv-assistente-review-hint" id="crvAssistenteSupportHint">A tela já foi preenchida. Se precisar, altere o nome e troque os exemplos entre colchetes pelo que aconteceu no seu caso.</p>',
@@ -82,6 +99,7 @@
     const launcher = root.querySelector(".crv-assistente-launcher");
     const dialog = root.querySelector("dialog");
     const log = root.querySelector(".crv-assistente-messages");
+    const suggestionBox = root.querySelector(".crv-assistente-sugestoes");
     const searchToggle = root.querySelector("[data-search-toggle]");
     const searchPanel = root.querySelector(".crv-assistente-search");
     const searchInput = searchPanel.querySelector("input");
@@ -100,7 +118,10 @@
     const send = form.querySelector("button");
     const retry = root.querySelector("[data-retry]");
     const support = root.querySelector("[data-support]");
-    const headerActions = page === "caixa" ? document.querySelector(".topbar-actions") : null;
+    // No cabeçalho o robô não cobre botões das telas. No celular, só o Caixa tem espaço para ele ali.
+    const headerActions = page === "caixa" || window.matchMedia("(min-width: 769px)").matches
+      ? document.querySelector(".topbar-actions")
+      : null;
     const existingModal = () => document.querySelector("dialog[open]");
 
     document.body.append(root);
@@ -111,6 +132,7 @@
 
     let history = [];
     let transcript = [];
+    let suggestions = [];
     let matches = [];
     let matchIndex = -1;
     let storageKey = "";
@@ -127,12 +149,12 @@
     const courtesyReplies = [
       [/^(bom dia|boa tarde|boa noite)(?: (?:robo|assistente))?(?: tudo (?:bem|certo))?$/, phrase => {
         const greeting = phrase.match(/^(bom dia|boa tarde|boa noite)/)[0];
-        return greeting[0].toUpperCase() + greeting.slice(1) + "! Em que posso ajudar no PDV?";
+        return greeting[0].toUpperCase() + greeting.slice(1) + "! Como posso te ajudar?";
       }],
-      [/^(?:(?:o+i+|ola+|opa|e ai|fala)(?: (?:robo|assistente|crv pdv))?(?: tudo (?:bem|certo))?|tudo (?:bem|certo))(?: por ai)?$/, () => "Oi! Tudo certo por aqui. Em que posso ajudar no PDV?"],
-      [/^(?:(?:muito |muitissimo )?obrigad[oa]|valeu(?: mesmo)?|agradeco|brigad[oa])(?: pela ajuda| assistente| robo)?$/, () => "De nada! Se precisar de mais alguma coisa no PDV, é só chamar."],
+      [/^(?:(?:o+i+|ola+|opa|e ai|fala)(?: (?:robo|assistente|crv pdv))?(?: tudo (?:bem|certo))?|tudo (?:bem|certo))(?: por ai)?$/, () => "Oi! Tudo certo por aqui, e por aí? Me conta no que posso te ajudar."],
+      [/^(?:(?:muito |muitissimo )?obrigad[oa]|valeu(?: mesmo)?|agradeco|brigad[oa])(?: pela ajuda| assistente| robo)?$/, () => "De nada! Precisando, é só chamar."],
       [/^(?:tchau|ate (?:logo|mais|amanha|depois))(?: assistente| robo)?$/, () => "Até mais! Se precisar, estou por aqui."],
-      [/^(?:quem (?:e|eh) (?:voce|vc)|(?:o )?que (?:voce|vc) (?:faz|pode fazer)|(?:como|em que) (?:voce|vc) pode me ajudar)$/, () => "Sou o Assistente CRV PDV. Posso orientar você no Caixa, na Agenda, em Comandas, Produtos, Fornecedores, Clientes, Compras e Relatórios. Diga o que você está tentando fazer."]
+      [/^(?:quem (?:e|eh) (?:voce|vc)|(?:o )?que (?:voce|vc) (?:faz|pode fazer)|(?:como|em que) (?:voce|vc) pode me ajudar)$/, () => "Sou o assistente virtual do CRV PDV, não uma pessoa. Conheço as telas do sistema e te mostro o caminho de cada tarefa. Não vejo os dados da sua empresa e não faço lançamentos por você. Se eu não souber algo, te passo para o suporte da CRV, que é gente de verdade."]
     ];
 
     function replyToCourtesy(text) {
@@ -205,7 +227,7 @@
       if (!storageKey) return;
       try {
         sessionStorage.setItem(storageKey, JSON.stringify({
-          transcript, history, lastQuestion, lastNotice,
+          transcript, history, suggestions, lastQuestion, lastNotice,
           unfinished: pending ? lastQuestion : failed
         }));
       } catch {
@@ -248,19 +270,40 @@
           item.append(document.createTextNode(part));
         }
       }
-      log.append(item);
+      log.insertBefore(item, suggestionBox);
+      return item;
     }
 
     function addMessage(kind, text) {
       const content = text.slice(0, 4000);
       transcript.push({ role: kind, content });
-      appendMessage(kind, content);
+      const item = appendMessage(kind, content);
       if (transcript.length > 100) {
         transcript.shift();
         log.firstElementChild?.remove();
       }
       if (!searchPanel.hidden && searchInput.value.trim()) renderSearch();
-      else log.scrollTop = log.scrollHeight;
+      else showFromStart(item);
+    }
+
+    // Resposta longa começa a ser lida pelo início, com a pergunta logo acima.
+    function showFromStart(item) {
+      const previous = item.previousElementSibling;
+      const first = item.dataset.role === "assistant" && previous?.dataset.role === "user" ? previous : item;
+      log.scrollTop = item.dataset.role === "user" ? log.scrollHeight
+        : log.scrollTop + first.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
+    }
+
+    function showSuggestions(items) {
+      suggestions = (Array.isArray(items) ? items : [])
+        .filter(item => typeof item === "string" && item.trim()).slice(0, 3).map(item => item.slice(0, 140));
+      suggestionBox.replaceChildren(...suggestions.map(text => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = text;
+        return button;
+      }));
+      suggestionBox.hidden = !suggestions.length;
     }
 
     function normalizeSearch(text) {
@@ -280,7 +323,7 @@
     function renderSearch(scroll = false) {
       const query = normalizeSearch(searchInput.value.trim());
       const current = matches[matchIndex];
-      matches = Array.from(log.children).filter(item => {
+      matches = Array.from(log.querySelectorAll(".crv-assistente-message")).filter(item => {
         const match = Boolean(query) && normalizeSearch(item.textContent).includes(query);
         item.classList.toggle("is-match", match);
         item.classList.remove("is-current");
@@ -330,6 +373,7 @@
       send.disabled = busy;
       retry.disabled = busy;
       support.disabled = busy;
+      for (const button of suggestionBox.children) button.disabled = busy;
     }
 
     function describeMode() {
@@ -404,6 +448,7 @@
       if (courtesy) {
         addMessage("user", question);
         addMessage("assistant", courtesy);
+        showSuggestions(suggestions.length ? suggestions : starters[page]);
         input.value = "";
         storeConversation();
         return;
@@ -416,6 +461,7 @@
       lastQuestion = question;
       lastNotice = "";
       if (!reuse) addMessage("user", question);
+      showSuggestions([]);
       input.value = "";
       storeConversation();
       setBusy(true);
@@ -462,6 +508,7 @@
         if (!answer) throw new Error("indisponivel");
         addMessage("assistant", answer);
         history = [...history, { role: "user", content: question }, { role: "assistant", content: answer.slice(0, 1500) }].slice(-6);
+        showSuggestions(dataReply.sugestoes);
         support.classList.toggle("is-recommended", dataReply.suporte === true);
         updateStatus();
       } catch (error) {
@@ -510,7 +557,8 @@
       showSearch(false);
       showClear(false);
       showReview(false);
-      log.replaceChildren();
+      log.replaceChildren(suggestionBox);
+      showSuggestions([]);
 
       const saved = restore ? getSavedConversation() : null;
       if (saved) {
@@ -523,20 +571,26 @@
         lastQuestion = savedText(saved.lastQuestion, 1500);
         lastNotice = savedText(saved.lastNotice, 700);
         failed = savedText(saved.unfinished, 1500) || null;
+        showSuggestions(saved.suggestions);
         for (const item of transcript) appendMessage(item.role, item.content);
         log.scrollTop = log.scrollHeight;
       }
       if (!transcript.length) {
         const openings = {
-          caixa: "Oi! Como posso ajudar no caixa hoje? Você pode perguntar coisas como “Como divido o pagamento?” ou me contar em que etapa ficou.",
-          clientes: "Oi! Quer cadastrar um cliente ou preparar uma campanha? Me diga o que você quer fazer aqui.",
-          comandas: "Oi! Você quer localizar uma comanda, lançar consumo ou receber um pagamento?",
-          fornecedores: "Oi! Posso te mostrar como pedir uma cotação, conferir o que você pagou numa compra ou cadastrar um fornecedor. Por onde vamos?",
-          compras: "Oi! Quer ver quanto comprou num período ou registrar uma reposição? Posso te mostrar como usar os filtros e abrir o detalhe da compra.",
-          produtos: "Oi! Em que posso ajudar no catálogo? Vale perguntar como cadastrar pelo código de barras, dar entrada no estoque ou conferir as compras de um produto.",
-          relatorios: "Oi! Qual informação você precisa conferir? Posso te indicar onde consultar vendas, recebimentos ou compras por fornecedor."
+          dashboard: "Oi! Sou o assistente do CRV PDV. Está começando agora ou quer entender algum número?",
+          caixa: "Oi! Como posso ajudar no caixa? Pode perguntar do seu jeito ou me contar em que etapa ficou.",
+          comandas: "Oi! Quer criar comandas, lançar consumo ou liberar uma para usar de novo?",
+          agenda: "Oi! Posso te ajudar a marcar horário, cuidar dos mensalistas ou receber um jogo.",
+          produtos: "Oi! Vai cadastrar algo novo, colocar o que já tem na prateleira ou lançar mercadoria que chegou?",
+          fornecedores: "Oi! Quer cadastrar um fornecedor ou conferir o que já comprou dele?",
+          clientes: "Oi! Quer cadastrar um cliente ou preparar uma campanha?",
+          compras: "Oi! Quer ver quanto comprou num período ou lançar uma reposição?",
+          vendas: "Oi! Procurando uma venda ou precisa estornar alguma?",
+          relatorios: "Oi! Qual informação você precisa? Eu te mostro onde ela fica.",
+          configuracoes: "Oi! Posso ajudar com operadores, permissões, dados da empresa ou aparência."
         };
-        addMessage("assistant", openings[page] || "Oi! Me conta o que você quer fazer no PDV ou o que apareceu na tela. Eu te mostro o próximo passo.");
+        addMessage("assistant", openings[page]);
+        showSuggestions(starters[page]);
       }
       retry.hidden = !failed;
       updateStatus(failed ? lastNotice || "Uma pergunta ficou sem resposta. Você pode tentar de novo." : "");
@@ -634,6 +688,14 @@
       const question = input.value.trim();
       ask(question, question === failed);
     });
+    suggestionBox.addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const keyboard = event.detail === 0;
+      ask(button.textContent).finally(() => {
+        if (keyboard && dialog.open) input.focus();
+      });
+    });
     retry.addEventListener("click", () => ask(failed, true));
     support.addEventListener("click", () => {
       const mode = { balcao: "Modo Balcão", comanda: "Comandas", venda: "Venda rápida", jogos: "Jogos" }[describeMode()];
@@ -641,7 +703,7 @@
         caixa: ["Abri Venda rápida e tentei ler o código do produto", "Ver o produto na lista da venda"],
         comandas: ["Abri a comanda e selecionei Pagamento parcial", "Registrar o valor sem encerrar a comanda"],
         compras: ["Abri Compras e filtrei pelo fornecedor", "Conferir o custo de uma reposição"],
-        fornecedores: ["Abri Cotações e selecionei um fornecedor", "Salvar a cotação de compra"],
+        fornecedores: ["Abri Novo fornecedor e preenchi o nome", "Salvar o cadastro do fornecedor"],
         clientes: ["Abri Campanhas WhatsApp e revisei a campanha", "Encontrar a opção Envio em massa"],
         relatorios: ["Selecionei Mensal e cliquei em Exportar PDF", "Baixar o PDF do período"]
       };

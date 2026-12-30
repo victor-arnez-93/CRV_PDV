@@ -53,7 +53,8 @@ function crvTempoSessaoTexto() {
 // ======================================================
 async function crvLogout() {
   try {
-    const { error } = await sb.auth.signOut();
+    // "local": sair aqui não derruba os outros aparelhos, que usam o mesmo login.
+    const { error } = await sb.auth.signOut({ scope: "local" });
 
     if (error) throw error;
 

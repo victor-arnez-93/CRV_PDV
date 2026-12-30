@@ -1,5 +1,7 @@
 const CACHE_PREFIX = "crv-pdv-caixa";
-const CACHE_NAME = `${CACHE_PREFIX}-v28-hierarquia`;
+const CACHE_NAME = `${CACHE_PREFIX}-v32-aplicativo`;
+
+// Ao publicar uma versão nova do sistema, aumente o número acima (v31, v32...).
 
 const APP_SHELL = [
   "./caixa.html",
@@ -12,9 +14,9 @@ const APP_SHELL = [
   "./assets/ico_dia.png",
   "./assets/ico_noite.png",
   "./assets/ico_nublado.png",
-  "./assets/ico_nublado_noite.webp",
+  "./assets/ico_nublado_noite.png",
   "./assets/ico_chuva.png",
-  "./assets/ico_tempestade.webp",
+  "./assets/ico_tempestade.png",
   "./css/caixa.css",
   "./assets/favicon.png",
   "./assets/logo1.png",
@@ -38,12 +40,26 @@ const APP_SHELL = [
   "./js/core/offline-context.js",
   "./js/core/offline-db.js",
   "./js/core/sync.js",
+  "./js/core/caixa-offline.js",
   "./js/core/network.js",
   "./js/core/sw-register.js",
+  "./js/core/pwa.js",
+  "./js/core/carrinho-mobile.js",
+  "./css/mobile.css",
+  "./manifest.json",
+  "./offline.html",
+  "./assets/app/icone-192.png",
   "https://unpkg.com/lucide@latest",
   "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
 ];
+
+// Fontes e ícones de texto: guardados quando usados, para o Caixa manter a aparência sem internet.
+const HOSTS_DE_FONTES = new Set([
+  "fonts.googleapis.com",
+  "fonts.gstatic.com",
+  "cdnjs.cloudflare.com"
+]);
 
 const APP_SHELL_URLS = new Set(
   APP_SHELL.map(caminho => {
@@ -65,21 +81,67 @@ function normalizarUrlServiceWorker(url) {
   return normalizada.href;
 }
 
+const LIMITE_TELA_MS = 5000;
+const LIMITE_ARQUIVO_MS = 15000;
+
+function comLimite(promessa, ms) {
+  let relogio;
+
+  return Promise.race([
+    promessa,
+    new Promise((_, rejeitar) => {
+      relogio = setTimeout(() => rejeitar(new Error("Conexão sem resposta")), ms);
+    })
+  ]).finally(() => clearTimeout(relogio));
+}
+
+// Uma tela não pode ser aberta com uma resposta que passou por redirecionamento.
+async function semRedirecionamento(resposta) {
+  if (!resposta.redirected) return resposta;
+
+  return new Response(await resposta.blob(), {
+    status: resposta.status,
+    headers: resposta.headers
+  });
+}
+
+// Sem estes arquivos o Caixa não abre. Imagens e bibliotecas externas podem falhar.
+function obrigatorio(caminho) {
+  return caminho.startsWith("./") && !caminho.endsWith(".png");
+}
+
+async function baixarParaCache(cache, caminho) {
+  try {
+    const resposta = await comLimite(
+      fetch(new Request(caminho, { cache: "reload" })),
+      LIMITE_ARQUIVO_MS * 2
+    );
+
+    if (!resposta.ok) {
+      throw new Error(`Falha ao preparar ${caminho}`);
+    }
+
+    await cache.put(caminho, await semRedirecionamento(resposta));
+  } catch (err) {
+    if (obrigatorio(caminho)) throw err;
+
+    // Aproveita a cópia da versão anterior.
+    const anterior = await caches.match(caminho);
+    if (anterior) await cache.put(caminho, anterior);
+  }
+}
+
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-
-    await Promise.allSettled(
-      APP_SHELL.map(async caminho => {
-        const resposta = await fetch(new Request(caminho, { cache: "reload" }));
-
-        if (!resposta.ok) {
-          throw new Error(`Falha ao preparar ${caminho}`);
-        }
-
-        await cache.put(caminho, resposta);
-      })
-    );
+    // Se um arquivo do sistema falhar, a instalação é cancelada e a versão
+    // anterior continua inteira. O navegador tenta de novo depois.
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      await Promise.all(APP_SHELL.map(caminho => baixarParaCache(cache, caminho)));
+    } catch (err) {
+      await caches.delete(CACHE_NAME);
+      throw err;
+    }
 
     await self.skipWaiting();
   })());
@@ -115,55 +177,135 @@ function deveInterceptar(request, url) {
     return false;
   }
 
+  // Telas fora do Caixa não abrem sem internet, mas recebem um aviso claro.
+  if (request.mode === "navigate" && url.origin === self.location.origin) {
+    return true;
+  }
+
+  if (HOSTS_DE_FONTES.has(url.hostname)) {
+    return true;
+  }
+
+  if (
+    url.origin === self.location.origin &&
+    /\/assets\/[^/]+\.png$/.test(url.pathname)
+  ) {
+    return true;
+  }
+
   return APP_SHELL_URLS.has(
     normalizarUrlServiceWorker(url)
   );
 }
 
-async function buscarOnlinePrimeiro(request) {
+// Só o próprio Caixa renova seus arquivos guardados. Assim outra tela não mistura
+// arquivos novos com um Caixa antigo na cópia usada sem internet.
+function devePersistir(request, url) {
+  if (url.origin !== self.location.origin || url.pathname.endsWith(".png")) {
+    return true;
+  }
+
+  if (!APP_SHELL_URLS.has(normalizarUrlServiceWorker(url))) {
+    return false;
+  }
+
+  return request.mode === "navigate" ||
+    /\/caixa(\.html)?([?#]|$)/.test(request.referrer);
+}
+
+// Telas abertas pela cópia guardada: seus arquivos vêm da mesma cópia.
+const telasPelaCopia = new Set();
+
+function responderNavegacaoOffline(cache, url) {
+  // Ao abrir pelo ícone sem internet, o único módulo disponível é o Caixa.
+  if (url.searchParams.has("app")) {
+    return Response.redirect(new URL("./caixa.html", self.location.href).href, 302);
+  }
+
+  return cache.match("./offline.html");
+}
+
+async function buscarNaCopia(cache, request, chave) {
+  return await cache.match(chave) ||
+    await cache.match(request, { ignoreSearch: true }) ||
+    // Hospedagens que publicam /caixa em vez de /caixa.html.
+    (request.mode === "navigate" ? await cache.match(`${chave}.html`) : undefined);
+}
+
+async function responder(event) {
+  const { request } = event;
   const cache = await caches.open(CACHE_NAME);
+  const url = new URL(request.url);
+  const interno = url.origin === self.location.origin;
+  const navegacao = request.mode === "navigate";
+  // Arquivos do sistema têm uma única cópia, sem "?v=", para o offline usar sempre a mais recente.
+  const chave = interno ? normalizarUrlServiceWorker(url) : request;
+  const copia = await buscarNaCopia(cache, request, chave);
 
-  try {
-    const resposta = await fetch(request);
+  if (copia && !navegacao && telasPelaCopia.has(event.clientId)) {
+    return copia;
+  }
 
-    if (resposta.ok || resposta.type === "opaque") {
-      try {
-        await cache.put(
-          request,
-          resposta.clone()
-        );
-      } catch (cacheErr) {
-        console.warn(
-          "[CRV OFFLINE] Não foi possível atualizar um recurso no cache.",
-          cacheErr
+  let desistiu = false;
+
+  async function buscarNaRede() {
+    // "no-cache" confirma com o servidor: o navegador nunca entrega arquivo antigo do sistema.
+    const resposta = await (interno
+      ? fetch(request, { cache: "no-cache" })
+      : fetch(request));
+
+    // Servidor fora do ar: usa a cópia, se houver.
+    if (interno && copia && resposta.status >= 500) {
+      throw new Error(`Servidor respondeu ${resposta.status}`);
+    }
+
+    if (resposta.type === "opaque") {
+      event.waitUntil(cache.put(chave, resposta.clone()).catch(() => {}));
+    } else if (resposta.ok && (copia || devePersistir(request, url))) {
+      // Espera o arquivo inteiro: conexão que morre no meio também cai na cópia.
+      const conteudo = await resposta.clone().blob();
+
+      if (!desistiu && devePersistir(request, url) && !resposta.redirected) {
+        event.waitUntil(
+          cache.put(chave, new Response(conteudo, {
+            status: resposta.status,
+            headers: resposta.headers
+          })).catch(err => {
+            console.warn("[CRV OFFLINE] Não foi possível atualizar um recurso no cache.", err);
+          })
         );
       }
     }
 
     return resposta;
+  }
 
-  } catch (err) {
-    const respostaCache = await cache.match(
-      request,
-      {
-        ignoreSearch: true
-      }
-    );
-
-    if (respostaCache) {
-      return respostaCache;
+  try {
+    // Sem cópia para usar, espera a rede o tempo que for preciso.
+    if (!copia && !(navegacao && url.searchParams.has("app"))) {
+      return await buscarNaRede();
     }
 
-    if (
-      request.mode === "navigate" ||
-      request.destination === "document"
-    ) {
-      const caixaCache = await cache.match(
-        "./caixa.html"
-      );
+    return await comLimite(
+      buscarNaRede(),
+      navegacao ? LIMITE_TELA_MS : LIMITE_ARQUIVO_MS
+    );
+  } catch (err) {
+    desistiu = true;
 
-      if (caixaCache) {
-        return caixaCache;
+    if (copia) {
+      if (navegacao && event.resultingClientId) {
+        telasPelaCopia.add(event.resultingClientId);
+      }
+
+      return copia;
+    }
+
+    if (navegacao) {
+      const respostaOffline = await responderNavegacaoOffline(cache, url);
+
+      if (respostaOffline) {
+        return respostaOffline;
       }
     }
 
@@ -187,7 +329,5 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  event.respondWith(
-    buscarOnlinePrimeiro(event.request)
-  );
+  event.respondWith(responder(event));
 });

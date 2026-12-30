@@ -654,9 +654,15 @@ function initChart(registros, { inicio, fim }) {
     window.dashboardChart.destroy();
   }
 
-  const gradient = ctx.createLinearGradient(0, 0, 0, 260);
-  gradient.addColorStop(0, "rgba(249,137,72,0.35)");
-  gradient.addColorStop(1, "rgba(249,137,72,0)");
+  // Mesma cor da legenda, no tema claro e no escuro.
+  const corDestaque = () => getComputedStyle(document.documentElement)
+    .getPropertyValue("--crv-orange").trim() || "#D4A843";
+  const preenchimento = () => {
+    const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+    gradient.addColorStop(0, `${corDestaque()}59`);
+    gradient.addColorStop(1, `${corDestaque()}00`);
+    return gradient;
+  };
 
   window.dashboardChart = new Chart(ctx, {
     type: "line",
@@ -664,12 +670,13 @@ function initChart(registros, { inicio, fim }) {
       labels,
       datasets: [{
         data: valores,
-        borderColor: "#F98948",
-        backgroundColor: gradient,
+        borderColor: corDestaque,
+        backgroundColor: preenchimento,
         borderWidth: 2,
-        pointBackgroundColor: "#F98948",
+        pointBackgroundColor: corDestaque,
         pointRadius: 4,
-        tension: 0.4,
+        // Curva que não passa acima dos valores reais.
+        cubicInterpolationMode: "monotone",
         fill: true
       }]
     },
@@ -696,6 +703,10 @@ scales: {
     }
   });
 }
+
+// Ao trocar o tema, o gráfico acompanha a cor da legenda.
+new MutationObserver(() => window.dashboardChart?.update("none"))
+  .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
 // ===== MODAL USUÁRIO =====
 async function initUserModalDashboard() {

@@ -2,15 +2,26 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <script src="js/core/boot.js"></script>
   <title>CRV PDV — Produtos e Serviços</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/main.css?v=trama3" />
   <link rel="stylesheet" href="css/fornecedores.css?v=compras-integradas" />
-  <link rel="stylesheet" href="css/produtos.css?v=hierarquia-1" />
+  <link rel="stylesheet" href="css/produtos.css?v=origem-1" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <!-- Aplicativo instalável e ajustes de celular (manter por último) -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#080808">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CRV PDV">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png">
+  <link rel="stylesheet" href="css/mobile.css">
+  <script src="js/core/pwa.js" defer></script>
+  <script src="js/core/sw-register.js" defer></script>
 </head>
 <body>
 
@@ -271,7 +282,7 @@
     <div class="modal-header">
       <div>
         <h3 id="modalProdutoTitulo">Novo Produto</h3>
-        <small class="produto-cadastro-ajuda">* Campos obrigatórios</small>
+        <small class="produto-cadastro-ajuda" id="avisoCamposObrigatorios">* Campos obrigatórios</small>
       </div>
       <button class="btn-ghost" type="button" style="padding:6px;" onclick="fecharModal()" aria-label="Fechar cadastro">
         <i data-lucide="x" width="16" height="16"></i>
@@ -280,13 +291,28 @@
 
     <div class="modal-body produto-cadastro-corpo">
       <input type="hidden" id="produtoId" />
-      <section id="compraInicialGrupo" class="origem-estoque" aria-label="Origem do estoque" hidden>
-        <label><input type="radio" name="origemEstoque" id="saldoAnterior">
-          <span><strong>Produto já em estoque</strong><small>Informe o saldo anterior. Ele não entra em Compras.</small></span></label>
-        <label><input type="radio" name="origemEstoque" id="compraInicialAtiva">
-          <span><strong>Compra de produto novo</strong><small>Registra a compra e o estoque, com ou sem fornecedor.</small></span></label>
-        <button class="btn-ghost" type="button" onclick="reporDoNovoProduto()">
-          <span><strong>Repor produto cadastrado</strong><small>Busque o item para somar a compra ao saldo atual.</small></span></button>
+      <section id="compraInicialGrupo" class="origem-estoque" aria-labelledby="origemEstoqueTitulo" tabindex="-1" hidden>
+        <h4 id="origemEstoqueTitulo">Qual é a situação deste produto?</h4>
+        <label class="origem-opcao">
+          <input type="radio" name="origemEstoque" id="saldoAnterior">
+          <i data-lucide="refrigerator" aria-hidden="true"></i>
+          <span><strong>Já tenho em estoque</strong>
+            <small>Está na geladeira, na prateleira ou no depósito, mas ainda não está no sistema. Você só informa quantos tem.</small>
+            <em>Não registra compra</em></span>
+        </label>
+        <label class="origem-opcao">
+          <input type="radio" name="origemEstoque" id="compraInicialAtiva">
+          <i data-lucide="shopping-cart" aria-hidden="true"></i>
+          <span><strong>Comprei agora</strong>
+            <small>É a primeira vez que você compra este produto. Informe a quantidade, o custo e, se quiser, o fornecedor.</small>
+            <em>Registra em Compras</em></span>
+        </label>
+        <button class="origem-opcao" type="button" onclick="reporDoNovoProduto()">
+          <i data-lucide="package-plus" aria-hidden="true"></i>
+          <span><strong>Repor cadastrado</strong>
+            <small>O produto já está no sistema e chegou mais. Busque o item e some a quantidade ao saldo.</small>
+            <em>Registra em Compras</em></span>
+        </button>
       </section>
 
       <section class="produto-cadastro-secao" aria-labelledby="produtoIdentificacaoTitulo">
@@ -335,6 +361,7 @@
             · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>
           </small>
           <div class="produto-ean-controles produto-ean-acoes">
+            <button class="btn-secondary produto-ean-acao" id="btnReporProdutoEan" type="button" hidden></button>
             <button class="btn-ghost produto-ean-acao" id="btnAcaoProdutoEan" type="button" hidden></button>
             <a class="btn-ghost produto-ean-acao" id="linkConsultaSiteGs1"
               href="https://www.gs1br.org/consultar-dados-de-produtos"
@@ -768,7 +795,7 @@
 <script src="js/core/edge-functions.js"></script>
 <script src="js/core/fornecedores.js?v=compras-integradas"></script>
 <script src="js/core/categorias-catalogo.js?v=hierarquia-1"></script>
-<script src="js/produtos.js?v=hierarquia-1"></script>
+<script src="js/produtos.js?v=origem-1"></script>
 
 </body>
 </html>

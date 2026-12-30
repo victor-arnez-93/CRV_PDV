@@ -540,6 +540,14 @@ async function salvarCliente() {
       logClientes("Cliente criado.", "success");
     }
 
+    window.crvRegistrarAuditoria?.({
+      modulo: "clientes",
+      acao: id ? "editar_cliente" : "criar_cliente",
+      tabela: "clientes",
+      registroId: id || null,
+      descricao: `Cliente ${nome} ${id ? "alterado" : "cadastrado"}`
+    });
+
     fecharModal();
 
     await carregarClientes();
@@ -589,6 +597,8 @@ function confirmarExcluir(id) {
 }
 
 async function excluirCliente(id) {
+  const removido = clientes.find(item => item.id === id);
+
   if (!sistemaOnlineClientes()) {
     alert("Sistema sem conexão com Supabase.");
     return;
@@ -604,6 +614,14 @@ async function excluirCliente(id) {
       .eq("empresa_id", empresaId);
 
     if (error) throw error;
+
+    window.crvRegistrarAuditoria?.({
+      modulo: "clientes",
+      acao: "excluir_cliente",
+      tabela: "clientes",
+      registroId: id,
+      descricao: `Cliente ${removido?.nome || ""} excluído`
+    });
 
     logClientes("Cliente removido.", "success");
 

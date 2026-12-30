@@ -983,6 +983,14 @@ async function salvarConfiguracoes() {
 
     await salvarNomeContaPrincipal(nomeContaPrincipal);
 
+    window.crvRegistrarAuditoria?.({
+      modulo: "configuracoes",
+      acao: "alterar_empresa",
+      tabela: "empresas",
+      registroId: empresaId,
+      descricao: "Dados da empresa alterados"
+    });
+
     CONFIG_EMPRESA = data;
     LOGO_REMOVER_PENDENTE = false;
 

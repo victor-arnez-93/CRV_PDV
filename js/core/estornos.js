@@ -1,4 +1,5 @@
-// Estorno integral, online, de venda/comanda sem vínculos com Agenda, no caixa aberto.
+// Estorno online de qualquer recebimento do caixa aberto: venda, comanda, jogo,
+// mensalidade e 5ª semana. É só registro no sistema, não movimenta banco.
 // Toda mutação é feita em uma única transação no servidor; nunca há fallback local.
 window.crvEstornos = (() => {
   let contexto = null;
@@ -8,17 +9,32 @@ window.crvEstornos = (() => {
   let focoAnterior = null;
   const dinheiro = valor => Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const texto = valor => String(valor || "").toLowerCase();
+  const ORIGENS_AGENDA = ["agenda_avulso", "agenda_mensalidade", "agenda_quinta_semana"];
 
   function permitido(venda, caixaId) {
-    if (!venda || venda.offline || texto(venda.status_operacional) === "cancelada") return false;
+    if (!venda || venda.offline || venda._offline || texto(venda.status_operacional) === "cancelada") return false;
     if (!window.APP_STATUS?.online || !window.APP_STATUS?.supabase_ok || !window.sb) return false;
     if (window.crvFeatureAtiva?.("cancelamento_venda") !== true ||
         window.crvOperadorPodeEspecial?.("cancelar_venda") !== true) return false;
     if (!caixaId || String(venda.caixa_id) !== String(caixaId)) return false;
-    if (!["pdv", "comanda"].includes(texto(venda.origem || "pdv"))) return false;
-    if (venda.agenda_id || venda.agenda_jogador_id) return false;
-    return !(venda.itens || []).some(item => item.agenda_id || item.agenda_jogador_id ||
-      texto(item.origem).startsWith("agenda") || texto(item.nome).startsWith("jogo -"));
+    return ["pdv", "comanda", ...ORIGENS_AGENDA].includes(texto(venda.origem || "pdv"));
+  }
+
+  // Produto de verdade volta ao estoque; cobrança de jogo e item avulso não.
+  const temProdutos = venda => venda.itens.some(item => item.produto_id);
+  const jogadoresDe = venda => texto(venda.origem) === "agenda_avulso"
+    ? venda.itens.filter(item => item.agenda_jogador_id && texto(item.origem) === "agenda_avulso") : [];
+
+  function efeito(venda) {
+    if (venda.comanda_evento === "parcial") return "Estorna somente este recebimento. O saldo a pagar aumenta, a comanda continua aberta e o consumo e o estoque permanecem iguais.";
+    if (texto(venda.origem) === "agenda_mensalidade") return "O recebimento sai dos totais e a mensalidade volta a ficar em aberto na Agenda.";
+    if (texto(venda.origem) === "agenda_quinta_semana") return "O recebimento sai dos totais e a cobrança da 5ª semana volta a ficar em aberto na Agenda.";
+    if (texto(venda.origem) === "agenda_avulso") return "O recebimento sai dos totais e a cobrança do jogador volta a ficar em aberto no jogo.";
+    const jogo = venda.itens.some(item => item.agenda_jogador_id)
+      ? " Os jogadores cobrados nesta comanda voltam a ficar em aberto no jogo." : "";
+    if (venda.comanda_evento === "fechamento") return "Estorna o fechamento e todas as parciais deste atendimento, desde que recebidas neste mesmo caixa aberto. Devolve os produtos ao estoque; a comanda não é reaberta." + jogo;
+    return "O lançamento permanece no histórico, sai dos totais ativos e os produtos baixados retornam ao estoque." +
+      (texto(venda.origem) === "comanda" ? " A comanda não é reaberta." : "") + jogo;
   }
 
   function avisar(mensagem, tipo = "warn") {
@@ -34,7 +50,10 @@ window.crvEstornos = (() => {
       <form id="estornoForm">
         <h2 id="estornoTitulo">Estornar venda</h2>
         <p id="estornoResumo"></p>
-        <p id="estornoEfeito">O lançamento permanece no histórico, sai dos totais ativos e os produtos baixados retornam ao estoque. A comanda não é reaberta.</p>
+        <label id="estornoAlvoCampo" class="input-label">O que estornar
+          <select id="estornoAlvo" class="input"></select>
+        </label>
+        <p id="estornoEfeito"></p>
         <p class="estorno-aviso">Pix e cartão: faça a devolução também no banco ou na maquininha. Este registro não devolve dinheiro automaticamente.</p>
         <label for="estornoMotivo">Motivo do estorno *</label>
         <textarea id="estornoMotivo" class="input" rows="3" minlength="3" maxlength="240" required placeholder="Ex.: venda lançada duas vezes"></textarea>
@@ -42,7 +61,7 @@ window.crvEstornos = (() => {
         <p id="estornoErro" role="alert"></p>
         <div class="estorno-acoes">
           <button type="button" class="btn-ghost" id="estornoVoltar">Voltar</button>
-          <button type="submit" class="btn-danger" id="estornoConfirmar">Confirmar estorno integral</button>
+          <button type="submit" class="btn-danger" id="estornoConfirmar">Confirmar estorno</button>
         </div>
       </form>`;
     document.body.appendChild(dialogo);
@@ -63,20 +82,23 @@ window.crvEstornos = (() => {
         .eq("empresa_id", empresa).eq("id", venda.id).single();
       if (error) throw error;
       const atual = { ...data, itens: data.vendas_itens || [] };
-      if (!permitido(atual, caixaId)) throw new Error("A venda mudou ou contém cobrança de jogo. O estorno foi bloqueado.");
+      if (!permitido(atual, caixaId)) throw new Error("A venda mudou ou já foi estornada.");
       criarDialogo();
       contexto = { venda: atual, caixaId, aposEstorno, operadorId: sessionStorage.getItem("CRV_OPERADOR_ID") || null, empresa };
       focoAnterior = document.activeElement;
       dialogo.querySelector("#estornoResumo").textContent =
-        `${atual.descricao || (atual.origem === "comanda" ? "Comanda fechada" : "Venda rápida")} · ${dinheiro(atual.total)} · ${atual.forma_pagamento || ""} · ${new Date(atual.data).toLocaleString("pt-BR")} · ${String(atual.id).slice(0, 8)}`;
-      const parcial = atual.comanda_evento === "parcial";
-      dialogo.querySelector("#estornoEfeito").textContent = parcial
-        ? "Estorna somente este recebimento. O saldo a pagar aumenta, a comanda continua aberta e o consumo e o estoque permanecem iguais."
-        : atual.comanda_evento === "fechamento"
-          ? "Estorna o fechamento e todas as parciais deste atendimento, desde que recebidas neste mesmo caixa aberto. Devolve os produtos ao estoque; a comanda não é reaberta."
-          : "O lançamento permanece no histórico, sai dos totais ativos e os produtos baixados retornam ao estoque. A comanda não é reaberta.";
+        `${atual.descricao || (atual.origem === "comanda" ? "Comanda fechada" : "Venda rápida")} · ${dinheiro(atual.total)} · ${atual.forma_pagamento || ""} · ${new Date(/T[\d:.]+$/.test(atual.data || "") ? atual.data + "Z" : atual.data).toLocaleString("pt-BR")} · ${String(atual.id).slice(0, 8)}`;
+      dialogo.querySelector("#estornoEfeito").textContent = efeito(atual);
+      const jogadores = jogadoresDe(atual);
+      const alvo = dialogo.querySelector("#estornoAlvo");
+      alvo.replaceChildren(new Option(`Recebimento inteiro · ${dinheiro(atual.total)}`, ""));
+      jogadores.forEach(item => alvo.add(new Option(
+        `Só ${String(item.nome || "jogador").replace(/^Jogo avulso - /, "")} · ${dinheiro(Number(item.preco) * Number(item.quantidade || 1))}`,
+        item.agenda_jogador_id)));
+      dialogo.querySelector("#estornoAlvoCampo").hidden = jogadores.length < 2;
       const check = dialogo.querySelector("#estornoEstoque");
-      check.required = !parcial; check.closest("label").hidden = parcial;
+      contexto.confereEstoque = atual.comanda_evento !== "parcial" && temProdutos(atual);
+      check.required = contexto.confereEstoque; check.closest("label").hidden = !contexto.confereEstoque;
       dialogo.querySelector("#estornoMotivo").value = "";
       dialogo.querySelector("#estornoEstoque").checked = false;
       dialogo.querySelector("#estornoErro").textContent = "";
@@ -121,18 +143,20 @@ window.crvEstornos = (() => {
     const erro = dialogo.querySelector("#estornoErro");
     const motivo = dialogo.querySelector("#estornoMotivo").value.trim();
     if (motivo.length < 3 || motivo.length > 240) { erro.textContent = "Informe um motivo entre 3 e 240 caracteres."; return; }
-    if (contexto.venda.comanda_evento !== "parcial" && !dialogo.querySelector("#estornoEstoque").checked) { erro.textContent = "Confirme a situação dos produtos antes de continuar."; return; }
+    if (contexto.confereEstoque && !dialogo.querySelector("#estornoEstoque").checked) { erro.textContent = "Confirme a situação dos produtos antes de continuar."; return; }
     if (!permitido(contexto.venda, contexto.caixaId) || contexto.empresa !== window.APP_EMPRESA_ID ||
         contexto.operadorId !== (sessionStorage.getItem("CRV_OPERADOR_ID") || null)) {
       erro.textContent = "A conexão, empresa ou operador mudou. Feche e abra o estorno novamente."; return;
     }
     ocupado = true;
-    const controles = dialogo.querySelectorAll("button, textarea, input");
+    const controles = dialogo.querySelectorAll("button, textarea, input, select");
     controles.forEach(el => { el.disabled = true; });
     erro.textContent = "";
     let concluido = false;
     try {
-      const { data, error } = await window.sb.rpc("crv_estornar_venda_caixa", {
+      const jogador = dialogo.querySelector("#estornoAlvo").value;
+      const { data, error } = await window.sb.rpc(jogador ? "crv_estornar_jogador_avulso" : "crv_estornar_venda_caixa", {
+        ...(jogador ? { p_jogador_id: jogador } : {}),
         p_venda_id: contexto.venda.id, p_caixa_id: contexto.caixaId,
         p_motivo: motivo, p_operador_id: contexto.operadorId
       });

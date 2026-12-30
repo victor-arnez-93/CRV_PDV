@@ -2,7 +2,7 @@
 <html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="description" content="CRV PDV: sistema web de vendas e gestão com caixa, produtos, estoque, comandas, clientes, operadores, relatórios e módulos especializados para pequenos negócios." />
   <meta name="robots" content="index,follow" />
   <meta name="theme-color" content="#000000" />
@@ -17,6 +17,16 @@
   <link rel="stylesheet" href="css/landing.css">
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <!-- Aplicativo instalável e ajustes de celular (manter por último) -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CRV PDV">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png">
+  <link rel="stylesheet" href="css/mobile.css">
+  <script src="js/core/pwa.js" defer></script>
+  <script src="js/core/sw-register.js" defer></script>
 </head>
 
 <body>
