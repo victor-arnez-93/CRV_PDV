@@ -44,16 +44,9 @@ function crvFmtDataHora(data) {
   });
 }
 
-function crvCapitalizarNome(nome) {
-  const limpo = String(nome || "").trim();
-
-  if (!limpo) return "";
-
-  return limpo
-    .split(" ")
-    .filter(Boolean)
-    .map(parte => parte.charAt(0).toUpperCase() + parte.slice(1).toLowerCase())
-    .join(" ");
+// O nome aparece exatamente como foi digitado ("TI" não pode virar "Ti").
+function crvNomeDigitado(nome) {
+  return String(nome || "").trim();
 }
 
 let crvToastGlobalTimer = null;
@@ -867,15 +860,15 @@ async function crvCarregarNomeUsuario() {
   const user = crvObterUserGlobal();
 
   if (user?.user_metadata?.nome) {
-    return crvCapitalizarNome(user.user_metadata.nome);
+    return crvNomeDigitado(user.user_metadata.nome);
   }
 
-  if (user?.nome) return crvCapitalizarNome(user.nome);
-  if (user?.nome_completo) return crvCapitalizarNome(user.nome_completo);
-  if (user?.name) return crvCapitalizarNome(user.name);
+  if (user?.nome) return crvNomeDigitado(user.nome);
+  if (user?.nome_completo) return crvNomeDigitado(user.nome_completo);
+  if (user?.name) return crvNomeDigitado(user.name);
 
   if (window.APP_USER?.nome) {
-    return crvCapitalizarNome(window.APP_USER.nome);
+    return crvNomeDigitado(window.APP_USER.nome);
   }
 
   const pronto = await crvAguardarSupabaseGlobal();
@@ -901,7 +894,7 @@ async function crvCarregarNomeUsuario() {
 
     if (error) throw error;
 
-    if (data?.nome) return crvCapitalizarNome(data.nome);
+    if (data?.nome) return crvNomeDigitado(data.nome);
     if (data?.email) return data.email.split("@")[0];
 
     if (user?.email) return user.email.split("@")[0];
@@ -921,7 +914,7 @@ async function crvObterNomePessoaAtual() {
   const operador = crvObterOperadorAtual();
 
   if (operador.id && operador.nome) {
-    return crvCapitalizarNome(operador.nome);
+    return crvNomeDigitado(operador.nome);
   }
 
   return crvCarregarNomeUsuario();
@@ -1310,7 +1303,7 @@ async function crvPreencherModalUsuarioGlobal() {
     ? operadorAtual.nome
     : await crvCarregarNomeUsuario() || "Usuário";
 
-  if (nomeEl) nomeEl.textContent = crvCapitalizarNome(nome);
+  if (nomeEl) nomeEl.textContent = crvNomeDigitado(nome);
   if (emailEl) {
     emailEl.textContent = operadorAtual.id
       ? `Operador interno · sessão de ${email || "conta principal"}`
@@ -2158,3 +2151,77 @@ document.addEventListener("crv:identidade-atualizada", async () => {
 });
 
 window.crvObterNomePessoaAtual = crvObterNomePessoaAtual;
+
+// ======================================================
+// NOMES EM UMA LINHA (rolam quando não cabem)
+// O script só mede e marca; a animação fica em css/main.css.
+// ======================================================
+(function () {
+  const ALVOS = [
+    ".produto-nome", ".cliente-nome", ".agenda-card-responsavel",
+    ".comanda-aberta-cliente", ".operador-nome", ".quick-item-name",
+    ".produto-custo-info"
+  ].join(",");
+  const medidos = new WeakMap();
+  let agendado = 0;
+
+  function medir() {
+    agendado = 0;
+    const novos = [];
+
+    document.querySelectorAll(ALVOS).forEach(el => {
+      const largura = el.clientWidth;
+      const texto = el.textContent.replace(/\s+/g, " ").trim();
+      if (!largura || !texto) return;
+      if (el.children.length && !el.querySelector(":scope > .crv-nome-texto")) return;
+
+      const chave = `${largura}|${texto}`;
+      if (medidos.get(el) === chave) return;
+      medidos.set(el, chave);
+
+      let interno = el.querySelector(":scope > .crv-nome-texto");
+      if (!interno) {
+        interno = document.createElement("span");
+        interno.className = "crv-nome-texto";
+        interno.textContent = texto;
+        el.replaceChildren(interno);
+      }
+      el.classList.add("crv-nome-linha");
+      el.classList.remove("crv-nome-rola");
+      novos.push([el, texto]);
+    });
+
+    const sobras = novos.map(([el]) => el.scrollWidth - el.clientWidth);
+
+    novos.forEach(([el, texto], i) => {
+      if (sobras[i] <= 1) {
+        if (el.title === texto) el.removeAttribute("title");
+        return;
+      }
+      el.title = texto;
+      el.style.setProperty("--nome-sobra", `${-(sobras[i] + 4)}px`);
+      el.style.setProperty("--nome-tempo", `${Math.max(4, 2.5 + sobras[i] / 22).toFixed(1)}s`);
+      el.classList.add("crv-nome-rola");
+    });
+  }
+
+  function agendar() {
+    if (!agendado) agendado = requestAnimationFrame(medir);
+  }
+
+  function iniciar() {
+    new MutationObserver(agendar).observe(document.body, {
+      childList: true, subtree: true,
+      attributes: true, attributeFilter: ["hidden", "style", "class"]
+    });
+    window.addEventListener("resize", agendar);
+    document.fonts?.ready.then(() => {
+      document.querySelectorAll(ALVOS).forEach(el => medidos.delete(el));
+      agendar();
+    });
+    agendar();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar);
+  else iniciar();
+})();

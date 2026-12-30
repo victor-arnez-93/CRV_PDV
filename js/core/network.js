@@ -4,6 +4,7 @@
   let estadoSync = "sincronizado";
   let pendencias = 0;
   let ocultarBadgeTimer = null;
+  const telaLarga = window.matchMedia("(min-width: 1101px)");
 
   function garantirStatusRedeVisual() {
     let badge = document.getElementById("crvNetworkBadge");
@@ -15,9 +16,23 @@
     badge.className = "crv-network-badge";
     badge.setAttribute("role", "status");
     badge.setAttribute("aria-live", "polite");
-    document.body.appendChild(badge);
+    posicionarBadge(badge);
+    telaLarga.addEventListener("change", () => posicionarBadge(badge));
 
     return badge;
+  }
+
+  // O selo ocupa um lugar no layout para nunca cobrir valores ou botões:
+  // no cabeçalho em telas largas e acima do conteúdo nas menores.
+  function posicionarBadge(badge) {
+    const topo = document.querySelector(".topbar-actions");
+    const conteudo = document.querySelector(".main-content");
+    const noTopo = Boolean(topo && telaLarga.matches);
+    const noFluxo = Boolean(!noTopo && conteudo);
+
+    badge.classList.toggle("no-topo", noTopo);
+    badge.classList.toggle("no-fluxo", noFluxo);
+    (noTopo ? topo : noFluxo ? conteudo : document.body).prepend(badge);
   }
 
   function estiloBadge(badge, cor, fundo, borda, sombra) {
@@ -89,7 +104,9 @@
       );
 
       if (pendencias === 0) {
-        ocultarBadgeSincronizadoDepois(badge);
+        // Em tela pequena, tudo certo não precisa de aviso: evita empurrar o conteúdo.
+        if (badge.classList.contains("no-fluxo")) badge.classList.add("is-dismissed");
+        else ocultarBadgeSincronizadoDepois(badge);
       }
 
       return;

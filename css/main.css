@@ -1578,3 +1578,54 @@ html.crv-acesso-negado .main-content {
 @media (max-width: 480px) {
   .empresa-logo-topbar:not(.empresa-logo-saudacao) { display: none; }
 }
+
+/* ===== NOMES EM UMA LINHA =====
+   Marcados por js/app.js. Com mouse, rolam ao passar por cima do card;
+   no toque, rolam sozinhos, devagar e com pausa nas pontas. */
+.crv-nome-linha.crv-nome-linha.crv-nome-linha {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@keyframes crvNomeRola {
+  0%, 18% { transform: translateX(0); }
+  82%, 100% { transform: translateX(var(--nome-sobra)); }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  :is(.produto-card, .cliente-card, .agenda-card, .comanda-aberta-item, .operador-card, .quick-item):is(:hover, :focus-visible) .crv-nome-rola,
+  .crv-nome-rola:hover { text-overflow: clip; }
+
+  :is(.produto-card, .cliente-card, .agenda-card, .comanda-aberta-item, .operador-card, .quick-item):is(:hover, :focus-visible) .crv-nome-rola > .crv-nome-texto,
+  .crv-nome-rola:hover > .crv-nome-texto {
+    display: inline-block;
+    animation: crvNomeRola var(--nome-tempo) ease-in-out infinite alternate;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: none) {
+  .crv-nome-rola.crv-nome-rola.crv-nome-rola { text-overflow: clip; }
+  .crv-nome-rola > .crv-nome-texto {
+    display: inline-block;
+    animation: crvNomeRola calc(var(--nome-tempo) * 1.4) ease-in-out infinite alternate;
+  }
+}
+
+/* ===== SELO DE CONEXÃO NO LAYOUT (não cobre conteúdo) ===== */
+.crv-network-badge.no-topo,
+.crv-network-badge.no-fluxo {
+  position: static;
+  transform: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crv-network-badge.no-topo { padding: 6px 11px; font-size: .64rem; }
+.crv-network-badge.no-fluxo { width: fit-content; max-width: 100%; margin: 0 auto 12px; }
+.crv-network-badge:is(.no-topo, .no-fluxo).is-dismissed { display: none; }

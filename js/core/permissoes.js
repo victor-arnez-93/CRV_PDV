@@ -977,6 +977,83 @@ function renderPermissoes(permissoes, especiais = []) {
     select.value = [...select.options].some(o => o.value === escolhido) ? escolhido : "";
     select.onchange = () => carregarHistorico();
     document.getElementById("btnHistoricoMais").onclick = () => carregarHistorico(true);
+    document.getElementById("btnHistoricoPDF").onclick = salvarHistoricoPDF;
+  }
+
+  function consultarHistorico(filtro) {
+    const consulta = sb
+      .from("auditoria_sistema")
+      .select("id, criado_em, operador_id, acao, descricao")
+      .eq("empresa_id", window.APP_EMPRESA_ID)
+      // A baixa de cada item vendido já aparece na venda e no estoque.
+      .or('descricao.is.null,descricao.not.in.("Baixa automática por venda","Fechamento de comanda")');
+
+    if (filtro === "principal") return consulta.is("operador_id", null);
+    return filtro ? consulta.eq("operador_id", filtro) : consulta;
+  }
+
+  function autorHistorico(item) {
+    if (!item.operador_id) return "Conta principal";
+    return operadoresCache.find(op => String(op.id) === String(item.operador_id))?.nome
+      || "Operador não identificado";
+  }
+
+  function dataHistorico(item) {
+    return new Date(item.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  }
+
+  // Leva para o PDF todas as ações do filtro, não só as que já estão na tela.
+  async function salvarHistoricoPDF() {
+    const LIMITE = 5000;
+    const PAGINA = 1000;
+    const select = document.getElementById("historicoOperador");
+    const botao = document.getElementById("btnHistoricoPDF");
+    const pessoa = select.selectedOptions[0]?.textContent.trim() || "Todos";
+    const filtro = select.value;
+    // A janela abre no clique; depois da consulta o navegador bloquearia.
+    const janela = window.open("", "_blank");
+    if (!janela) return cfgFeedback("O navegador bloqueou a janela de impressão.", "erro");
+    janela.document.body.textContent = "Carregando histórico…";
+    botao.disabled = true;
+
+    try {
+      const linhas = [];
+      while (linhas.length < LIMITE) {
+        const { data, error } = await consultarHistorico(filtro)
+          .order("criado_em", { ascending: false })
+          .order("id", { ascending: false })
+          .range(linhas.length, linhas.length + PAGINA - 1);
+        if (error) throw error;
+        linhas.push(...(data || []));
+        if ((data?.length || 0) < PAGINA) break;
+      }
+      if (janela.closed) return;
+
+      const empresa = window.CRV_CONFIG?.empresa;
+      window.crvImprimirRelatorio({
+        titulo: "Histórico de ações",
+        filtros: `Ações de: ${pessoa}`,
+        empresa: empresa?.nome_fantasia || empresa?.nome || "",
+        janela,
+        conteudo: `
+          <h2>Ações registradas</h2>
+          <p>${linhas.length >= LIMITE ? `As ${LIMITE} ações mais recentes` : `Total de ações: ${linhas.length}`}.</p>
+          <table><thead><tr><th>Data e hora</th><th>Ação</th><th>Detalhes</th><th>Feita por</th></tr></thead><tbody>
+            ${linhas.map(item => `<tr>
+              <td style="white-space:nowrap">${escapar(dataHistorico(item))}</td>
+              <td>${escapar(labelAcao(item.acao))}</td>
+              <td>${escapar(item.descricao || "—")}</td>
+              <td>${escapar(autorHistorico(item))}</td>
+            </tr>`).join("")}
+          </tbody></table>`
+      });
+    } catch (err) {
+      console.error("[HISTÓRICO PDF]", err);
+      janela.close();
+      cfgFeedback("Não foi possível gerar o PDF do histórico.", "erro");
+    } finally {
+      botao.disabled = false;
+    }
   }
 
   async function carregarHistorico(continuar = false) {
@@ -988,17 +1065,7 @@ function renderPermissoes(permissoes, especiais = []) {
     const inicio = continuar ? historicoCarregado : 0;
     const filtro = document.getElementById("historicoOperador")?.value || "";
 
-    let consulta = sb
-      .from("auditoria_sistema")
-      .select("id, criado_em, operador_id, acao, descricao")
-      .eq("empresa_id", window.APP_EMPRESA_ID)
-      // A baixa de cada item vendido já aparece na venda e no estoque.
-      .or('descricao.is.null,descricao.not.in.("Baixa automática por venda","Fechamento de comanda")');
-
-    if (filtro === "principal") consulta = consulta.is("operador_id", null);
-    else if (filtro) consulta = consulta.eq("operador_id", filtro);
-
-    const { data, error } = await consulta
+    const { data, error } = await consultarHistorico(filtro)
       .order("criado_em", { ascending: false })
       .range(inicio, inicio + HISTORICO_POR_PAGINA - 1);
 
@@ -1015,20 +1082,21 @@ function renderPermissoes(permissoes, especiais = []) {
       return;
     }
 
-    const nomes = new Map(operadoresCache.map(op => [String(op.id), op.nome]));
     const html = (data || []).map(item => `
       <div class="historico-item">
         <strong>${escapar(labelAcao(item.acao))}</strong>
-        <time datetime="${escapar(item.criado_em)}">${new Date(item.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</time>
+        <time datetime="${escapar(item.criado_em)}">${dataHistorico(item)}</time>
         <span>${escapar(item.descricao || "")}</span>
-        <span class="historico-autor">${escapar(item.operador_id
-          ? nomes.get(String(item.operador_id)) || "Operador não identificado"
-          : "Conta principal")}</span>
+        <span class="historico-autor">${escapar(autorHistorico(item))}</span>
       </div>
     `).join("");
 
     if (continuar) lista.insertAdjacentHTML("beforeend", html);
-    else lista.innerHTML = html || `<div class="operadores-empty">Nenhuma ação registrada ainda.</div>`;
+    else {
+      lista.innerHTML = html || `<div class="operadores-empty">Nenhuma ação registrada ainda.</div>`;
+      lista.scrollTop = 0;
+      document.getElementById("btnHistoricoPDF").hidden = !html;
+    }
 
     historicoCarregado = inicio + (data?.length || 0);
     botaoMais.hidden = (data?.length || 0) < HISTORICO_POR_PAGINA;

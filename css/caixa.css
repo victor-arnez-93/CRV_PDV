@@ -5867,8 +5867,7 @@ body.caixa-modo-balcao .balcao-topo-pagamento {
   display: none;
 }
 
-.balcao-ferramentas .btn-ghost,
-.balcao-dividir {
+.balcao-ferramentas .btn-ghost {
   padding: 5px 9px;
   min-height: 30px;
   height: 30px;
@@ -5880,15 +5879,6 @@ body.caixa-modo-balcao .balcao-topo-pagamento {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.balcao-dividir {
-  margin-top: 6px;
-}
-
-.balcao-dividir.active {
-  color: var(--text-accent);
-  border-color: var(--border-focus);
 }
 
 .balcao-ferramentas-modal {
@@ -6038,10 +6028,6 @@ body.caixa-modo-balcao .balcao-topo-pagamento {
   body:not(.caixa-modo-balcao) .caixa-info-value {
     white-space: nowrap;
   }
-  /* O aviso de conexão não pode cobrir o botão Finalizar Venda. */
-  body:not(.caixa-modo-balcao) .crv-network-badge {
-    right: 448px;
-  }
   body:not(.caixa-modo-balcao) .caixa-preferencia-inicio {
     width: fit-content;
   }
@@ -6144,3 +6130,98 @@ body:not(.caixa-modo-balcao) .pdv-cart.sem-desconto .cart-total-row:not(.total) 
 /* O nome do campo não some mais atrás do aviso de cobrança. */
 .jogo-ativo-top { flex-wrap: wrap; row-gap: 4px; }
 .jogo-ativo-top strong { min-width: 0; }
+
+/* ===== CARRINHO NA ALTURA DA COLUNA DA ESQUERDA (computador, modo normal) =====
+   O card vai de "Iniciar no Caixa" até o fim da coluna e acompanha o que for aberto nela.
+   O conteúdo fica preso à parte visível: total e "Finalizar Venda" não saem da tela. */
+@media (min-width: 1101px) {
+  body:not(.caixa-modo-balcao) .pdv-grid > .pdv-right {
+    align-self: stretch;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+  }
+  body:not(.caixa-modo-balcao) .pdv-right > .pdv-cart {
+    top: 72px;
+    height: min(100%, calc(100dvh - var(--caixa-topo-carrinho) - 14px));
+    background: none;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  body:not(.caixa-modo-balcao) .pdv-right > .pdv-cart > :not(.cart-items) { flex-shrink: 0; }
+  /* "hidden" criaria uma rolagem própria e soltaria o carrinho da tela. */
+  body:not(.caixa-modo-balcao) #mainContent { overflow: clip visible; }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-troco:not([style*="none"]) {
+    display: flex !important;
+    flex-wrap: wrap;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px;
+  }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-troco .input-group { flex: 0 1 auto; width: auto; margin: 0 !important; grid-template-columns: auto 86px; gap: 6px; }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-troco .input-label { margin: 0; font-size: .68rem; letter-spacing: 0; white-space: nowrap; }
+  body:not(.caixa-modo-balcao) .pdv-cart .cart-troco .input { padding: 6px 8px; }
+  body:not(.caixa-modo-balcao) .pdv-cart .troco-result { margin: 0; font-size: .78rem; white-space: nowrap; }
+  body:not(.caixa-modo-balcao) .pdv-right > .pdv-cart > .cart-items.cart-items.cart-items {
+    flex: 1 1 0;
+    min-height: 76px;
+    max-height: none;
+  }
+}
+
+/* ===== FORMAS DE PAGAMENTO: botões iguais, "Dividir" junto dos outros ===== */
+#caixaCarrinho .payment-methods.payment-methods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#caixaCarrinho .payment-methods:has(> .balcao-dividir:not([hidden])) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+#caixaCarrinho .payment-methods .pay-btn {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  padding: 6px 4px;
+  justify-content: center;
+}
+#caixaCarrinho .pay-btn[hidden] { display: none; }
+#caixaCarrinho .pay-btn:disabled { opacity: .5; cursor: not-allowed; }
+#caixaCarrinho .pay-btn:focus-visible { outline: 2px solid var(--crv-orange); outline-offset: 2px; }
+/* Débito e Crédito abrem numa linha própria, sem desalinhar os botões. */
+#caixaCarrinho .pay-card-wrap { display: contents; }
+#caixaCarrinho .cartao-subopcoes.open { grid-column: 1 / -1; order: 1; grid-template-columns: 1fr 1fr; }
+.balcao-divisao-resumo {
+  margin-top: 6px;
+  color: var(--text-accent);
+  font-size: .8rem;
+  font-weight: 600;
+  text-align: center;
+}
+.balcao-divisao-resumo[hidden] { display: none; }
+@media (min-width: 901px) and (min-height: 760px) {
+  body.caixa-modo-balcao #caixaCarrinho .payment-methods .pay-btn {
+    min-height: 68px;
+    gap: 6px;
+    font-size: .88rem;
+  }
+}
+
+/* ===== MODO BALCÃO: logo do CRV PDV borrada no centro da tela =====
+   Imagem já borrada (sem filtro ao vivo). Os cards ficam levemente translúcidos para ela aparecer. */
+body.caixa-modo-balcao #mainContent { isolation: isolate; }
+body.caixa-modo-balcao #mainContent::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url("../assets/logo_fundo_balcao.png") center / min(62vw, 1050px) auto no-repeat;
+  opacity: .5;
+  pointer-events: none;
+}
+[data-theme="light"] body.caixa-modo-balcao #mainContent::before { opacity: .42; }
+body.caixa-modo-balcao :is(.pdv-cart, .caixa-itens-balcao, .caixa-infobar) {
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
+  backdrop-filter: none;
+}
+body.caixa-modo-balcao .caixa-itens-balcao .cart-items { background: transparent; }
+body.caixa-modo-balcao #caixaCarrinho > .caixa-pagamento-corpo.caixa-pagamento-corpo { scrollbar-gutter: auto; padding-right: 0; }

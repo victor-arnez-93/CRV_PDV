@@ -1959,10 +1959,6 @@
   text-align: right;
 }
 
-.historico-mais {
-  margin-top: 14px;
-}
-
 @media (max-width: 600px) {
   .historico-filtro {
     width: 100%;
@@ -1975,4 +1971,64 @@
   .historico-item .historico-autor {
     text-align: left;
   }
+}
+
+/* ROLAGEM E BOTÕES DO HISTÓRICO */
+.historico-lista {
+  max-height: 335px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 10px;
+}
+.historico-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+.historico-acoes .btn-secondary {
+  padding: 10px 20px;
+  font-size: .85rem;
+}
+.historico-acoes .btn-secondary[hidden] { display: none; }
+
+/* RECURSOS DO NEGÓCIO: RECOLHÍVEL */
+.config-segment-mode button.segment-preview-header {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+button.segment-preview-header:focus-visible {
+  outline: 2px solid var(--crv-orange);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+.segment-preview-heading strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+.segment-preview-heading #segmentPreviewTitle {
+  color: var(--text-secondary);
+  font-size: .82rem;
+}
+.segment-preview-seta { color: var(--crv-orange); transition: transform .2s ease; }
+[aria-expanded="true"] > .segment-preview-seta { transform: rotate(180deg); }
+.config-segment-mode .segment-preview-content[hidden] { display: none; }
+
+@media (max-width: 600px) {
+  .historico-lista { max-height: 420px; }
+  .historico-acoes .btn-secondary { flex: 1 1 140px; box-sizing: border-box; padding-inline: 12px; min-height: 44px; }
+  .config-segment-mode button.segment-preview-header { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .config-segment-mode button.segment-preview-header .segment-resource-count { grid-column: 2; grid-row: 2; }
+  .segment-preview-seta { grid-column: 3; grid-row: 1; }
 }

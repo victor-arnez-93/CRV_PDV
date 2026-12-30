@@ -689,12 +689,16 @@ function initChart(registros, { inicio, fim }) {
 scales: {
   y: {
     beginAtZero: true,
+    // Sem vendas, a escala vai de R$ 0 a R$ 100 em vez de repetir R$ 0 e R$ 1.
+    suggestedMax: valores.some(v => Number(v) > 0) ? undefined : 100,
     ticks: {
+      maxTicksLimit: 6,
       callback: value => {
         return Number(value || 0).toLocaleString("pt-BR", {
           style: "currency",
           currency: "BRL",
-          maximumFractionDigits: 0
+          minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+          maximumFractionDigits: Number.isInteger(value) ? 0 : 2
         });
       }
     }

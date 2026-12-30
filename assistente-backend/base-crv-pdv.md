@@ -98,7 +98,7 @@ Se o item não entrar, abra **Produtos** e confira se o código está no cadastr
 
 É uma tela mais limpa do Caixa, feita para atender rápido. Ative em **Caixa / PDV → Modo balcão** e volte pelo botão **Modo completo**.
 
-Ele ainda traz **Vincular cliente**, **Em espera**, **Última venda**, **Atalhos** e **Dividir pagamento**. O **Modo completo** mostra o menu do sistema e a cobrança avulsa.
+Ele ainda traz **Vincular cliente**, **Em espera**, **Última venda** e **Atalhos**. O **Modo completo** mostra o menu do sistema e a cobrança avulsa.
 
 Operadores que não são Admin usam o Caixa somente no Modo Balcão.
 
@@ -123,13 +123,13 @@ No modo completo funcionam **F2** e **F4**. A lista também fica no botão **Ata
 
 ### Como divido o pagamento em duas formas?
 
-Dá sim, no Modo Balcão. Em **Venda rápida**, coloque os itens e clique em **Dividir pagamento**. Escolha duas formas diferentes, informe o valor de cada uma e clique em **Aplicar divisão**. A soma precisa fechar com o total.
+Dá sim, no Caixa normal e no Modo Balcão. Em **Venda rápida**, coloque os itens e, em **Forma de pagamento**, clique em **Dividir**. Escolha duas formas diferentes, informe o valor de cada uma e clique em **Aplicar divisão**. A soma precisa fechar com o total.
 
 No jogo, cada jogador pode pagar de um jeito: escolha a forma na linha de cada um.
 
 Confira os dois recebimentos e finalize a venda. São no máximo duas formas por venda.
 
-Se não aparecer: O botão **Dividir pagamento** só aparece no Modo Balcão, em **Venda rápida**, e só libera com itens no carrinho. Se for comanda, faça um **Pagamento parcial** para cada forma.
+Se não aparecer: O botão **Dividir** só aparece em **Venda rápida** e só libera com itens no carrinho. Se for comanda, faça um **Pagamento parcial** para cada forma.
 
 ### Como deixo uma venda em espera?
 
@@ -193,7 +193,7 @@ Se não aparecer: Pode ser permissão: o que cada operador enxerga é definido e
 
 Consegue sim. Abra **Vendas**, clique na venda e veja **Registrada por**. Em **Relatórios**, o **Histórico de caixas** mostra quem abriu e quem fechou.
 
-Para o resto, vá em **Configurações → Operadores**, bloco **Histórico de ações**: estornos, sangrias, comandas, cadastros e acessos, com filtro por pessoa.
+Para o resto, vá em **Configurações → Operadores**, bloco **Histórico de ações**: estornos, sangrias, comandas, cadastros e acessos, com filtro por pessoa e botão **Salvar em PDF**.
 
 Isso só fica certo se cada um entrar com o próprio nome em **Trocar operador**.
 

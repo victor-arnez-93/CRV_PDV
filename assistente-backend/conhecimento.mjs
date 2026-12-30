@@ -129,7 +129,7 @@ export const artigos = [
     id: "modo_balcao",
     pergunta: "O que é o Modo Balcão?",
     direto: [/modo balcao/, /modo completo/, /tela cheia/],
-    texto: "É uma tela mais limpa do Caixa, feita para atender rápido. Ative em **Caixa / PDV → Modo balcão** e volte pelo botão **Modo completo**.\n\nEle ainda traz **Vincular cliente**, **Em espera**, **Última venda**, **Atalhos** e **Dividir pagamento**. O **Modo completo** mostra o menu do sistema e a cobrança avulsa.\n\nOperadores que não são Admin usam o Caixa somente no Modo Balcão.",
+    texto: "É uma tela mais limpa do Caixa, feita para atender rápido. Ative em **Caixa / PDV → Modo balcão** e volte pelo botão **Modo completo**.\n\nEle ainda traz **Vincular cliente**, **Em espera**, **Última venda** e **Atalhos**. O **Modo completo** mostra o menu do sistema e a cobrança avulsa.\n\nOperadores que não são Admin usam o Caixa somente no Modo Balcão.",
     relacionados: ["atalhos", "venda_espera", "dividir_pagamento"]
   },
   {
@@ -152,8 +152,8 @@ export const artigos = [
     pergunta: "Como divido o pagamento em duas formas?",
     direto: [/pagamento misto/, /(?:dividir|divido|separar|rachar).{0,16}(?:pagamento|a conta|venda)/, /duas formas/, /(?:parte|metade|um pouco|resto|\d+(?: reais)?) (?:no|em|na) (?:pix|dinheiro|cartao|debito|credito).{0,34}(?:no|em|na) (?:pix|dinheiro|cartao|debito|credito)/],
     peso: 2,
-    texto: "Dá sim, no Modo Balcão. Em **Venda rápida**, coloque os itens e clique em **Dividir pagamento**. Escolha duas formas diferentes, informe o valor de cada uma e clique em **Aplicar divisão**. A soma precisa fechar com o total.\n\nNo jogo, cada jogador pode pagar de um jeito: escolha a forma na linha de cada um.\n\nConfira os dois recebimentos e finalize a venda. São no máximo duas formas por venda.",
-    seNaoAparece: "O botão **Dividir pagamento** só aparece no Modo Balcão, em **Venda rápida**, e só libera com itens no carrinho. Se for comanda, faça um **Pagamento parcial** para cada forma.",
+    texto: "Dá sim, no Caixa normal e no Modo Balcão. Em **Venda rápida**, coloque os itens e, em **Forma de pagamento**, clique em **Dividir**. Escolha duas formas diferentes, informe o valor de cada uma e clique em **Aplicar divisão**. A soma precisa fechar com o total.\n\nNo jogo, cada jogador pode pagar de um jeito: escolha a forma na linha de cada um.\n\nConfira os dois recebimentos e finalize a venda. São no máximo duas formas por venda.",
+    seNaoAparece: "O botão **Dividir** só aparece em **Venda rápida** e só libera com itens no carrinho. Se for comanda, faça um **Pagamento parcial** para cada forma.",
     relacionados: ["comanda_parcial", "venda_rapida"]
   },
   {
@@ -224,7 +224,7 @@ export const artigos = [
     pergunta: "Consigo ver qual operador fez a venda?",
     direto: [/(?:qual|que|quem).{0,16}(?:operador|funcionario|vendedor|usuario|atendente)?.{0,10}\b(?:fez|vendeu|lancou|registrou|abriu|fechou|estornou|cancelou|apagou|excluiu|mexeu|mudou|alterou)\b/, /historico de acoes/, /auditoria/, /(?:o que|acoes).{0,16}(?:operador|funcionario) (?:fez|faz)/],
     peso: 3,
-    texto: "Consegue sim. Abra **Vendas**, clique na venda e veja **Registrada por**. Em **Relatórios**, o **Histórico de caixas** mostra quem abriu e quem fechou.\n\nPara o resto, vá em **Configurações → Operadores**, bloco **Histórico de ações**: estornos, sangrias, comandas, cadastros e acessos, com filtro por pessoa.\n\nIsso só fica certo se cada um entrar com o próprio nome em **Trocar operador**.",
+    texto: "Consegue sim. Abra **Vendas**, clique na venda e veja **Registrada por**. Em **Relatórios**, o **Histórico de caixas** mostra quem abriu e quem fechou.\n\nPara o resto, vá em **Configurações → Operadores**, bloco **Histórico de ações**: estornos, sangrias, comandas, cadastros e acessos, com filtro por pessoa e botão **Salvar em PDF**.\n\nIsso só fica certo se cada um entrar com o próprio nome em **Trocar operador**.",
     seNaoAparece: "O **Histórico de ações** fica em **Configurações → Operadores**, que só abre para a conta principal ou para quem tem a permissão **Configurar empresa e operadores**.",
     relacionados: ["trocar_operador", "vendas_historico", "permissoes"]
   },

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <script src="js/core/boot.js"></script>
   <title>CRV PDV — Configurações</title>
-  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="icon" type="image/png" href="assets/favicon.png?v=2">
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/configuracoes.css" />
 
@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="CRV PDV">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png">
+  <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png?v=2">
   <link rel="stylesheet" href="css/mobile.css">
   <script src="js/core/pwa.js" defer></script>
   <script src="js/core/sw-register.js" defer></script>
@@ -314,21 +314,22 @@
     </div>
 
     <div class="segment-preview-card config-segment-mode">
-      <div class="segment-preview-header">
-        <div class="segment-preview-icon" aria-hidden="true">
+      <button class="segment-preview-header" id="btnRecursosNegocio" type="button" aria-expanded="false" aria-controls="segmentPreviewContent">
+        <span class="segment-preview-icon" aria-hidden="true">
           <i class="fa-solid fa-layer-group"></i>
-        </div>
+        </span>
 
-        <div class="segment-preview-heading">
+        <span class="segment-preview-heading">
           <span class="aparencia-eyebrow">Disponibilidade</span>
-          <h2>Recursos deste tipo de negócio</h2>
-          <p id="segmentPreviewTitle">Escolha o tipo de negócio para ver os recursos</p>
-        </div>
+          <strong>Recursos deste tipo de negócio</strong>
+          <span id="segmentPreviewTitle">Escolha o tipo de negócio para ver os recursos</span>
+        </span>
 
         <span class="segment-resource-count" id="segmentResourceCount" hidden></span>
-      </div>
+        <i class="fa-solid fa-chevron-down segment-preview-seta" aria-hidden="true"></i>
+      </button>
 
-      <div class="segment-preview-content" id="segmentPreviewContent">
+      <div class="segment-preview-content" id="segmentPreviewContent" hidden>
         <div class="segment-empty">
           Assim que você escolher o tipo de negócio, os módulos e recursos incluídos aparecerão aqui.
         </div>
@@ -487,11 +488,17 @@
               </label>
             </div>
 
-            <div class="historico-lista" id="listaHistoricoAcoes" aria-live="polite"></div>
+            <div class="historico-lista" id="listaHistoricoAcoes" tabindex="0" role="region" aria-label="Histórico de ações"></div>
 
-            <button class="btn-secondary historico-mais" id="btnHistoricoMais" type="button" hidden>
-              <span>Mostrar mais</span>
-            </button>
+            <div class="historico-acoes">
+              <button class="btn-secondary" id="btnHistoricoMais" type="button" hidden>
+                <span>Mostrar mais</span>
+              </button>
+              <button class="btn-secondary" id="btnHistoricoPDF" type="button" hidden>
+                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+                <span>Salvar em PDF</span>
+              </button>
+            </div>
           </div>
 
         </section>
@@ -673,6 +680,7 @@
 
 <script src="js/core/user.js"></script>
 <script src="js/core/config.js"></script>
+<script src="js/core/impressao-relatorio.js"></script>
 <script src="js/core/permissoes.js"></script>
 
 <!-- CORE OFFLINE -->

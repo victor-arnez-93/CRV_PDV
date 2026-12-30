@@ -5,6 +5,8 @@ const ferramentasBalcao = (() => {
   const vendaRapida = () => modoPDV === "venda" && caixa?.status === "aberto"
     && carrinho.every(item => !item.origem || item.origem === "pdv");
   const disponivel = () => modoBalcaoCaixa && vendaRapida() && !vendaEmProcessamento;
+  // Dividir pagamento vale nos dois modos do Caixa; as demais ferramentas, só no balcão.
+  const podeDividir = () => vendaRapida() && !vendaEmProcessamento;
   const podeConsultarClientes = () => window.crvOperadorPodeModulo?.("clientes", "visualizar") === true;
   let cliente = null;
   let parcelas = null;
@@ -51,14 +53,16 @@ const ferramentasBalcao = (() => {
 
     const ativo = modoBalcaoCaixa && vendaRapida();
     campo("balcaoFerramentas").hidden = !ativo;
-    campo("balcaoDividir").hidden = !ativo;
+    campo("balcaoDividir").hidden = !vendaRapida();
     campo("balcaoCliente").hidden = !podeConsultarClientes() && !cliente;
     campo("balcaoCliente").textContent = cliente?.nome || "Vincular cliente";
     const espera = vendasEmEspera().length;
     campo("balcaoEspera").textContent = espera ? `Em espera (${espera})` : "Em espera";
-    campo("balcaoDividir").textContent = parcelas
-      ? `Misto · ${parcelas.map(p => formas[p.forma]).join(" + ")}`
-      : "Dividir pagamento";
+    const resumo = campo("balcaoDivisaoResumo");
+    resumo.hidden = !parcelas || !vendaRapida();
+    resumo.textContent = parcelas
+      ? parcelas.map(p => `${formas[p.forma]} ${fmt(p.valor)}`).join(" + ")
+      : "";
     campo("balcaoDividir").classList.toggle("active", Boolean(parcelas));
     campo("balcaoDividir").disabled = !carrinho.length || centavos(calcularTotalCarrinho()) < 2 || !caixaOperavel() || vendaEmProcessamento || Boolean(envioPendente);
     campo("balcaoCliente").disabled = vendaEmProcessamento || Boolean(envioPendente);
@@ -221,7 +225,7 @@ const ferramentasBalcao = (() => {
   }
 
   function abrirDivisao() {
-    if (!disponivel() || !caixaOperavel() || !carrinho.length || envioPendente) return;
+    if (!podeDividir() || !caixaOperavel() || !carrinho.length || envioPendente) return;
     const total = centavos(calcularTotalCarrinho());
     if (total < 2) return;
     const opcoes = '<option value="">Escolha</option>' + Object.keys(formas).slice(0, 4)
@@ -269,6 +273,7 @@ const ferramentasBalcao = (() => {
         return;
       }
       parcelas = nova;
+      fecharSubopcoesCartaoCaixa();
       aplicarMetodoPagamentoCaixa(campo("balcaoDividir"), "misto");
       fechar();
     };
@@ -280,7 +285,7 @@ const ferramentasBalcao = (() => {
   }
 
   function protegida() {
-    return vendaEmProcessamento || Boolean(envioPendente);
+    return Boolean(envioPendente) || (modoBalcaoCaixa && vendaEmProcessamento);
   }
 
   function limparVenda() {

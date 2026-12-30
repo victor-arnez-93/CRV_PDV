@@ -105,21 +105,11 @@
   .topbar-title { max-width: none; letter-spacing: 0; }
   .topbar-weather { min-width: 0; padding-inline: 8px; gap: 4px; }
 
-  /* Aviso de conexão abaixo do cabeçalho: no rodapé ele cobria os botões das janelas,
-     e acima das janelas cobriria o título. */
   .crv-network-badge {
-    top: calc(64px + env(safe-area-inset-top));
-    right: auto;
-    bottom: auto;
-    left: 50%;
-    z-index: 95;
-    transform: translateX(-50%);
-    padding: 5px 10px;
     background-color: var(--bg-card) !important;
     font-size: .6rem;
-    white-space: nowrap;
+    padding: 5px 10px;
   }
-  .crv-network-badge.is-dismissed { transform: translate(-50%, -8px); }
 
   /* ===== BUSCA E FILTROS ===== */
   :is(.filtro-search-wrap, .comandas-search-wrap) > svg {
@@ -357,7 +347,6 @@
   .filtros-comandas-caixa button,
   .modal :is(.btn-ghost, .btn-secondary, .btn-primary, .btn-danger),
   .balcao-ferramentas .btn-ghost,
-  .balcao-dividir,
   .main-content .btn-ghost { min-height: 42px; }
 
   /* ===== CAIXA ===== */

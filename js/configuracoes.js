@@ -120,6 +120,44 @@ const ALIASES_TIPOS_NEGOCIO = {
   quadras_esportivas: "arena_quadras"
 };
 
+// Correção só na exibição: alguns nomes estão sem acento no catálogo do banco.
+const ACENTOS_RECURSOS = {
+  codigo: "código", minimo: "mínimo", minima: "mínima", movimentacao: "movimentação",
+  movimentacoes: "movimentações", servico: "serviço", servicos: "serviços",
+  variacoes: "variações", emissao: "emissão", balcao: "balcão", garcom: "garçom",
+  relatorios: "relatórios", configuracoes: "configurações", balanca: "balança"
+};
+
+function acentuarRecurso(nome) {
+  return String(nome || "").trim().replace(/[a-z]+(?![\u00C0-\u017F])/gi, palavra => {
+    const certa = ACENTOS_RECURSOS[palavra.toLowerCase()];
+    if (!certa) return palavra;
+    return palavra[0] === palavra[0].toUpperCase() ? certa[0].toUpperCase() + certa.slice(1) : certa;
+  });
+}
+
+// O que as telas oferecem junto com cada módulo, mesmo sem constar no catálogo.
+function completarRecursosDoSistema(nomes, tipo) {
+  const lista = nomes.map(acentuarRecurso);
+  const tem = nome => lista.some(item => item.toLocaleLowerCase("pt-BR") === nome.toLocaleLowerCase("pt-BR"));
+  const incluir = (...novos) => novos.forEach(nome => { if (!tem(nome)) lista.push(nome); });
+
+  if (tem("Caixa / PDV")) incluir("Desconto manual");
+  if (tem("Produtos")) {
+    incluir("Fornecedores", "Compras", "Código de barras", "Estoque mínimo");
+    if (TIPOS_COM_COMBOS.has(tipo)) incluir("Combos");
+  }
+  if (tem("Clientes")) incluir("Campanhas WhatsApp");
+  return lista;
+}
+
+// Mesmos tipos em que a categoria Combos aparece no cadastro de produtos.
+const TIPOS_COM_COMBOS = new Set([
+  "comercio_geral", "mercado_conveniencia", "padaria_confeitaria",
+  "lanchonete_cafeteria", "restaurante", "bar_adega", "arena_quadras"
+]);
+
+let catalogoFeatures = [];
 let catalogoNegociosCompleto = CATALOGO_NEGOCIOS_FALLBACK;
 let catalogoNegocios = CATALOGO_NEGOCIOS_FALLBACK;
 let previewNegocios = { ...PREVIEW_NEGOCIOS_FALLBACK };
@@ -345,6 +383,8 @@ async function carregarCatalogoNegocios() {
       (featuresResp.data || []).map(feature => [feature.codigo, feature])
     );
 
+    catalogoFeatures = featuresResp.data || [];
+
     const novoPreview = {};
     const novoPreviewFuturo = {};
 
@@ -541,6 +581,21 @@ atualizarPreviewSegmento();
   aplicarBloqueioConfiguracao();
 }
 
+// No tipo já salvo, vale o que está ligado de fato nesta empresa.
+function recursosDoTipo(tipo) {
+  const itens = (previewNegocios[tipo] || []).map(item => typeof item === "string" ? item : item?.nome || "");
+  const ligadas = window.CRV_FEATURES || {};
+  if (tipo !== normalizarTipoNegocio(CONFIG_EMPRESA?.tipo_negocio)
+      || !catalogoFeatures.length || !Object.keys(ligadas).length) return itens;
+
+  const features = catalogoFeatures.filter(item => item.nome && item.implementada === true);
+  const nomes = new Set(features.map(item => item.nome));
+  return [
+    ...itens.filter(nome => !nomes.has(nome)),
+    ...features.filter(item => ligadas[item.codigo] === true).map(item => item.nome)
+  ];
+}
+
 function atualizarPreviewSegmento() {
 
   const select =
@@ -562,7 +617,7 @@ function atualizarPreviewSegmento() {
     categoria.tipos.some(item => item.codigo === tipo)
   );
   const tipoInfo = grupo?.tipos.find(item => item.codigo === tipo);
-  const itens = previewNegocios[tipo] || [];
+  const itens = completarRecursosDoSistema(recursosDoTipo(tipo), tipo);
   const itensFuturos = [
     ...(previewFuturoNegocios[tipo] || []),
     ...RECURSOS_GERAIS_EM_EVOLUCAO
@@ -625,6 +680,8 @@ function atualizarPreviewSegmento() {
     "vendas",
     "produtos",
     "clientes",
+    "fornecedores",
+    "compras",
     "relatórios",
     "relatorios",
     "configurações",
@@ -722,7 +779,7 @@ function atualizarPreviewSegmento() {
   const futuros = [...new Set(
     itensFuturos
       .map(item => typeof item === "string" ? item : item?.nome)
-      .map(item => String(item || "").trim())
+      .map(acentuarRecurso)
       .filter(Boolean)
   )];
 
@@ -755,6 +812,13 @@ function atualizarPreviewSegmento() {
     content.appendChild(grupoEl);
   }
 }
+
+document.getElementById("btnRecursosNegocio")?.addEventListener("click", event => {
+  const botao = event.currentTarget;
+  const abrir = botao.getAttribute("aria-expanded") !== "true";
+  botao.setAttribute("aria-expanded", String(abrir));
+  document.getElementById("segmentPreviewContent").hidden = !abrir;
+});
 
 function atualizarPreviewFundo() {
   const select = document.getElementById("cfgFundoPreset");

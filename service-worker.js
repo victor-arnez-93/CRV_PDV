@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "crv-pdv-caixa";
-const CACHE_NAME = `${CACHE_PREFIX}-v32-aplicativo`;
+const CACHE_NAME = `${CACHE_PREFIX}-v33-ajustes`;
 
 // Ao publicar uma versão nova do sistema, aumente o número acima (v31, v32...).
 
@@ -21,6 +21,7 @@ const APP_SHELL = [
   "./assets/favicon.png",
   "./assets/logo1.png",
   "./assets/logo2.png",
+  "./assets/logo_fundo_balcao.png",
   "./js/supabase.js",
   "./js/auth.js",
   "./js/app.js",

@@ -2876,3 +2876,7 @@
 @media (min-width: 900px) {
   .edicao-massa-lista { height: clamp(190px, 40dvh, 440px); }
 }
+
+/* Cards da mesma linha com a mesma altura e os botões na mesma posição. */
+.produtos-grid:not(.modo-lista) .produto-card { height: 100%; box-sizing: border-box; }
+.produtos-grid:not(.modo-lista) .produto-card .produto-footer { margin-top: auto; align-self: stretch; }

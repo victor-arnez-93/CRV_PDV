@@ -22,7 +22,7 @@
 
 .dash-operacional-mini {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 16px;
   margin: 0 0 16px;
 }
@@ -396,8 +396,6 @@ html.crv-agenda-ativa .dash-only-agenda {
 ====================================================== */
 
 @media (max-width: 1100px) {
-  .dash-operacional-mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-
   .dash-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
@@ -926,4 +924,31 @@ html.crv-agenda-ativa .dash-only-agenda {
 @media (max-width: 560px) {
   .dash-greeting.com-logo-empresa > div:first-child { column-gap: 12px; }
   .com-logo-empresa .empresa-logo-saudacao { max-width: 84px; max-height: 52px; }
+}
+
+/* ===== ÚLTIMAS VENDAS ===== */
+.dash-ultimas-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.dash-ultimas-topo h3 { margin: 0; }
+.dash-ir-vendas {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--crv-orange);
+  font-size: .82rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.dash-ir-vendas:is(:hover, :focus-visible) { text-decoration: underline; }
+@media (max-width: 768px) {
+  .dash-ir-vendas { min-height: 44px; }
+  /* Com três botões, o último ocupa a linha inteira. */
+  .dash-op-mini-card:last-child { grid-column: 1 / -1; }
 }

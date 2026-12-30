@@ -298,7 +298,7 @@ function setupVistasModaisBalcao() {
 }
 
 function sairModoBalcaoCaixa() {
-  if (ferramentasBalcao.protegida()) return;
+  if (ferramentasBalcao.protegida() || vendaEmProcessamento) return;
   if (telaCheiaBalcao) {
     telaCheiaBalcao = false;
     if (document.fullscreenElement === document.documentElement) {
@@ -2049,7 +2049,7 @@ async function abrirCaixa() {
 // FECHAR CAIXA
 // ======================================================
 async function confirmarFechamento() {
-  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) {
+  if (ferramentasBalcao.protegida()) {
     await alertaCaixa("Venda em confirmação", "Finalize a venda atual antes de fechar o caixa.");
     return;
   }
@@ -2921,7 +2921,7 @@ item.onclick = async () => {
 // CARRINHO
 // ======================================================
 async function adicionarCarrinho(produto) {
-  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
+  if (ferramentasBalcao.protegida()) return;
   if (modoPDV === "comanda") {
     if (comandaAtiva?.id) return adicionarProdutoNaComanda(produto);
     await alertaCaixa("Selecione uma comanda", "Clique na comanda que receberá os produtos antes de adicionar itens.");
@@ -3291,7 +3291,7 @@ if (btnPlus) {
 }
 
 async function limparCarrinho() {
-  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
+  if (ferramentasBalcao.protegida()) return;
   if (modoPDV === "comanda") {
     if (comandaAtiva) await limparComandaAtiva();
     return;
@@ -3312,6 +3312,8 @@ async function limparCarrinho() {
     ferramentasBalcao.limparVenda();
     document.getElementById("inputDesconto").value = "";
     document.getElementById("valorRecebido").value = "";
+  } else if (metodoPagamento === "misto") {
+    ferramentasBalcao.limparVenda();
   }
   renderCarrinho();
 }
@@ -3511,7 +3513,7 @@ function atualizarAcoesPagamentoBalcao() {
 }
 
 function selecionarPagamento(botao) {
-  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
+  if (ferramentasBalcao.protegida()) return;
 
   const metodo = botao.dataset.method;
 
@@ -3590,7 +3592,7 @@ function fecharSubopcoesCartaoCaixa() {
 }
 
 function selecionarTipoCartaoRapido(botao) {
-  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
+  if (ferramentasBalcao.protegida()) return;
 
   const tipo = botao.dataset.cardType || "debito";
   const botaoCartao = document.querySelector('.pay-btn[data-method="cartao"]');
@@ -4434,7 +4436,7 @@ if (!sistemaOnline() || vendaPelaFila) {
 
     exibirModalSucesso(total, troco, vendaLocal);
     carrinho = [];
-    if (modoBalcaoCaixa) ferramentasBalcao.limparVenda();
+    ferramentasBalcao.limparVenda();
 
     const descontoInput = document.getElementById("inputDesconto");
     const valorRecebidoInput = document.getElementById("valorRecebido");
@@ -4753,7 +4755,7 @@ return {
     exibirModalSucesso(total, troco, vendaData);
 
     carrinho = [];
-    if (modoBalcaoCaixa) ferramentasBalcao.limparVenda();
+    ferramentasBalcao.limparVenda();
 
     const descontoInput = document.getElementById("inputDesconto");
     const valorRecebidoInput = document.getElementById("valorRecebido");
@@ -5389,8 +5391,8 @@ async function alterarModoPDV(modo) {
     return;
   }
 
-  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
-  if (modo !== modoPDV && modoBalcaoCaixa) ferramentasBalcao.limparVenda();
+  if (ferramentasBalcao.protegida()) return;
+  if (modo !== modoPDV && (modoBalcaoCaixa || metodoPagamento === "misto")) ferramentasBalcao.limparVenda();
   modoPDV = modo;
 
   const btnVenda = document.getElementById("btnModoVenda");
@@ -10011,7 +10013,7 @@ async function fecharComanda() {
 
 
 async function removerItemCarrinhoInterno(index) {
-  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
+  if (ferramentasBalcao.protegida()) return;
 
   const item = carrinho[index];
 
@@ -10132,7 +10134,7 @@ function cobrancaUnicaAgendaCaixa(item) {
 }
 
 async function alterarQuantidadeCarrinhoInterno(index, delta) {
-  if (modoBalcaoCaixa && ferramentasBalcao.protegida()) return;
+  if (ferramentasBalcao.protegida()) return;
 
   const item = carrinho[index];
 

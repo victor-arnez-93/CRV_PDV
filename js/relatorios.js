@@ -872,6 +872,12 @@ function renderGraficoHoras(vendas) {
         legend: {
           display: false
         }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          suggestedMax: dados.some(v => Number(v) > 0) ? undefined : 100
+        }
       }
     }
   });
@@ -1809,181 +1815,15 @@ async function montarControleJogosRelatorio() {
 }
 
 function abrirImpressaoRelatorio(titulo, conteudo, tipoRelatorio = titulo, opcoes = {}) {
-  const janela = opcoes.janela || window.open("", "_blank");
-  if (!janela) {
-    mostrarModalAviso("O navegador bloqueou a janela de impressão.");
-    return;
-  }
-
-  const filtros = opcoes.filtros ?? `${getPeriodoLabel()} (${getPeriodoDetalhado()})`;
-  janela.document.open();
-  janela.document.write(`
-    <html>
-    <head>
-      <meta charset="UTF-8">
-      <title>${escaparHTMLRelatorio(titulo)}_${escaparHTMLRelatorio(nomeFantasiaRelatorio)}_crv_pdv</title>
-
-      <style>
-        @page {
-          size: A4;
-          margin: 14mm;
-        }
-
-        * {
-          box-sizing: border-box;
-        }
-
-        body {
-          font-family: Arial, Helvetica, sans-serif;
-          color: #111;
-          margin: 0;
-          padding: 0;
-          background: #fff;
-          font-size: 12px;
-          line-height: 1.45;
-        }
-
-        .logo {
-          text-align: center;
-          margin-bottom: 14px;
-        }
-
-        .logo img {
-          height: 64px;
-          max-width: 180px;
-          object-fit: contain;
-        }
-
-        h1 {
-          text-align: center;
-          font-size: 20px;
-          margin: 0;
-          letter-spacing: 0.04em;
-          text-transform: uppercase;
-        }
-
-        .subtitulo {
-          text-align: center;
-          font-size: 12px;
-          color: #555;
-          margin-top: 4px;
-          margin-bottom: 22px;
-        }
-
-        .subtitulo span {
-          display: block;
-        }
-
-        h2 {
-          font-size: 14px;
-          margin: 22px 0 8px;
-          padding-bottom: 5px;
-          border-bottom: 1px solid #999;
-          text-transform: uppercase;
-        }
-
-        .resumo {
-          display: grid;
-          grid-template-columns: repeat(2, 1fr);
-          gap: 8px;
-          margin-bottom: 14px;
-        }
-
-        .box {
-          border: 1px solid #cfcfcf;
-          padding: 10px;
-          border-radius: 6px;
-        }
-
-        .label,
-        .box small {
-          display: block;
-          color: #555;
-          font-size: 11px;
-          text-transform: uppercase;
-          margin-bottom: 3px;
-        }
-
-        .valor,
-        .box strong {
-          display: block;
-          margin-top: 0;
-          font-size: 17px;
-          font-weight: bold;
-        }
-
-        p {
-          text-align: justify;
-          margin: 8px 0;
-        }
-
-        table {
-          width: 100%;
-          border-collapse: collapse;
-          margin-top: 8px;
-          page-break-inside: auto;
-        }
-
-        th {
-          background: #f1f1f1;
-          border: 1px solid #cfcfcf;
-          padding: 7px;
-          text-align: left;
-          font-size: 11px;
-          text-transform: uppercase;
-        }
-
-        td {
-          border: 1px solid #d8d8d8;
-          padding: 7px;
-          font-size: 11px;
-          vertical-align: top;
-        }
-
-        tr {
-          page-break-inside: avoid;
-        }
-
-        .right {
-          text-align: right;
-        }
-
-        .footer {
-          margin-top: 28px;
-          padding-top: 10px;
-          border-top: 1px solid #ccc;
-          text-align: center;
-          font-size: 10px;
-          color: #666;
-        }
-      </style>
-    </head>
-
-    <body>
-      <div class="logo">
-        <img src="assets/logo1.png">
-      </div>
-
-      <h1>${escaparHTMLRelatorio(titulo)}</h1>
-
-      <div class="subtitulo">
-        <span><strong>Tipo de relatório:</strong> ${escaparHTMLRelatorio(tipoRelatorio)}</span>
-        <span><strong>Filtros aplicados:</strong> ${escaparHTMLRelatorio(filtros)} • Gerado em ${new Date().toLocaleString("pt-BR")}</span>
-      </div>
-
-      ${conteudo}
-
-      <div class="footer">
-        CRV PDV • Relatório gerado automaticamente pelo sistema
-      </div>
-    </body>
-    </html>
-  `);
-  janela.onload = () => {
-    janela.focus();
-    janela.print();
-  };
-  janela.document.close();
+  window.crvImprimirRelatorio({
+    titulo,
+    conteudo,
+    tipo: tipoRelatorio,
+    filtros: opcoes.filtros ?? `${getPeriodoLabel()} (${getPeriodoDetalhado()})`,
+    empresa: nomeFantasiaRelatorio,
+    janela: opcoes.janela,
+    avisar: mostrarModalAviso
+  });
 }
 
 function exportarPDFFinanceiro() {
@@ -2110,7 +1950,7 @@ function exportarExcelFinanceiro() {
   wsPagamentos["!cols"] = [{ wch: 20 }, { wch: 18 }];
   aplicarEstilosBasicosExcel(wsPagamentos, { headerRow: 1, moedaColunasPorIndice: [1] });
   XLSX.utils.book_append_sheet(wb, wsPagamentos, "Pagamentos");
-  XLSX.writeFile(wb, `relatorio_financeiro_${nomeFantasiaRelatorio}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(wb, `relatorio_financeiro_${nomeFantasiaRelatorio}_${obterHojeLocalRelatorio()}.xlsx`);
 }
 
 function exportarExcelVendasProdutos() {
@@ -2141,7 +1981,7 @@ function exportarExcelVendasProdutos() {
   categorias["!cols"]=[{wch:48},{wch:16},{wch:26}];
   aplicarEstilosBasicosExcel(categorias,{headerRow:1,moedaColunasPorIndice:[2]});
   XLSX.utils.book_append_sheet(wb,categorias,"Categorias e subtotais");
-  XLSX.writeFile(wb, `relatorio_vendas_produtos_${nomeFantasiaRelatorio}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(wb, `relatorio_vendas_produtos_${nomeFantasiaRelatorio}_${obterHojeLocalRelatorio()}.xlsx`);
 }
 
 async function exportarExcelJogos() {
@@ -2171,7 +2011,7 @@ async function exportarExcelJogos() {
   ws["!autofilter"] = { ref: `A1:K${linhas.length}` };
   aplicarEstilosBasicosExcel(ws, { headerRow: 1, moedaColunasPorIndice: [8, 9] });
   XLSX.utils.book_append_sheet(wb, ws, "Controle de jogos");
-  XLSX.writeFile(wb, `controle_jogos_${nomeFantasiaRelatorio}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(wb, `controle_jogos_${nomeFantasiaRelatorio}_${obterHojeLocalRelatorio()}.xlsx`);
 }
 
 // ======================================================
@@ -2396,7 +2236,7 @@ function exportarExcelCompleto() {
 
   XLSX.writeFile(
     wb,
-    `relatorio_financeiro_${nomeFantasiaRelatorio}_crv_pdv_${new Date().toISOString().slice(0, 10)}.xlsx`
+    `relatorio_financeiro_${nomeFantasiaRelatorio}_crv_pdv_${obterHojeLocalRelatorio()}.xlsx`
   );
 }
 
