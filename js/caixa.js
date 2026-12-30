@@ -7295,6 +7295,16 @@ function abrirFinalizacaoJogoCaixa(jogoId) {
       el.addEventListener("change", atualizarTotalSelecionadoJogoCaixa);
     });
 
+  const checkTodos = document.getElementById("checkTodosJogadoresCaixa");
+  if (checkTodos) {
+    checkTodos.onchange = () => {
+      checksPendentesJogoCaixa().forEach(check => {
+        check.checked = checkTodos.checked;
+      });
+      atualizarTotalSelecionadoJogoCaixa();
+    };
+  }
+
   document
     .querySelectorAll(".jogo-caixa-valor-input")
     .forEach(input => {
@@ -7404,7 +7414,6 @@ async function aplicarRateioJogoCaixa() {
 
   linhasPendentes.forEach(row => {
     const inputValor = row.querySelector(".jogo-caixa-valor-input");
-    const check = row.querySelector(".jogo-caixa-check");
 
     let valorCentavos = baseCentavos;
 
@@ -7421,10 +7430,6 @@ async function aplicarRateioJogoCaixa() {
         maximumFractionDigits: 2
       });
     }
-
-    if (check) {
-      check.checked = true;
-    }
   });
 
   atualizarTotalSelecionadoJogoCaixa();
@@ -7437,7 +7442,7 @@ async function aplicarRateioJogoCaixa() {
 
     crvToast({
       titulo: "Rateio salvo",
-      mensagem: "Os valores individuais permanecerão no jogo até a quitação.",
+      mensagem: "Os valores ficam guardados no jogo. Agora marque quem está pagando.",
       tipo: "success",
       tempo: 5000
     });
@@ -7453,16 +7458,45 @@ async function aplicarRateioJogoCaixa() {
   }
 }
 
+// Só quem ainda pode ser cobrado: pagos e em comanda ficam desabilitados.
+function checksPendentesJogoCaixa() {
+  return [...document.querySelectorAll(".jogo-caixa-jogador-row .jogo-caixa-check")]
+    .filter(check => !check.disabled);
+}
+
+function atualizarSelecionarTodosJogoCaixa() {
+  const barra = document.getElementById("jogoCaixaSelecionarTodos");
+  const checkTodos = document.getElementById("checkTodosJogadoresCaixa");
+  const texto = document.getElementById("textoTodosJogadoresCaixa");
+  const contagem = document.getElementById("contagemJogadoresCaixa");
+  if (!barra || !checkTodos) return;
+
+  const checks = checksPendentesJogoCaixa();
+  const marcados = checks.filter(check => check.checked).length;
+  const todos = checks.length > 0 && marcados === checks.length;
+
+  barra.style.display = checks.length > 1 ? "flex" : "none";
+  checkTodos.checked = todos;
+  checkTodos.indeterminate = marcados > 0 && !todos;
+  if (texto) texto.textContent = todos ? "Desmarcar todos" : "Selecionar todos";
+  if (contagem) contagem.textContent = `${marcados} de ${checks.length} selecionados`;
+}
+
 function atualizarTotalSelecionadoJogoCaixa() {
+  atualizarSelecionarTodosJogoCaixa();
+
   const totalEl = document.getElementById("jogoCaixaTotalSelecionado");
 
-  const total = [...document.querySelectorAll(".jogo-caixa-jogador-row")]
+  const soma = [...document.querySelectorAll(".jogo-caixa-jogador-row")]
     .filter(row => row.querySelector(".jogo-caixa-check")?.checked)
     .reduce((acc, row) => {
       const valorInput = row.querySelector(".jogo-caixa-valor-input");
 
       return acc + normalizarNumero(valorInput?.value || 0);
     }, 0);
+
+  // Arredonda em centavos: somar vários rateios gera 219,99999 em vez de 220.
+  const total = Math.round(soma * 100) / 100;
 
   if (totalEl) {
     totalEl.textContent = fmt(total);

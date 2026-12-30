@@ -591,9 +591,6 @@ if (idsVendas.length) {
       };
     });
 
-document.getElementById("subtitleVendas").textContent =
-  `${vendasData.filter(v => v.comanda_evento !== "parcial").length} venda(s) concluída(s) · ${formatarDataTitulo(dataSelecionada)}`;
-
 atualizarTextoDataSelecionada();
 
   } catch (err) {
@@ -669,6 +666,9 @@ function renderResumo() {
 
   document.getElementById('resumoTotal').textContent    = fmt(total);
   document.getElementById('resumoQtd').textContent      = qtd;
+  // Mesmo número do cartão: canceladas ficam fora e o filtro vale para os dois.
+  document.getElementById('subtitleVendas').textContent =
+    `${qtd} venda(s) concluída(s) · ${formatarDataTitulo(dataSelecionada)}`;
   document.getElementById('resumoTicket').textContent   = fmt(ticket);
   document.getElementById('resumoDinheiro').textContent = fmt(dinheiro);
   document.getElementById('resumoCartao').textContent   = fmt(cartao);

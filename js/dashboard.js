@@ -22,6 +22,7 @@ function normalizarFormaPagamento(valor) {
   if (tipo.includes("dinheiro")) return "dinheiro";
   if (/cart|d[eé]bito|cr[eé]dito/.test(tipo)) return "cartao";
   if (tipo.includes("pix")) return "pix";
+  if (tipo.includes("misto")) return "misto";
 
   return "outros";
 }
