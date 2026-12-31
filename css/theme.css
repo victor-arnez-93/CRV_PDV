@@ -158,3 +158,30 @@
   --btn-danger-border:  rgba(180,40,40,0.2);
   --btn-danger-color:   #C0392B;
 }
+
+/* =============================================
+   SUPERFÍCIES POR FUNDO
+   Só os fundos novos: cartões, bordas e trama acompanham o tom da imagem.
+   Clássico e Gestão usam as cores padrão acima.
+   ============================================= */
+html[data-background-preset="sapphire"][data-theme="dark"] {
+  --bg-primary: #040812; --bg-secondary: #080e1b; --bg-card: #0b1323; --bg-elevated: #131e33; --bg-hover: #1a2843;
+  --border: #22314d; --sidebar-bg: #060b16; --topbar-bg: #060b16; --btn-primary-bg: #0b1323; --btn-ghost-border: #22314d;
+}
+html[data-background-preset="sapphire"][data-theme="light"] {
+  --bg-elevated: #ecf2fb; --bg-hover: #e0eaf8; --border: #cddaee;
+}
+html[data-background-preset="imperial"][data-theme="dark"] {
+  --bg-secondary: #0c0a07; --bg-card: #13110c; --bg-elevated: #1e1a12; --bg-hover: #282217;
+  --border: #372e1c; --sidebar-bg: #0a0906; --topbar-bg: #0a0906; --btn-primary-bg: #13110c; --btn-ghost-border: #372e1c;
+}
+html[data-background-preset="imperial"][data-theme="light"] {
+  --bg-elevated: #f8f3e9; --bg-hover: #f1e8d7; --border: #e6d9bf; --sidebar-bg: #fffdf9; --topbar-bg: #fffdf9;
+}
+html[data-background-preset="copper"][data-theme="dark"] {
+  --bg-secondary: #0f0b09; --bg-card: #16110e; --bg-elevated: #221915; --bg-hover: #2d211b;
+  --border: #3e2d24; --sidebar-bg: #0c0907; --topbar-bg: #0c0907; --btn-primary-bg: #16110e; --btn-ghost-border: #3e2d24;
+}
+html[data-background-preset="copper"][data-theme="light"] {
+  --bg-elevated: #f7f1ed; --bg-hover: #efe4dd; --border: #e5d5ca; --sidebar-bg: #fffdfc; --topbar-bg: #fffdfc;
+}

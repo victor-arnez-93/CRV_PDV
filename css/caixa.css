@@ -519,11 +519,6 @@
 }
 
 /* ===== MANUAL ===== */
-.pdv-manual {
-  padding: 16px;
-  margin-top: 4px;
-}
-
 .btn-toggle-manual {
   margin-bottom: 10px;
 
@@ -535,40 +530,6 @@
   font-size: .74rem;
 
   gap: 6px;
-}
-
-.pdv-manual {
-  overflow: hidden;
-
-  max-height: 260px;
-
-  opacity: 1;
-
-  transition:
-    max-height .28s ease,
-    opacity .22s ease,
-    transform .22s ease;
-}
-
-.pdv-manual.manual-card-oculto {
-  max-height: 0;
-
-  opacity: 0;
-
-  transform: translateY(-6px);
-
-  margin: 0;
-
-  padding-top: 0;
-  padding-bottom: 0;
-
-  pointer-events: none;
-}
-
-.pdv-manual-row {
-  display: flex;
-  gap: 8px;
-  align-items: flex-end;
 }
 
 /* ===== CARRINHO ===== */
@@ -2526,12 +2487,6 @@ body.light .jogo-caixa-status.cobranca {
   color: #FF5050;
 }
 
-.pdv-manual-aviso {
-  margin: 0 0 12px;
-  font-size: .76rem;
-  color: var(--text-muted);
-}
-
 .pay-card-wrap {
   display: flex;
   flex-direction: column;
@@ -3229,34 +3184,6 @@ body.light .jogo-caixa-status.cobranca {
     font-size: .86rem;
   }
 
-  /* --- MANUAL --- */
-
-  .pdv-manual {
-    padding: 12px 10px;
-    margin-top: 0;
-  }
-
-  .pdv-manual-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-
-  .pdv-manual-row .input-group,
-  .pdv-manual-row .input-group[style] {
-    width: 100% !important;
-    flex: none !important;
-    min-width: 0 !important;
-  }
-
-  .pdv-manual-row button {
-    width: 100%;
-    min-height: 42px;
-    height: 42px;
-    justify-content: center;
-    font-size: .78rem;
-  }
-
   /* --- CARRINHO --- */
 
   .pdv-cart {
@@ -3771,7 +3698,6 @@ body.light .jogo-caixa-status.cobranca {
   }
 
   #btnFecharCaixa,
-  .pdv-manual-row button,
   .pay-btn,
   .pdv-finalizar,
   .modal-footer button,
@@ -4216,7 +4142,6 @@ body.light .jogo-caixa-status.cobranca {
 [data-theme="dark"] .produto-caixa-item,
 [data-theme="dark"] .tipo-itens-caixa-menu,
 [data-theme="dark"] .pdv-cart,
-[data-theme="dark"] .pdv-manual,
 [data-theme="dark"] .pdv-atividade {
   background: #111111;
 }
@@ -4424,7 +4349,6 @@ body.light .jogo-caixa-status.cobranca {
      BOTÕES DO MODO COMPLETO
   ====================================================== */
 
-  .pdv-left > #btnToggleCobrancaAvulsa,
   .pdv-left > #btnToggleAtividadesRecentes {
     box-sizing: border-box;
     width: min(100%, 320px);
@@ -4684,7 +4608,6 @@ body.light .jogo-caixa-status.cobranca {
   }
 
   .pdv-cart,
-  .pdv-manual,
   .comanda-card,
   .pdv-historico,
   .dash-card {
@@ -4850,16 +4773,14 @@ body.caixa-modo-balcao .pdv-search {
 
 body.caixa-modo-balcao .pdv-quick-header a[href="produtos.html"],
 body.caixa-modo-balcao .pdv-section-divider,
-body.caixa-modo-balcao #btnToggleCobrancaAvulsa,
-body.caixa-modo-balcao .pdv-manual,
+body.caixa-modo-balcao #btnCobrancaAvulsa,
 body.caixa-modo-balcao #btnToggleAtividadesRecentes,
 body.caixa-modo-balcao .pdv-atividade {
   display: none;
 }
 
 body.caixa-operador-restrito #btnModoBalcao,
-body.caixa-operador-restrito #btnToggleCobrancaAvulsa,
-body.caixa-operador-restrito .pdv-manual {
+body.caixa-operador-restrito #btnCobrancaAvulsa {
   display: none !important;
 }
 
@@ -6271,3 +6192,65 @@ body.caixa-modo-balcao #caixaCarrinho > .caixa-pagamento-corpo.caixa-pagamento-c
   .cart-item-qty { grid-area: 2 / 1; justify-self: start; }
   .cart-item-price { grid-area: 2 / 2; }
 }
+
+/* ===== COBRANÇA AVULSA: botão discreto e janela própria ===== */
+.btn-cobranca-avulsa {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font: 400 .75rem/1.6 var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn-cobranca-avulsa:hover { color: var(--text-accent); }
+.btn-cobranca-avulsa:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 3px; border-radius: 6px; }
+.modal-cobranca-avulsa { box-sizing: border-box; width: min(560px, calc(100vw - 24px)); }
+.modal-cobranca-avulsa .modal-header { gap: 14px; align-items: flex-start; }
+.modal-cobranca-avulsa .modal-header small { display: block; margin-top: 4px; font-size: .8rem; line-height: 1.45; }
+.modal-cobranca-avulsa .modal-header .btn-ghost { flex: 0 0 auto; }
+.modal-cobranca-avulsa .modal-body { display: grid; gap: 14px; }
+.modal-cobranca-avulsa .input-group { margin: 0; min-width: 0; }
+.cobranca-avulsa-linha { display: grid; grid-template-columns: 1.2fr 1.2fr .8fr; gap: 12px; }
+@media (max-width: 480px) {
+  .cobranca-avulsa-linha { grid-template-columns: 1fr 1fr; }
+  .cobranca-avulsa-linha > :first-child { grid-column: 1 / -1; }
+}
+
+/* ===== SANGRIA E SUPRIMENTO: registro e histórico lado a lado ===== */
+.mov-caixa-lista { align-content: start; overscroll-behavior: contain; }
+.mov-caixa-lista:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: 12px; }
+@media (min-width: 861px) {
+  .modal-movimentacoes-caixa {
+    width: min(980px, calc(100vw - 48px));
+    max-width: none;
+    max-height: min(620px, calc(100dvh - 32px));
+  }
+  .modal-movimentacoes-caixa .modal-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 14px 18px;
+    padding-right: 0;
+    overflow: hidden;
+  }
+  .mov-caixa-resumo { grid-column: 1 / -1; margin: 0; }
+  .mov-caixa-resumo > div { flex-direction: row; align-items: center; justify-content: space-between; }
+  .mov-caixa-form { align-self: start; margin: 0; }
+  .mov-caixa-form .form-row { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; }
+  .mov-caixa-form .input-group { min-width: 0; margin: 0; }
+  /* O histórico acompanha a altura do formulário e rola por dentro */
+  .mov-caixa-historico { min-height: 0; height: 318px; grid-template-rows: auto minmax(0, 1fr); }
+  .mov-caixa-lista { min-height: 0; overflow-y: auto; padding-right: 6px; }
+}
+@media (max-width: 860px) {
+  .mov-caixa-lista { max-height: 42dvh; overflow-y: auto; padding-right: 4px; }
+}
+
+.modal-cobranca-avulsa .modal-footer > button { white-space: nowrap; }
+.modal-cobranca-avulsa .modal-footer > .btn-secondary { min-width: 210px; justify-content: center; }
+
+.pdv-quick-actions .btn-cobranca-avulsa { font-family: var(--font-display); font-size: .74rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }

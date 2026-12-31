@@ -118,10 +118,8 @@
     const send = form.querySelector("button");
     const retry = root.querySelector("[data-retry]");
     const support = root.querySelector("[data-support]");
-    // No cabeçalho o robô não cobre botões das telas. No celular, só o Caixa tem espaço para ele ali.
-    const headerActions = page === "caixa" || window.matchMedia("(min-width: 769px)").matches
-      ? document.querySelector(".topbar-actions")
-      : null;
+    // No cabeçalho o robô não cobre botões das telas.
+    const headerActions = document.querySelector(".topbar-actions");
     const existingModal = () => document.querySelector("dialog[open]");
 
     document.body.append(root);
@@ -146,14 +144,45 @@
     let closeTimer = 0;
     let outsidePointerDown = false;
 
+    // Varia a frase sem repetir a última que apareceu na conversa.
+    const pick = phrases => {
+      const said = transcript.findLast(item => item.role === "assistant")?.content || "";
+      const fresh = phrases.filter(phrase => !said.includes(phrase));
+      return fresh[Math.floor(Math.random() * fresh.length)] || phrases[0];
+    };
+
     const courtesyReplies = [
-      [/^(bom dia|boa tarde|boa noite)(?: (?:robo|assistente))?(?: tudo (?:bem|certo))?$/, phrase => {
+      [/^(bom dia|boa tarde|boa noite)(?: (?:robo|assistente|amigo|amigao))?(?: tudo (?:bem|certo|joia))?$/, phrase => {
         const greeting = phrase.match(/^(bom dia|boa tarde|boa noite)/)[0];
-        return greeting[0].toUpperCase() + greeting.slice(1) + "! Como posso te ajudar?";
+        return greeting[0].toUpperCase() + greeting.slice(1) + "! " + pick([
+          "Que bom te ver por aqui. No que posso ajudar?",
+          "Como estão as coisas por aí? Me conta no que te ajudo.",
+          "Pronto para mais uma. O que você precisa?"
+        ]);
       }],
-      [/^(?:(?:o+i+|ola+|opa|e ai|fala)(?: (?:robo|assistente|crv pdv))?(?: tudo (?:bem|certo))?|tudo (?:bem|certo))(?: por ai)?$/, () => "Oi! Tudo certo por aqui, e por aí? Me conta no que posso te ajudar."],
-      [/^(?:(?:muito |muitissimo )?obrigad[oa]|valeu(?: mesmo)?|agradeco|brigad[oa])(?: pela ajuda| assistente| robo)?$/, () => "De nada! Precisando, é só chamar."],
-      [/^(?:tchau|ate (?:logo|mais|amanha|depois))(?: assistente| robo)?$/, () => "Até mais! Se precisar, estou por aqui."],
+      [/^(?:feliz (?:ano novo|natal|ano)|boas festas|bom (?:feriado|descanso|fim de semana|final de semana))(?: (?:robo|assistente|pra voce|para voce))*$/, () => pick([
+        "Obrigado! Tudo de bom para você e para toda a equipe aí.",
+        "Valeu pelo carinho! Que seja ótimo para vocês também."
+      ])],
+      [/^(?:k{2,}|(?:ha|he|rs){2,}|rs)$/, () => pick(["Haha, bom humor ajuda qualquer dia!", "Rir faz bem! Precisando de algo, estou aqui."])],
+      [/^(?:(?:voce|vc|tu) (?:e|eh) (?:(?:muito|mto|bem) )?(?:top|bom|boa|legal|fera|demais|gente boa|incrivel|inteligente|esperto|show)|(?:gostei|adorei)(?: (?:muito )?(?:de voce|de vc))?|parabens)(?: (?:demais|mesmo))?$/, () => pick([
+        "Opa, valeu! Isso me anima. Conta comigo sempre que precisar.",
+        "Que legal ouvir isso! Estou aqui para facilitar o seu dia."
+      ])],
+      [/^(?:(?:o+i+|ola+|opa|e ai|fala)(?: (?:robo|assistente|crv pdv))?(?: tudo (?:bem|certo))?|tudo (?:bem|certo))(?: por ai)?$/, () => pick([
+        "Oi! Tudo certo por aqui, e por aí? Me conta no que posso te ajudar.",
+        "Oi! Que bom te ver. O que vamos resolver hoje?",
+        "Opa, tudo ótimo! E você? Pode mandar sua dúvida do jeito que quiser."
+      ])],
+      [/^(?:(?:muito |muitissimo )?obrigad[oa]|valeu(?: mesmo)?|agradeco|brigad[oa])(?: pela ajuda| assistente| robo)?$/, () => pick([
+        "De nada! Precisando, é só chamar.",
+        "Imagina, foi um prazer! Bom trabalho aí.",
+        "Por nada! Estou aqui sempre que precisar."
+      ])],
+      [/^(?:tchau|ate (?:logo|mais|amanha|depois))(?: assistente| robo)?$/, () => pick([
+        "Até mais! Se precisar, estou por aqui.",
+        "Até logo! Boas vendas por aí."
+      ])],
       [/^(?:quem (?:e|eh) (?:voce|vc)|(?:o )?que (?:voce|vc) (?:faz|pode fazer)|(?:como|em que) (?:voce|vc) pode me ajudar)$/, () => "Sou o assistente virtual do CRV PDV, não uma pessoa. Conheço as telas do sistema e te mostro o caminho de cada tarefa. Não vejo os dados da sua empresa e não faço lançamentos por você. Se eu não souber algo, te passo para o suporte da CRV, que é gente de verdade."]
     ];
 
@@ -465,13 +494,13 @@
       input.value = "";
       storeConversation();
       setBusy(true);
-      updateStatus("Preparando o assistente…", true);
+      updateStatus("Já estou vendo isso para você…", true);
       let slowShown = false;
       let consulting = false;
       const slow = setTimeout(() => {
         slowShown = true;
         if (pending === controller) updateStatus(consulting
-          ? "Ainda estou consultando a base do CRV PDV. Sua pergunta continua aqui."
+          ? "Quase lá, só mais um instante. Sua pergunta continua aqui."
           : "Isso pode levar alguns instantes. Sua pergunta continua aqui.", true);
       }, 12_000);
       const mode = describeMode();
@@ -489,8 +518,8 @@
         if (error || !token || !empresaId) throw new Error("sessao");
         consulting = true;
         updateStatus(slowShown
-          ? "Consultando a base do CRV PDV… Sua pergunta continua aqui."
-          : "Consultando a base do CRV PDV…", true);
+          ? "Procurando a melhor resposta… Sua pergunta continua aqui."
+          : "Procurando a melhor resposta…", true);
         const response = await fetch(baseUrl + "/api/chat", {
           method: "POST",
           cache: "no-store",

@@ -48,7 +48,10 @@
     $("compraMes").classList.toggle("active", periodo.inicio === hoje().slice(0,7)+"-01" && periodo.fim === hoje());
     $("compraTrimestre").classList.toggle("active", periodo.inicio === diasAtras(89) && periodo.fim === hoje());
     for (const id of ["compraHoje","compraMes","compraTrimestre"]) $(id).setAttribute("aria-pressed",String($(id).classList.contains("active")));
+    const porPeriodo = !diaUnico && !["compraMes","compraTrimestre"].some(id => $(id).classList.contains("active"));
+    $("compraPeriodo").classList.toggle("active", porPeriodo);
     $("compraPeriodo").title = rotuloPeriodo();
+    $("compraDataSelecionada").textContent = `${diaUnico ? "Data selecionada" : "Período selecionado"}: ${rotuloPeriodo()}`;
     formPeriodo.elements.inicio.max = formPeriodo.elements.fim.max = hoje();
     formPeriodo.elements.inicio.value = periodo.inicio;
     formPeriodo.elements.fim.value = periodo.fim;
@@ -288,7 +291,16 @@
     window.lucide?.createIcons();
   }
 
+  // Com um filtro escondido ligado, o botão avisa quantos são.
+  function atualizarBotaoFiltros() {
+    const ligados = [filtroFornecedor.value, filtroProduto.value, filtroCategoria.value, custo !== "todas"].filter(Boolean).length;
+    const botao = $("comprasFiltros");
+    botao.classList.toggle("active", ligados > 0);
+    botao.querySelector("span").textContent = ligados ? `Filtros (${ligados})` : "Filtros";
+  }
+
   function refiltrar() {
+    atualizarBotaoFiltros();
     if (!carregadas) return;
     limite = 50;
     const itens = comprasVisiveis();
@@ -338,6 +350,11 @@
   inicioNav.addEventListener("click", () => moverDia(-1));
   fimNav.addEventListener("click", () => moverDia(1));
   $("compraHoje").addEventListener("click", () => selecionarPeriodo(hoje()));
+  $("comprasFiltros").addEventListener("click", () => {
+    const caixa = $("comprasMaisFiltros");
+    caixa.hidden = !caixa.hidden;
+    $("comprasFiltros").setAttribute("aria-expanded", String(!caixa.hidden));
+  });
   $("compraPeriodo").addEventListener("click", () => alternarPeriodo(formPeriodo.hidden));
   formPeriodo.addEventListener("submit", event => {
     event.preventDefault();

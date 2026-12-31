@@ -572,7 +572,8 @@ atualizarPreviewSegmento();
 
   const fundoPreset = document.getElementById("cfgFundoPreset");
   if (fundoPreset) {
-    fundoPreset.value = data.fundo_preset || "classico";
+    // Fundo que saiu da lista volta para o clássico.
+    fundoPreset.value = window.CRV_FUNDOS_PRESET?.[data.fundo_preset] ? data.fundo_preset : "classico";
   }
 
   atualizarPreviewFundo();
@@ -1125,6 +1126,31 @@ function removerLogoEmpresa() {
 // FEEDBACK WHATSAPP
 // ======================================================
 
+// Aba Sobre: ao publicar uma versão nova, atualize aqui e o CACHE_NAME em service-worker.js.
+const CRV_VERSAO = {
+  numero: "39",
+  data: "janeiro de 2027",
+  novidades: [
+    ["fa-palette", "Fundos novos: Sapphire, Imperial e Copper, para tema claro e escuro."],
+    ["fa-clock-rotate-left", "Histórico de ações com aba própria e filtros por pessoa, período e tipo."],
+    ["fa-table-columns", "Menu com logo fixa e topo mais organizado, mesmo com o menu recolhido."],
+    ["fa-cash-register", "Sangria e suprimento em uma janela mais ampla, com o histórico ao lado."],
+    ["fa-truck", "Compras com o mesmo visual do histórico de vendas."],
+    ["fa-comments", "Assistente mais simpático e com respostas mais naturais."]
+  ]
+};
+
+function initSobreSistema() {
+  const versao = document.getElementById("sobreVersao");
+  if (!versao) return;
+  versao.textContent = `${CRV_VERSAO.numero} · ${CRV_VERSAO.data}`;
+  document.getElementById("sobreNovidades").innerHTML = CRV_VERSAO.novidades
+    .map(([icone, texto]) => `<li><i class="fa-solid ${icone}" aria-hidden="true"></i><span>${texto}</span></li>`).join("");
+  document.getElementById("sobreSuporteLink").href = "https://wa.me/5515997021387?text=" + encodeURIComponent(
+    `Olá, equipe CRV. Preciso de ajuda com o CRV PDV (versão ${CRV_VERSAO.numero}):`
+  );
+}
+
 function initFeedbackLink() {
   const link = document.getElementById("cfgFeedbackLink");
 
@@ -1182,6 +1208,10 @@ function initConfigTabs() {
       sec: document.getElementById("secOperadores")
     },
     {
+      tab: document.getElementById("tabHistorico"),
+      sec: document.getElementById("secHistorico")
+    },
+    {
       tab: document.getElementById("tabSobreSistema"),
       sec: document.getElementById("secSobreSistema")
     }
@@ -1208,6 +1238,8 @@ function initConfigTabs() {
       ) {
         await window.crvPermissoes.carregarOperadores();
       }
+
+      if (item.tab.id === "tabHistorico") await window.crvPermissoes?.abrirHistorico?.();
     });
   });
     const params = new URLSearchParams(window.location.search);
@@ -1251,6 +1283,10 @@ async function aguardarEmpresaECarregarConfiguracoes() {
   if (params.get("aba") === "operadores") {
     document.getElementById("tabOperadores")?.click();
   }
+
+  if (params.get("aba") === "historico") {
+    document.getElementById("tabHistorico")?.click();
+  }
 }
 
 // ======================================================
@@ -1265,6 +1301,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   initMascaras();
   initFeedbackLink();
+  initSobreSistema();
   initConfigTabs();
 
   botoesSalvar.forEach(btn => btn.addEventListener("click", salvarConfiguracoes));

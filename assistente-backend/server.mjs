@@ -102,13 +102,15 @@ function obterContexto(body, pergunta) {
   return {
     pergunta,
     ultimaResposta: ultimaResposta?.content.slice(0, 1500) || "",
+    conversa: anteriores.filter(item => ["user", "assistant"].includes(item?.role) && typeof item.content === "string")
+      .map(item => ({ role: item.role, content: item.content.slice(0, 400) })),
     anterior: anterior?.content.slice(0, 500) || "",
     tela: telas.has(body.tela) ? body.tela : "",
     modo: body.tela === "caixa" && modos.has(body.modo) ? body.modo : ""
   };
 }
 
-async function classificar(messages, signal) {
+async function chamarModelo(messages, signal, limite = 32_000) {
   const effort = {
     "grok-4.3": "none",
     "openai/gpt-oss-20b": "low"
@@ -118,7 +120,7 @@ async function classificar(messages, signal) {
     method: "POST",
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
     body: JSON.stringify({ model, messages, max_completion_tokens: 512, ...options }),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(32_000)])
+    signal: AbortSignal.any([signal, AbortSignal.timeout(limite)])
   });
   if (!response.ok) {
     console.warn("[Assistente] Provedor HTTP", response.status);
@@ -126,7 +128,7 @@ async function classificar(messages, signal) {
   }
   const data = await response.json();
   const text = data?.choices?.[0]?.message?.content;
-  return { codigo: typeof text === "string" ? text.trim() : "" };
+  return { texto: typeof text === "string" ? text.trim() : "" };
 }
 
 const server = createServer({ requestTimeout: 20_000, headersTimeout: 10_000 }, async (req, res) => {
@@ -174,12 +176,20 @@ const server = createServer({ requestTimeout: 20_000, headersTimeout: 10_000 }, 
     activeUsers.add(access.userId);
     res.once("close", abort);
     try {
-      const result = await classificar(plano.mensagens, controller.signal).catch(error => {
+      const consultar = (mensagens, limite) => chamarModelo(mensagens, controller.signal, limite).catch(error => {
         if (!controller.signal.aborted) console.warn("[Assistente] Provedor sem resposta", error.name);
         return { status: 502 };
       });
+      const result = await consultar(plano.mensagens);
       if (res.destroyed) return;
-      return reply(res, 200, result.status ? plano.semModelo() : plano.concluir(result.codigo), cors);
+      let resposta = result.status ? plano.semModelo() : plano.concluir(result.texto);
+      if (resposta.papo) {
+        const { papo } = resposta;
+        const conversa = await consultar(papo.mensagens, 12_000);
+        if (res.destroyed) return;
+        resposta = conversa.status ? papo.semModelo() : papo.concluir(conversa.texto);
+      }
+      return reply(res, 200, resposta, cors);
     } finally {
       res.off("close", abort);
       activeUsers.delete(access.userId);

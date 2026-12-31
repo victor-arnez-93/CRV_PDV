@@ -3,27 +3,40 @@
   display: none !important;
 }
 
-.compras-nota {
+/* Cabeçalho, resumo e filtros no mesmo padrão do Histórico de Vendas. */
+.compras-page .compras-nota {
   margin: 0;
   padding: 12px 24px;
   color: var(--text-muted);
-  font-size: .75rem;
+  font-size: 12px;
+  line-height: 1.6;
 }
-
-.compras-navegacao,
-.compras-periodo-form {
+.compras-navegacao {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
 }
-
+.compras-data { margin-left: 6px; color: var(--text-muted); font-weight: 700; }
+.compras-grupo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.compras-page .compras-filtros > .filtros-right { gap: 6px 14px; }
+.compras-page .compras-filtros .filtros-left { flex: 1 1 280px; }
+.compras-periodo-form,
+.compras-mais-filtros {
+  display: flex;
+  align-items: center;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
 .compras-periodo-form { align-items: end; }
 .compras-periodo-form .input-group { margin: 0; min-width: 0; }
-.compras-periodo-form p { flex-basis: 100%; }
+.compras-periodo-form p { flex-basis: 100%; margin: 0; }
 .compras-periodo-form p:empty { display: none; }
-.compras-fornecedor { width: min(225px, 100%); height: 40px; }
+.compras-mais-filtros select.input { flex: 1 1 190px; width: auto; min-width: 0; min-height: 40px; padding-block: 8px; line-height: 1.4; }
 
 .compras-page .vendas-table th:nth-child(5),
 .compras-page .vendas-table td:nth-child(5) {
@@ -61,22 +74,14 @@
 }
 
 @media (max-width: 768px) {
-  .compras-nota { padding: 6px 0 12px; }
-  .compras-page .compras-navegacao .filtro-btn,
-  .compras-page .compras-periodo-form .filtro-btn,
-  .compras-page .vendas-filtros .filtro-btn {
-    min-width: 0;
-    margin: 0;
-    padding-inline: 9px;
-  }
-  .compras-navegacao, .compras-periodo-form { gap: 5px; }
-  .compras-page .vendas-filtros .filtros-right { flex-direction: row; justify-content: center; }
+  .compras-page .compras-nota { padding: 4px 4px 12px; }
+  .compras-page .compras-filtros .filtros-left { flex: 0 0 auto; width: 100%; }
+  .compras-mais-filtros select.input { flex-basis: 100%; }
   .compras-page .vendas-table { min-width: 750px; }
   .compras-dialog .modal-footer a { max-width: 100%; }
 }
 
 /* Painel gerencial de compras — segue os cards e cores de Vendas/Dashboard. */
-.compras-page .compras-nota {padding:0 0 14px; font-size:.8rem;}
 .compras-graficos {display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:16px;}
 .compras-painel {padding:18px; min-width:0;}
 .compras-painel h3 {display:flex; align-items:center; gap:8px; font-size:1rem; margin-bottom:5px;}
@@ -94,8 +99,8 @@
 .compras-page .compras-precos-table :is(th,td) {display:table-cell !important;}
 .compras-precos-table td {white-space:normal;}
 .compras-precos-table td:first-child {min-width:150px;}
-.compras-aumento {color:var(--danger,#ef4444); font-weight:700;}
-.compras-reducao {color:var(--success,#22c55e); font-weight:700;}
+.compra-aumento {color:var(--danger,#ef4444); font-weight:700;}
+.compra-reducao {color:var(--success,#22c55e); font-weight:700;}
 .compras-historico-titulo {margin:0 0 12px; font-size:1rem;}
 @media(max-width:850px){.compras-graficos {grid-template-columns:1fr;} .compras-painel{padding:14px;}}
 /* No mobile, rolagem horizontal preserva identificação e valores. */
@@ -103,14 +108,6 @@
 
 /* Mesma hierarquia de Vendas: cabeçalho, resumo, filtros, histórico e análises. */
 .compras-page .vendas-resumo { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.compras-page .compras-filtros { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
-.compras-page .compras-navegacao { margin:0; }
-.compras-page .compras-periodo-form { margin:0; }
-.compras-filtro-linha { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
-.compras-filtro-linha .filtros-left { min-width: min(240px,100%); }
-.compras-filtro-selects { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-.compras-filtro-selects .compras-fornecedor { width:100%; min-width:0; }
-.compras-page .compras-nota { font-size:.75rem; margin-bottom:0; padding-bottom:10px; }
 #comprasAnalises { margin-top:20px; }
 .compras-grafico-tempo { position:relative; min-width:0; width:100%; height:220px; overflow:auto; }
 .compras-barra-trilho { height:4px; border-radius:2px; }
@@ -119,30 +116,9 @@
 .compras-page #novaCompra { white-space:nowrap; }
 @media(max-width:768px) {
   .compras-page .vendas-resumo { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .compras-filtro-selects { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .compras-filtro-selects select:first-child { grid-column:1/-1; }
-}
-@media(max-width:420px) {
-  .compras-filtro-selects { grid-template-columns:1fr; }
 }
 
 /* Preserva a altura útil do texto mesmo com zoom e fontes maiores. */
-.compras-page .compras-filtro-selects {grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));}
-.compras-page .compras-filtro-selects select.input {
-  height:auto;
-  min-height:44px;
-  padding:9px 12px;
-  line-height:1.45;
-}
-.compras-page .compras-nota {
-  height:auto;
-  max-height:none;
-  line-height:1.5;
-  padding:0 0 14px;
-  white-space:normal;
-  overflow-wrap:anywhere;
-  font-size:.84rem;
-}
 .compras-page .resumo-card :is(.card-title,.card-value),
 .compras-page .page-header p,
 .compras-page .vendas-table :is(th,td) {
@@ -158,12 +134,8 @@
 .compras-page .vendas-table :is(td,th) {max-width:none; word-break:normal;}
 .compras-page .vendas-table td {overflow-wrap:anywhere;}
 .compras-page .vendas-table .venda-total {white-space:nowrap;}
-.compras-page .compras-filtros .filtro-btn {height:auto; min-height:36px; line-height:1.35; white-space:normal;}
 @media(max-width:768px) {
   .compras-page .resumo-card {grid-template-columns:minmax(0,1fr);}
   .compras-page .resumo-card .card-value {text-align:left; overflow-wrap:anywhere;}
-  .compras-page .compras-filtros .filtros-right {flex-wrap:wrap;}
-  .compras-page .compras-filtro-selects {grid-template-columns:minmax(0,1fr);}
 }
-.compras-page #compraBusca {height:auto; min-height:44px; padding-block:9px; line-height:1.45;}
 .compras-page .vendas-table .venda-item-nome {overflow-wrap:anywhere;}

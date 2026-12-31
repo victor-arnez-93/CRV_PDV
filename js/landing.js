@@ -305,6 +305,11 @@
     bloco.style.setProperty("--y", `${evento.clientY - caixa.top}px`);
   });
 
+  // Cena final: só se mexe enquanto está na tela.
+  const cenaFinal = document.querySelector(".final");
+  if (!semMovimento.matches) new IntersectionObserver(([entrada]) =>
+    cenaFinal.classList.toggle("viva", entrada.isIntersecting), { threshold: .2 }).observe(cenaFinal);
+
   // O botão flutuante sai quando já há outro do WhatsApp na tela, nem cobre a simulação.
   const flutuante = document.getElementById("flutuante");
   const comBotao = new Set();

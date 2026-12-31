@@ -174,6 +174,11 @@
     Operadores
   </button>
 
+  <button class="config-tab" id="tabHistorico" data-crv-especial="configurar_empresa" type="button">
+    <i class="fa-solid fa-clock-rotate-left"></i>
+    Histórico de ações
+  </button>
+
   <button class="config-tab" id="tabSobreSistema" type="button">
     <i class="fa-solid fa-circle-info"></i>
     Sobre o sistema
@@ -404,9 +409,9 @@
       <select id="cfgFundoPreset">
         <option value="classico">Clássico CRV</option>
         <option value="grafico">Gestão</option>
-        <option value="financeiro">Financeiro</option>
-        <option value="circuito">Circuito</option>
-        <option value="conexoes">Conexões</option>
+        <option value="sapphire">Sapphire</option>
+        <option value="imperial">Imperial</option>
+        <option value="copper">Copper</option>
       </select>
     </div>
 
@@ -470,22 +475,69 @@
             </div>
           </div>
 
+        </section>
+      </section>
+
+      <section class="config-section" id="secHistorico">
+        <section class="config-grid operadores-grid">
+
           <div class="card config-card config-card-wide">
-            <div class="operadores-header">
+            <div class="operadores-header historico-topo">
               <div>
                 <h2>Histórico de ações</h2>
                 <p class="config-muted">
                   Veja quem abriu e fechou o caixa, estornou, mexeu em comandas, cadastros e acessos.
                 </p>
               </div>
+              <button class="btn-secondary" id="btnHistoricoPDF" type="button" hidden>
+                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+                <span>Salvar em PDF</span>
+              </button>
+            </div>
 
+            <div class="historico-filtros">
               <label class="historico-filtro">
-                <span class="input-label">Mostrar ações de</span>
+                <span class="input-label">Quem fez</span>
                 <select class="input" id="historicoOperador">
                   <option value="">Todos</option>
                   <option value="principal">Conta principal</option>
                 </select>
               </label>
+              <label class="historico-filtro">
+                <span class="input-label">Período</span>
+                <select class="input" id="historicoPeriodo">
+                  <option value="">Todo o período</option>
+                  <option value="hoje">Hoje</option>
+                  <option value="ontem">Ontem</option>
+                  <option value="7">Últimos 7 dias</option>
+                  <option value="30">Últimos 30 dias</option>
+                  <option value="datas">Escolher datas</option>
+                </select>
+              </label>
+              <label class="historico-filtro">
+                <span class="input-label">Tipo de ação</span>
+                <select class="input" id="historicoTipo">
+                  <option value="">Todas</option>
+                  <option value="caixa">Caixa e sangrias</option>
+                  <option value="vendas">Estornos e cancelamentos</option>
+                  <option value="comandas">Comandas</option>
+                  <option value="produtos">Produtos e estoque</option>
+                  <option value="clientes">Clientes</option>
+                  <option value="agenda">Agenda</option>
+                  <option value="acessos">Operadores e acessos</option>
+                  <option value="empresa">Dados da empresa</option>
+                </select>
+              </label>
+              <div class="historico-datas" id="historicoDatas" hidden>
+                <label class="historico-filtro">
+                  <span class="input-label">De</span>
+                  <input class="input" id="historicoDe" type="date" />
+                </label>
+                <label class="historico-filtro">
+                  <span class="input-label">Até</span>
+                  <input class="input" id="historicoAte" type="date" />
+                </label>
+              </div>
             </div>
 
             <div class="historico-lista" id="listaHistoricoAcoes" tabindex="0" role="region" aria-label="Histórico de ações"></div>
@@ -494,10 +546,6 @@
               <button class="btn-secondary" id="btnHistoricoMais" type="button" hidden>
                 <span>Mostrar mais</span>
               </button>
-              <button class="btn-secondary" id="btnHistoricoPDF" type="button" hidden>
-                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
-                <span>Salvar em PDF</span>
-              </button>
             </div>
           </div>
 
@@ -505,30 +553,41 @@
       </section>
 
       <section class="config-section" id="secSobreSistema">
-        <div class="card config-card crv-card crv-card-sobre">
-          <div class="crv-card-title">
-            <img src="assets/logo2.png" alt="CRV" class="crv-card-logo" />
-            <h2>CRV Soluções em TI</h2>
+        <div class="sobre-grid">
+
+          <div class="card config-card sobre-produto">
+            <img src="assets/logo_topo.png" alt="CRV PDV" class="sobre-logo" width="240" height="112" />
+            <p class="sobre-frase">Caixa, estoque, comandas e agenda no mesmo lugar.</p>
+            <span class="sobre-versao"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Versão <b id="sobreVersao"></b></span>
+
+            <div class="sobre-suporte">
+              <strong>Precisa de ajuda?</strong>
+              <p>Fale direto com a equipe que faz o sistema.</p>
+              <a class="sobre-btn-suporte" id="sobreSuporteLink" href="https://wa.me/5515997021387" target="_blank" rel="noopener">
+                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                Falar com o suporte
+              </a>
+              <a class="sobre-link" id="cfgFeedbackLink" href="https://wa.me/5515997021387" target="_blank" rel="noopener">Enviar feedback</a>
+            </div>
           </div>
 
-          <p>Envie sugestões, melhorias ou dúvidas sobre o sistema.</p>
-
-          <div class="crv-links">
-            <a href="https://www.instagram.com/crvsolucoesemti" target="_blank" rel="noopener">
-              <i class="fa-brands fa-instagram"></i>
-              @crvsolucoesemti
-            </a>
-
-            <a href="https://crvsolucoesti.com" target="_blank" rel="noopener">
-              <i class="fa-solid fa-globe"></i>
-              crvsolucoesti.com
-            </a>
-
-            <a id="cfgFeedbackLink" href="https://wa.me/5515997021387" target="_blank" rel="noopener">
-              <i class="fa-brands fa-whatsapp"></i>
-              Enviar feedback
-            </a>
+          <div class="card config-card sobre-novidades">
+            <h2>Novidades desta versão</h2>
+            <ul id="sobreNovidades"></ul>
           </div>
+
+          <div class="card config-card sobre-empresa">
+            <img src="assets/logo2.png" alt="" width="46" height="46" />
+            <div>
+              <strong>CRV Soluções em TI</strong>
+              <span>Quem desenvolve e cuida do CRV PDV</span>
+            </div>
+            <div class="sobre-empresa-links">
+              <a href="https://www.instagram.com/crvsolucoesemti" target="_blank" rel="noopener"><i class="fa-brands fa-instagram" aria-hidden="true"></i> @crvsolucoesemti</a>
+              <a href="https://crvsolucoesti.com" target="_blank" rel="noopener"><i class="fa-solid fa-globe" aria-hidden="true"></i> crvsolucoesti.com</a>
+            </div>
+          </div>
+
         </div>
       </section>
 
@@ -553,9 +612,7 @@
       <input type="hidden" id="operadorIdEdicao" />
 
       <p class="config-muted">
-        Defina o nome, usuário interno e perfil. O perfil Admin possui acesso
-        completo; os demais usam o Caixa no modo balcão e seguem as telas
-        liberadas nas permissões.
+        A pessoa entra com este usuário e senha em Trocar operador, sem precisar de e-mail.
       </p>
 
       <div class="form-row">
@@ -573,21 +630,23 @@
       <div class="form-row">
         <div class="input-group">
           <label class="input-label" for="operadorSenha">Senha interna</label>
-          <input class="input" id="operadorSenha" type="password" placeholder="Senha interna" />
+          <input class="input" id="operadorSenha" type="password" placeholder="Senha interna" autocomplete="new-password" />
         </div>
 
         <div class="input-group">
           <label class="input-label" for="operadorPerfil">Perfil</label>
           <select class="input" id="operadorPerfil">
-            <option value="admin">Admin — acesso completo</option>
-            <option value="gerente">Gerente — gestão operacional</option>
-            <option value="operador">Operador — operação básica</option>
-            <option value="caixa">Caixa — vendas e comandas</option>
-            <option value="agenda">Agenda — horários e clientes</option>
-            <option value="relatorios">Relatórios — consulta gerencial</option>
+            <option value="admin">Admin</option>
+            <option value="gerente">Gerente</option>
+            <option value="operador">Operador</option>
+            <option value="caixa">Caixa</option>
+            <option value="agenda">Agenda</option>
+            <option value="relatorios">Relatórios</option>
           </select>
         </div>
       </div>
+
+      <p class="operador-ajuda-perfil"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span><span id="operadorPerfilAjuda" role="status"></span> As telas de cada um são ajustadas depois, em Permissões.</span></p>
     </div>
 
     <div class="modal-footer">

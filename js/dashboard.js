@@ -477,14 +477,12 @@ function atualizarStatusCaixa(caixaAtual) {
     dot.classList.remove("closed");
     dot.classList.add("open");
 
-    text.textContent = "Caixa aberto";
-    text.style.color = "var(--crv-green)";
+    crvAplicarStatusCaixa(true, caixaAtual);
   } else {
     dot.classList.remove("open");
     dot.classList.add("closed");
 
-    text.textContent = "Caixa fechado";
-    text.style.color = "";
+    crvAplicarStatusCaixa(false);
   }
 }
 

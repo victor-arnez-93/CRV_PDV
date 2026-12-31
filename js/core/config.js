@@ -30,26 +30,26 @@ const CRV_FUNDOS_PRESET = Object.freeze({
     blur: "1.2px",
     escala: "1.012"
   },
-  financeiro: {
-    nome: "Financeiro",
-    claro: "assets/fundo_5.png",
-    escuro: "assets/fundo_4.png",
-    blur: "1.4px",
-    escala: "1.014"
+  sapphire: {
+    nome: "Sapphire",
+    claro: "assets/fundo_sapphire_claro.png",
+    escuro: "assets/fundo_sapphire_escuro.png",
+    blur: "0px",
+    escala: "1"
   },
-  circuito: {
-    nome: "Circuito",
-    claro: "assets/fundo_6.png",
-    escuro: "assets/fundo_1.1.png",
-    blur: "1.8px",
-    escala: "1.018"
+  imperial: {
+    nome: "Imperial",
+    claro: "assets/fundo_imperial_claro.png",
+    escuro: "assets/fundo_imperial_escuro.png",
+    blur: "0px",
+    escala: "1"
   },
-  conexoes: {
-    nome: "Conexoes",
-    claro: "assets/fundo_7.png",
-    escuro: "assets/fundo_9.png",
-    blur: "1.4px",
-    escala: "1.014"
+  copper: {
+    nome: "Copper",
+    claro: "assets/fundo_copper_claro.png",
+    escuro: "assets/fundo_copper_escuro.png",
+    blur: "0px",
+    escala: "1"
   }
 });
 
@@ -350,6 +350,7 @@ function aplicarConfiguracoesSistema(cfg) {
 
     el.classList.add("ready");
   });
+  window.crvAtualizarNomeEmpresaTopo?.();
 
   aplicarModulosNaSidebar();
 }

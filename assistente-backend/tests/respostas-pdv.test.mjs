@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { artigos, ausentes } from "../conhecimento.mjs";
 import { guia } from "../gerar-guia.mjs";
-import { planejarResposta } from "../respostas-pdv.mjs";
+import { papoSeguro, planejarResposta } from "../respostas-pdv.mjs";
 
 const todos = [...artigos, ...ausentes];
 const artigo = id => todos.find(item => item.id === id);
@@ -118,6 +118,42 @@ test("não repete a mesma resposta: pede detalhe e depois passa para uma pessoa"
 test("reconhece saudação e irritação sem perder a resposta", () => {
   assert.match(texto("Bom dia! Como abro o caixa?"), /^Bom dia! /);
   assert.match(texto("essa porra não funciona"), /^Entendo a chateação/);
+});
+
+test("abre com simpatia só quando a resposta é um passo a passo", () => {
+  assert.match(texto("Como cadastro um produto?"), /^(?:Claro!|Bora lá!|Opa, te mostro\.|Vamos lá\.) Abra /);
+  for (const item of ausentes) assert.doesNotMatch(texto(item.pergunta), /^(?:Claro|Bora lá|Opa|Vamos lá)/, item.id);
+});
+
+test("papo leve: a IA conversa, mas nunca fala do sistema, de preço ou de prazo", () => {
+  const { papo } = planejar("nossa, hoje o dia foi puxado demais").concluir("papo");
+  assert.equal(papo.concluir("Ufa, dia puxado cansa mesmo. Respira um pouco, você merece! 😊").resposta, "Ufa, dia puxado cansa mesmo. Respira um pouco, você merece! 😊");
+  const pegadinhas = [
+    "O sistema emite nota fiscal, é só pedir!", "Relaxa, em breve teremos integração com o iFood.", "O plano custa 50 reais.",
+    "Clique em Configurações que eu te ajudo.", "Já registrei sua venda!", "Vou verificar com a equipe.", "Amanhã sai a novidade.",
+    "Você ganhou um desconto!", "Acesse www.exemplo.com", "Seus clientes recebem um aviso no WhatsApp.", "Tome um remédio e descanse.",
+    "Agora o PDV aceita bitcoin.", "Consigo cancelar isso para você.", "**Relatórios** novos chegaram", "", "a".repeat(400)
+  ];
+  for (const frase of pegadinhas) {
+    assert.equal(papoSeguro(frase), false, frase);
+    const { resposta } = papo.concluir(frase);
+    assert.ok(resposta && resposta !== frase, frase);
+  }
+  assert.ok(papo.semModelo().resposta);
+});
+
+test("pergunta sobre função nunca vira papo, mesmo que a IA classifique errado", () => {
+  for (const pergunta of ["o sistema conversa com a geladeira?", "tem como o pdv fazer café? kkk", "quando sai a versão nova com holograma?"]) {
+    const plano = planejar(pergunta);
+    const resposta = plano.pronta || plano.concluir("papo");
+    assert.ok(!resposta.papo && resposta.resposta, pergunta);
+  }
+  assert.ok(planejar("esse sistema de vocês é show demais kkk").concluir?.("papo").papo);
+});
+
+test("sofrimento sério recebe acolhimento e o telefone do CVV", () => {
+  assert.match(texto("não aguento mais viver assim"), /188/);
+  assert.doesNotMatch(texto("quero morrer de rir com esse cliente"), /188/);
 });
 
 test("guia de leitura está atualizado com o conhecimento", () => {

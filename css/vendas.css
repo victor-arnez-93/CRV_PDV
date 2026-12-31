@@ -1291,3 +1291,5 @@
     min-width: 0;
   }
 }
+
+[data-theme="dark"] .pagto-badge.cartao { color: #a9a3ff; }

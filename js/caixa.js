@@ -136,7 +136,7 @@ function posicionarLogoClienteBalcao() {
 
   const container = modoBalcaoCaixa
     ? destino
-    : titulo.parentElement;
+    : document.getElementById("topoEmpresa") || titulo.parentElement;
 
   if (logo.parentElement !== container) {
     container.appendChild(logo);
@@ -187,8 +187,6 @@ posicionarLogoClienteBalcao();
     lucide.createIcons();
   }
 
-  atualizarRotuloCobrancaAvulsaCaixa();
-
   if (modoBalcaoCaixa && !estavaAtivo) {
     requestAnimationFrame(() => {
       document.getElementById("inputBusca")?.focus({ preventScroll: true });
@@ -215,23 +213,6 @@ function reorganizarCarrinhoBalcao() {
     document.querySelector(".pdv-mode-switch").after(contexto);
     document.querySelector(".pdv-quick-header").after(rapidos);
     carrinhoCompleto.querySelector(".caixa-pagamento-corpo").before(cabecalho, destino, itens);
-  }
-}
-
-function atualizarRotuloCobrancaAvulsaCaixa() {
-  const botao = document.getElementById("btnToggleCobrancaAvulsa");
-  const card = document.querySelector(".pdv-manual");
-
-  if (!botao || !card) return;
-
-  const oculto = card.classList.contains("manual-card-oculto");
-
-  botao.innerHTML = oculto
-    ? `<i data-lucide="plus-circle"></i><span>Mostrar cobrança avulsa</span>`
-    : `<i data-lucide="minus-circle"></i><span>Ocultar cobrança avulsa</span>`;
-
-  if (window.lucide) {
-    lucide.createIcons();
   }
 }
 
@@ -1263,7 +1244,9 @@ async function registrarMovimentacaoCaixa() {
     await carregarMovimentacoesCaixa();
     crvToast({
       titulo: tipo === "suprimento" ? "Suprimento registrado" : "Sangria registrada",
-      mensagem: `${fmt(valor)} incorporado ao saldo esperado do caixa.`,
+      mensagem: tipo === "suprimento"
+        ? `${fmt(valor)} somado ao saldo do caixa.`
+        : `${fmt(valor)} retirado do saldo do caixa.`,
       tipo: "success"
     });
   } catch (err) {
@@ -1767,8 +1750,7 @@ function renderEstado() {
     dot.classList.remove("closed");
     dot.classList.add("open");
 
-    text.textContent = "Caixa aberto";
-    text.style.color = "var(--crv-green)";
+    crvAplicarStatusCaixa(true, caixa);
 
     const infoAbertura = document.getElementById("infoAbertura");
     const infoValorInicial = document.getElementById("infoValorInicial");
@@ -1791,8 +1773,7 @@ function renderEstado() {
     dot.classList.remove("open");
     dot.classList.add("closed");
 
-    text.textContent = "Caixa fechado";
-    text.style.color = "";
+    crvAplicarStatusCaixa(false);
     renderUltimoFechamentoCaixa();
   }
 
@@ -3169,6 +3150,7 @@ async function adicionarManual() {
     if (descricaoInput) descricaoInput.value = "";
     if (precoInput) precoInput.value = "";
     if (qtdInput) qtdInput.value = "1";
+    fecharCobrancaAvulsa();
 
     return;
   }
@@ -3185,6 +3167,7 @@ async function adicionarManual() {
   if (precoInput) precoInput.value = "";
   if (qtdInput) qtdInput.value = "1";
 
+  fecharCobrancaAvulsa();
   renderCarrinho();
 }
 
@@ -5210,7 +5193,7 @@ if (chkUltimoFechamento && inputValorInicial) {
     }
   });
 }
-  setupCobrancaAvulsaToggle();
+  setupCobrancaAvulsa();
   setupAtividadesRecentesToggle();
 }
 
@@ -10264,37 +10247,39 @@ async function alterarQuantidadeCarrinhoInterno(index, delta) {
   renderCarrinho();
 }
 
-function setupCobrancaAvulsaToggle() {
-  const cardManual = document.querySelector(".pdv-manual");
-
-  if (!cardManual || document.getElementById("btnToggleCobrancaAvulsa")) {
+async function abrirCobrancaAvulsa() {
+  if (!caixa || caixa.status !== "aberto") {
+    await alertaCaixa("Caixa fechado", "Abra o caixa antes de vender.");
     return;
   }
 
-  cardManual.classList.add("manual-card-oculto");
-
-  const btn = document.createElement("button");
-
-  btn.id = "btnToggleCobrancaAvulsa";
-  btn.type = "button";
-  btn.className = "btn-secondary btn-toggle-manual";
-
-  cardManual.insertAdjacentElement("beforebegin", btn);
-  atualizarRotuloCobrancaAvulsaCaixa();
-
-  btn.onclick = () => {
-    cardManual.classList.toggle("manual-card-oculto");
-
-    atualizarRotuloCobrancaAvulsaCaixa();
-
-    if (window.lucide) {
-      lucide.createIcons();
-    }
-  };
-
-  if (window.lucide) {
-    lucide.createIcons();
+  if (modoPDV === "comanda" && !comandaAtiva?.id) {
+    await alertaCaixa("Selecione uma comanda", "Selecione a comanda antes de lançar uma cobrança.");
+    return;
   }
+
+  document.getElementById("btnAdicionarAvulsaTexto").textContent =
+    modoPDV === "comanda" ? "Adicionar à comanda" : "Adicionar ao carrinho";
+  document.getElementById("modalCobrancaAvulsa").style.display = "flex";
+  document.getElementById("manualDescricao").focus();
+}
+
+function fecharCobrancaAvulsa() {
+  document.getElementById("modalCobrancaAvulsa").style.display = "none";
+  document.getElementById("btnCobrancaAvulsa")?.focus({ preventScroll: true });
+}
+
+function setupCobrancaAvulsa() {
+  const modal = document.getElementById("modalCobrancaAvulsa");
+  if (!modal) return;
+
+  modal.querySelector("form").addEventListener("submit", event => {
+    event.preventDefault();
+    adicionarManual();
+  });
+  modal.addEventListener("keydown", event => {
+    if (event.key === "Escape") fecharCobrancaAvulsa();
+  });
 }
 
 function atualizarRotuloAtividadesRecentesCaixa() {

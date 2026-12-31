@@ -3894,7 +3894,7 @@ async function atualizarStatusCaixa() {
   try {
     const { data, error } = await sb
       .from("caixa")
-      .select("id,status")
+      .select("id,status,data_abertura")
       .eq("empresa_id", obterEmpresaId())
       .eq("status", "aberto")
       .limit(1);
@@ -3904,13 +3904,11 @@ async function atualizarStatusCaixa() {
     if (data && data.length > 0) {
       dot.classList.remove("closed");
       dot.classList.add("open");
-      text.textContent = "Caixa aberto";
-      text.style.color = "var(--crv-green)";
+      crvAplicarStatusCaixa(true, data[0]);
     } else {
       dot.classList.remove("open");
       dot.classList.add("closed");
-      text.textContent = "Caixa fechado";
-      text.style.color = "";
+      crvAplicarStatusCaixa(false);
     }
 
   } catch (err) {

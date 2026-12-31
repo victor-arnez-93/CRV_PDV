@@ -496,10 +496,7 @@ html[data-theme="dark"] .tema svg { fill: currentColor; }
 /* ===== A CRV ===== */
 .crv { padding: clamp(76px, 9vw, 132px) 0; overflow: clip; background: radial-gradient(55% 60% at 20% 25%, #0d3f96, transparent 72%), radial-gradient(50% 60% at 100% 90%, #0a2f73, transparent 70%), #040b1b; color: #fff; }
 .crv::before { opacity: .15; }
-.crv-grade { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px clamp(32px, 5vw, 80px); align-items: center; }
-.crv-foto { position: relative; padding: 10px; border-radius: 28px 28px 28px 9px; background: linear-gradient(140deg, #7fb6ff, #0b46b4 30%, #071a3f 65%, #D4A843); box-shadow: 0 60px 100px -40px #000; }
-.crv-foto img { width: 100%; border-radius: 20px 20px 20px 4px; }
-.crv-logo { width: 210px; margin-bottom: 24px; }
+.crv-grade { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 40px clamp(32px, 5vw, 80px); align-items: center; }
 .crv h2 em .palavra > span { background: linear-gradient(100deg, #9fd8ff, #46a0ff); -webkit-background-clip: text; background-clip: text; }
 .crv-texto p { margin-top: 20px; color: #d2def2; }
 .passos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin: clamp(56px, 7vw, 92px) 0 0; padding: 0; list-style: none; counter-reset: passo; }
@@ -547,14 +544,22 @@ html[data-theme="light"] .final::after { background: linear-gradient(90deg, #e4e
 .rodape { padding: clamp(56px, 6vw, 88px) 0 calc(26px + env(safe-area-inset-bottom)); overflow: clip; background: radial-gradient(60% 90% at 12% 0%, #0b3a8c, transparent 70%), radial-gradient(40% 80% at 100% 100%, #0a2f73, transparent 70%), #030815; color: #c9d8f0; }
 .rodape::before { opacity: .15; }
 .rodape :focus-visible, :is(.negocios, .crv, .centro) :focus-visible { outline-color: #fff; }
-.rodape-grade { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, .8fr) minmax(0, .95fr) minmax(250px, 1fr); gap: 40px clamp(24px, 3.4vw, 56px); }
-.rodape-marca img { width: min(100%, 340px); }
+.rodape-grade { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, .7fr) minmax(0, .85fr) minmax(276px, 1.1fr); gap: 40px clamp(22px, 3vw, 50px); }
+.rodape-marca .brilho { width: min(100%, 340px); }
 .rodape-marca p { max-width: 34ch; margin-top: 22px; }
 .rodape h2 { margin-bottom: 10px; color: #fff; font-size: 1.3rem; font-weight: 700; letter-spacing: 0; }
 .rodape nav a { overflow-wrap: anywhere; display: flex; align-items: center; gap: 10px; min-height: 44px; color: #c9d8f0; text-decoration: none; transition: color .2s, transform .25s; }
 .rodape nav a:hover { color: #fff; transform: translateX(4px); }
-.rodape nav p { min-height: 44px; padding-top: 9px; }
-.rodape nav svg { flex: none; width: 21px; fill: none; stroke: #ffd071; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rodape nav p { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.rodape nav:last-child a { gap: 12px; min-height: 48px; overflow-wrap: normal; white-space: nowrap; }
+.selo { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px 12px 12px 4px; background: var(--selo); box-shadow: inset 0 1px 0 #ffffff5c, 0 10px 20px -10px #000; transition: transform .25s; }
+.selo svg { width: 19px; height: 19px; fill: #fff; }
+.rodape nav a:hover .selo { transform: scale(1.08) rotate(-4deg); }
+.selo.zap { --selo: linear-gradient(150deg, #3fe07a, #0f9d4c); }
+.selo.carta { --selo: linear-gradient(150deg, #ffcf6b, #c98516); }
+.selo.insta { --selo: radial-gradient(circle at 25% 105%, #ffd776 8%, #f4633b 38%, #d02f86 68%, #6a41d8); }
+.selo.mundo { --selo: linear-gradient(150deg, #5cb4ff, #1558c9); }
+.selo.ponto { --selo: linear-gradient(150deg, #ff8d7a, #cf3646); }
 .rodape-fim { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; margin-top: 48px; padding-top: 24px; border-top: 1px solid #7fb2ff40; font-size: .94rem; }
 .rodape-crv { display: flex; align-items: center; gap: 16px; color: inherit; text-decoration: none; }
 .rodape-crv img { width: 128px; }
@@ -672,4 +677,57 @@ html[data-theme="light"] .final::after { background: linear-gradient(90deg, #e4e
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ===== LOGO COM REFLEXO: a luz passa só dentro do desenho da marca ===== */
+.brilho { position: relative; animation: flutua 7s ease-in-out infinite; }
+.brilho img { display: block; width: 100%; height: auto; }
+.brilho::after { content: ""; position: absolute; inset: 0; background: linear-gradient(112deg, transparent 42%, #ffffffd9 50%, transparent 58%) 140% 0 / 260% 100% no-repeat; -webkit-mask: var(--marca) center / 100% 100% no-repeat; mask: var(--marca) center / 100% 100% no-repeat; animation: reluz 6s ease-in-out infinite; pointer-events: none; }
+.brilho::before { content: ""; position: absolute; inset: 8% 0; z-index: -1; background: radial-gradient(closest-side, #2f8bff52, transparent); animation: respira 7s ease-in-out infinite; }
+@keyframes flutua { 50% { transform: translateY(-7px); } }
+@keyframes reluz { 0%, 35% { background-position: 140% 0; } 75%, 100% { background-position: -40% 0; } }
+@keyframes respira { 50% { opacity: .45; } }
+.crv-selo { display: grid; place-items: center; min-height: 320px; padding: 34px; border-radius: 28px 28px 28px 9px; border: 1px solid #7fb2ff3d; background: radial-gradient(70% 80% at 50% 40%, #1a55c04d, transparent), #061330b8; box-shadow: inset 0 1px 0 #ffffff29, 0 50px 90px -46px #000; }
+.crv-selo .brilho { width: min(100%, 380px); }
+
+/* ===== CENA FINAL VIVA: o leitor lê, o item entra e o total muda =====
+   Sem a classe "viva" (ou com movimento reduzido) aparece a imagem parada, completa. */
+.cena-viva { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cena-viva.estreita, .cena-viva .antes, .cena-viva .leitura, .cena-viva .reflexo-vidro, .cena-viva .fios, .linha-nova, .total-novo, .venda-nova, .aviso-celular { opacity: 0; }
+.cena-viva.estreita { display: none; }
+.fios path { fill: none; stroke: #dff3ff; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 9 200; filter: drop-shadow(0 0 9px #58b7ff); }
+.risco { fill: none; stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 7px #ff2a1f); }
+.linha-nova { fill: #38a5ff38; stroke: #58b7ff; stroke-width: 2; }
+.total-novo { fill: #38a5ff2e; stroke: #7cc6ff; stroke-width: 2; }
+.venda-nova { fill: #8fd0ff66; }
+.aviso-celular { fill: #4fb0ff14; stroke: #6fc1ff; stroke-width: 4; stroke-linejoin: round; filter: drop-shadow(0 0 16px #3a9dff); }
+html[data-theme="light"] .feixe { opacity: .7; }
+.final.viva .fios { opacity: 1; }
+.final.viva .fios path { animation: corre 5.200s linear calc(var(--n) * -1.300s) infinite; }
+.final.viva .antes { animation: antes 9s linear infinite; }
+.final.viva .leitura { animation: leitura 9s linear infinite; }
+.final.viva .risco { animation: risco .5s ease-in-out infinite alternate; }
+.final.viva .linha-nova { animation: linha 9s ease-out infinite; }
+.final.viva .total-novo { animation: total 9s ease-out infinite; }
+.final.viva .venda-nova { animation: venda 9s ease-in-out infinite; }
+.final.viva .aviso-celular { animation: aviso 9s ease-in-out infinite; }
+.final.viva .reflexo-vidro { animation: vidro 9s ease-in-out infinite; }
+@keyframes corre { from { stroke-dashoffset: 10; } to { stroke-dashoffset: -101; } }
+@keyframes antes { 0%, 22% { opacity: 1; } 23.500%, 95% { opacity: 0; } 98%, 100% { opacity: 1; } }
+@keyframes leitura { 0%, 11% { opacity: 0; } 12%, 13% { opacity: 1; } 14% { opacity: .55; } 15%, 22% { opacity: 1; } 25%, 100% { opacity: 0; } }
+@keyframes risco { from { transform: translateY(-7px); } to { transform: translateY(8px); } }
+@keyframes linha { 0%, 22% { opacity: 0; } 24%, 32% { opacity: 1; } 42%, 100% { opacity: 0; } }
+@keyframes total { 0%, 25% { opacity: 0; } 28%, 36% { opacity: 1; } 47%, 100% { opacity: 0; } }
+@keyframes venda { 0%, 48% { opacity: 0; } 52% { opacity: 1; } 59%, 100% { opacity: 0; } }
+@keyframes aviso { 0%, 57% { opacity: 0; } 61% { opacity: 1; } 65% { opacity: .35; } 69% { opacity: 1; } 80%, 100% { opacity: 0; } }
+@keyframes vidro { 0%, 68% { opacity: 0; transform: translateX(0); } 70% { opacity: 1; } 90% { opacity: 1; } 92%, 100% { opacity: 0; transform: translateX(1350px); } }
+@media (max-width: 700px) {
+  .cena-viva.larga { display: none; }
+  .cena-viva.estreita { display: block; opacity: 1; inset: auto 0 0; height: 92vw; }
+  .crv-selo { min-height: 230px; }
+  .crv-selo .brilho { width: min(80%, 280px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brilho, .brilho::before, .brilho::after, .final.viva .cena-viva * { animation: none; }
+  .brilho::after { display: none; }
 }

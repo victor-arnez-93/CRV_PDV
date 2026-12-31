@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="css/vendas.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="css/compras.css?v=origem-estoque-1" />
+  <link rel="stylesheet" href="css/compras.css?v=39" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <!-- Aplicativo instalável e ajustes de celular (manter por último) -->
   <link rel="manifest" href="manifest.json">
@@ -150,11 +150,18 @@
 
     <main class="main-content compras-page">
 
+      <p class="compras-nota" id="comprasNota">Compras atualizam o estoque. Nenhum valor é retirado do caixa automaticamente.</p>
+
       <div class="page-header">
         <div>
           <h2>Histórico de Compras</h2>
-          <p>Acompanhe as compras para o estoque, compare custos e consulte fornecedores.</p>
           <p id="subtitleCompras">Carregando…</p>
+          <div class="compras-navegacao" aria-label="Dia das compras">
+            <button class="filtro-btn" type="button" id="compraDiaAnterior">← Dia anterior</button>
+            <button class="filtro-btn active" type="button" id="compraHoje" aria-pressed="true">Hoje</button>
+            <button class="filtro-btn" type="button" id="compraDiaSeguinte" disabled>Dia seguinte →</button>
+            <span class="compras-data" id="compraDataSelecionada"></span>
+          </div>
         </div>
         <a href="produtos.html?novaCompra=1" class="btn-secondary" id="novaCompra" hidden style="text-decoration:none;"><i data-lucide="plus" width="16" height="16"></i><span>Registrar em Produtos</span></a>
       </div>
@@ -179,47 +186,48 @@
       </div>
 
       <div class="vendas-filtros card compras-filtros">
-          <div class="compras-navegacao" aria-label="Período de compras">
-            <button class="filtro-btn" type="button" id="compraDiaAnterior">← Dia anterior</button>
-            <button class="filtro-btn active" type="button" id="compraHoje" aria-pressed="true">Hoje</button>
-            <button class="filtro-btn" type="button" id="compraDiaSeguinte" disabled>Dia seguinte →</button>
-            <button class="filtro-btn" type="button" id="compraMes">Este mês</button>
-            <button class="filtro-btn" type="button" id="compraTrimestre">Últimos 90 dias</button>
-
-            <button class="filtro-btn" type="button" id="compraPeriodo" aria-expanded="false" aria-controls="compraPeriodoForm">
-              <i data-lucide="calendar-days" width="14" height="14" aria-hidden="true"></i> Período
-            </button>
-            <button class="filtro-btn" id="comprasAtualizar" type="button" title="Atualizar compras" aria-label="Atualizar compras"><i data-lucide="refresh-cw" width="15" height="15"></i></button>
-          </div>
-          <form class="compras-periodo-form" id="compraPeriodoForm" hidden>
-            <label class="input-group"><span class="input-label">De</span><input name="inicio" class="input" type="date" required></label>
-            <label class="input-group"><span class="input-label">Até</span><input name="fim" class="input" type="date" required></label>
-            <button class="filtro-btn" type="submit">Filtrar</button>
-            <p id="compraPeriodoAviso" role="status"></p>
-          </form>
-        <div class="compras-filtro-linha">
         <div class="filtros-left">
           <div class="filtro-search-wrap">
             <i data-lucide="search" width="15" height="15" aria-hidden="true"></i>
             <input class="input filtro-search" type="search" id="compraBusca" aria-label="Buscar compras" placeholder="Buscar por produto, fornecedor ou valor…">
           </div>
         </div>
-        <div class="filtros-right" role="group" aria-label="Custo da compra">
-          <button class="filtro-btn active" type="button" data-compra-custo="todas" aria-pressed="true">Todas</button>
-          <button class="filtro-btn" type="button" data-compra-custo="com_custo" aria-pressed="false">Com custo</button>
-          <button class="filtro-btn" type="button" data-compra-custo="sem_custo" aria-pressed="false">Sem custo</button>
+        <div class="filtros-right">
+          <div class="compras-grupo" role="group" aria-label="Período de compras">
+            <button class="filtro-btn" type="button" id="compraMes">Este mês</button>
+            <button class="filtro-btn" type="button" id="compraTrimestre">Últimos 90 dias</button>
+            <button class="filtro-btn" type="button" id="compraPeriodo" aria-expanded="false" aria-controls="compraPeriodoForm">
+              <i data-lucide="calendar-days" width="13" height="13" aria-hidden="true"></i> Período
+            </button>
+          </div>
+          <div class="compras-grupo">
+            <button class="filtro-btn" type="button" id="comprasFiltros" aria-expanded="false" aria-controls="comprasMaisFiltros">
+              <i data-lucide="sliders-horizontal" width="13" height="13" aria-hidden="true"></i> <span>Filtros</span>
+            </button>
+            <button class="filtro-btn" id="comprasAtualizar" type="button" title="Atualizar compras" aria-label="Atualizar compras"><i data-lucide="refresh-cw" width="13" height="13"></i></button>
+          </div>
         </div>
-        </div>
-        <div class="compras-filtro-selects">
-        <select class="input compras-fornecedor" id="compraFiltroFornecedor" aria-label="Filtrar por fornecedor">
-          <option value="">Todos os fornecedores</option>
-          <option value="sem_fornecedor">Sem fornecedor</option>
-        </select>
-        <select class="input compras-fornecedor" id="compraFiltroProduto" aria-label="Filtrar por produto"><option value="">Todos os produtos</option></select>
-        <select class="input compras-fornecedor" id="compraFiltroCategoria" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option></select>
+        <form class="compras-periodo-form" id="compraPeriodoForm" hidden>
+          <label class="input-group"><span class="input-label">De</span><input name="inicio" class="input" type="date" required></label>
+          <label class="input-group"><span class="input-label">Até</span><input name="fim" class="input" type="date" required></label>
+          <button class="filtro-btn" type="submit">Filtrar</button>
+          <p id="compraPeriodoAviso" role="status"></p>
+        </form>
+        <div class="compras-mais-filtros" id="comprasMaisFiltros" hidden>
+          <select class="input compras-fornecedor" id="compraFiltroFornecedor" aria-label="Filtrar por fornecedor">
+            <option value="">Todos os fornecedores</option>
+            <option value="sem_fornecedor">Sem fornecedor</option>
+          </select>
+          <select class="input compras-fornecedor" id="compraFiltroProduto" aria-label="Filtrar por produto"><option value="">Todos os produtos</option></select>
+          <select class="input compras-fornecedor" id="compraFiltroCategoria" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option></select>
+          <div class="compras-grupo" role="group" aria-label="Custo da compra">
+            <button class="filtro-btn active" type="button" data-compra-custo="todas" aria-pressed="true">Todas</button>
+            <button class="filtro-btn" type="button" data-compra-custo="com_custo" aria-pressed="false">Com custo</button>
+            <button class="filtro-btn" type="button" data-compra-custo="sem_custo" aria-pressed="false">Sem custo</button>
+          </div>
         </div>
       </div>
-      <p class="compras-nota" id="comprasNota">Compras atualizam o estoque. Nenhum valor é retirado do caixa automaticamente.</p>
+
       <div class="card vendas-table-card">
         <div class="vendas-scroll-area" role="region" aria-label="Histórico de compras" tabindex="0">
           <table class="vendas-table">
@@ -352,7 +360,7 @@
 
 <script src="js/core/fornecedores.js"></script>
 <script src="js/core/categorias-catalogo.js?v=hierarquia-1"></script>
-<script src="js/compras.js?v=hierarquia-1"></script>
+<script src="js/compras.js?v=39"></script>
 
 </body>
 </html>

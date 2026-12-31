@@ -952,3 +952,5 @@ html.crv-agenda-ativa .dash-only-agenda {
   /* Com três botões, o último ocupa a linha inteira. */
   .dash-op-mini-card:last-child { grid-column: 1 / -1; }
 }
+
+[data-theme="dark"] .payment-icon.cartao { color: #a9a3ff; }

@@ -765,6 +765,18 @@ window.crvAguardarEmpresa = async function (timeout = 5000) {
   return true;
 };
 
+// Caixa de outro dia mostra a data. Quem vira a madrugada trabalhando não recebe o destaque.
+function crvDescreverAbertura(data) {
+  const hora = crvFmtHora(data);
+  if (!hora) return null;
+
+  const abertura = new Date(data);
+  if (abertura.toDateString() === new Date().toDateString()) return { texto: hora, esquecido: false };
+
+  const dia = abertura.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return { texto: `${dia}, ${hora}`, dia, esquecido: Date.now() - abertura.getTime() > 14 * 3600000 };
+}
+
 function crvAplicarStatusCaixa(aberto, caixaData = null) {
   const caixaStatus = document.getElementById("caixaStatus");
   const statusDot = document.getElementById("statusDot");
@@ -784,13 +796,21 @@ function crvAplicarStatusCaixa(aberto, caixaData = null) {
   }
 
   if (statusText) {
-    if (crvAppCaixaAberto) {
-      const horaAbertura = crvFmtHora(caixaData?.data_abertura);
-      statusText.textContent = horaAbertura
-        ? `Caixa aberto desde ${horaAbertura}`
-        : "Caixa aberto";
-    } else {
-      statusText.textContent = "Caixa fechado";
+    const abertura = crvAppCaixaAberto ? crvDescreverAbertura(caixaData?.data_abertura) : null;
+    const texto = !crvAppCaixaAberto
+      ? "Caixa fechado"
+      : abertura ? `Caixa aberto desde ${abertura.texto}` : "Caixa aberto";
+
+    statusText.style.color = "";
+    statusText.dataset.curto = !crvAppCaixaAberto
+      ? "Fechado"
+      : abertura?.esquecido ? `Aberto ${abertura.dia}` : "Aberto";
+    if (statusText.textContent !== texto) statusText.textContent = texto;
+    caixaStatus?.classList.toggle("de-outro-dia", Boolean(abertura?.esquecido));
+    if (caixaStatus) {
+      caixaStatus.title = abertura?.esquecido
+        ? "Este caixa está aberto desde outro dia. Confira se ele deveria ter sido fechado."
+        : texto;
     }
   }
 
@@ -813,6 +833,7 @@ async function crvAtualizarStatusCaixaGlobal() {
   if (navigator.onLine === false || window.APP_STATUS?.online === false) {
   if (statusText) {
     statusText.textContent = "Offline Ready";
+    statusText.dataset.curto = "Offline";
     statusText.style.color = "#FFC857";
   }
 
@@ -820,7 +841,8 @@ async function crvAtualizarStatusCaixaGlobal() {
 }
 
   if (statusText) {
-    statusText.textContent = "Verificando caixa...";
+    if (!statusText.dataset.curto) statusText.dataset.curto = "Caixa";
+    if (statusText.dataset.curto === "Caixa") statusText.textContent = "Verificando caixa...";
   }
 
   const pronto = await crvAguardarSupabaseGlobal();
@@ -1138,31 +1160,25 @@ function crvInicializarSidebarDesktop() {
   let toggle = document.getElementById("sidebarToggle");
 
   if (!toggle) {
-    const primeiroLabel = nav.querySelector(".nav-section-label");
-
-    if (!primeiroLabel) return;
-
-    let head = primeiroLabel.closest(".nav-section-head");
-
-    if (!head) {
-      head = document.createElement("div");
-      head.className = "nav-section-head";
-      primeiroLabel.parentNode.insertBefore(head, primeiroLabel);
-    }
-
     toggle = document.createElement("button");
     toggle.className = "sidebar-toggle";
     toggle.id = "sidebarToggle";
     toggle.type = "button";
-    toggle.title = "Recolher menu";
-    toggle.innerHTML = `<i data-lucide="panel-left-close"></i>`;
-
-    head.appendChild(toggle);
   }
+
+  // Logo, nome e botão ficam parados; só a lista do menu rola.
+  sidebar.querySelector(".sidebar-logo")?.append(toggle);
+  const rodape = sidebar.querySelector(":scope > .sidebar-footer");
+  if (rodape) nav.append(rodape);
 
   const aplicar = (collapsed) => {
     shell.classList.toggle("sidebar-collapsed", collapsed);
     localStorage.setItem("crv-sidebar-collapsed", collapsed ? "1" : "0");
+    toggle.title = collapsed ? "Abrir menu" : "Recolher menu";
+    toggle.setAttribute("aria-label", toggle.title);
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    nav.querySelectorAll(".nav-section-toggle").forEach(botao => { botao.tabIndex = collapsed ? -1 : 0; });
+    window.crvAjustarTopo?.();
 
     const iconName = collapsed ? "panel-left-open" : "panel-left-close";
     toggle.innerHTML = `<i data-lucide="${iconName}"></i>`;
@@ -1178,6 +1194,157 @@ function crvInicializarSidebarDesktop() {
     aplicar(!shell.classList.contains("sidebar-collapsed"));
   };
 }
+
+// Cada tela é uma página nova: o menu volta para onde estava.
+function crvManterRolagemDoMenu() {
+  const nav = document.querySelector(".sidebar-nav");
+  if (!nav) return;
+
+  const CHAVE = "crv-menu-rolagem";
+  const restaurar = () => {
+    nav.scrollTop = Number(sessionStorage.getItem(CHAVE)) || 0;
+    const ativo = nav.querySelector(".nav-item.active");
+    if (!ativo || !nav.clientHeight) return;
+    const area = nav.getBoundingClientRect();
+    const item = ativo.getBoundingClientRect();
+    if (item.bottom > area.bottom) nav.scrollTop += item.bottom - area.bottom + 12;
+    else if (item.top < area.top) nav.scrollTop -= area.top - item.top + 12;
+  };
+
+  restaurar();
+  crvMenuRestaurarRolagem = restaurar;
+  window.addEventListener("pagehide", () => sessionStorage.setItem(CHAVE, String(Math.round(nav.scrollTop))));
+}
+let crvMenuRestaurarRolagem = null;
+
+// Menu recolhido: o nome da opção aparece ao lado do ícone.
+function crvInicializarDicaMenuRecolhido() {
+  const shell = document.querySelector(".app-shell");
+  const nav = document.querySelector(".sidebar-nav");
+  if (!shell || !nav || !matchMedia("(hover: hover)").matches) return;
+
+  const dica = document.createElement("div");
+  dica.className = "crv-menu-dica";
+  dica.setAttribute("aria-hidden", "true");
+  document.body.append(dica);
+
+  const esconder = () => dica.classList.remove("visivel");
+  const mostrar = event => {
+    const item = event.target.closest?.(".nav-item, .crv-logout, .crv-instalar");
+    if (!item || !shell.classList.contains("sidebar-collapsed") || !matchMedia("(min-width: 769px)").matches) {
+      esconder();
+      return;
+    }
+    dica.textContent = item.textContent.trim();
+    const area = item.getBoundingClientRect();
+    dica.style.left = `${Math.round(shell.querySelector(".sidebar").getBoundingClientRect().right + 8)}px`;
+    dica.style.top = `${Math.round(area.top + area.height / 2)}px`;
+    dica.classList.add("visivel");
+  };
+
+  nav.addEventListener("pointerover", mostrar);
+  nav.addEventListener("focusin", event => { if (event.target.matches?.(":focus-visible")) mostrar(event); });
+  nav.addEventListener("pointerleave", esconder);
+  nav.addEventListener("focusout", esconder);
+  nav.addEventListener("scroll", esconder, { passive: true });
+  nav.addEventListener("click", esconder);
+}
+
+// ======================================================
+// CABEÇALHO: logo do PDV | empresa | tela
+// Quando falta espaço, tira primeiro o que importa menos. Nome da tela, situação
+// do caixa, aviso de conexão, assistente e perfil nunca saem.
+// ======================================================
+function crvInicializarTopo() {
+  const topo = document.querySelector(".topbar");
+  const titulo = topo?.querySelector(".topbar-title");
+  const acoes = topo?.querySelector(".topbar-actions");
+  if (!topo || !titulo || !acoes) return;
+
+  const esquerda = titulo.parentElement;
+  esquerda.classList.add("topo-esquerda");
+  titulo.insertAdjacentHTML("beforebegin", `
+    <a class="topo-marca" href="dashboard.html" aria-label="CRV PDV">
+      <img class="topo-marca-inteira" src="assets/logo_topo.png" alt="">
+      <img class="topo-marca-simbolo" src="assets/simbolo_topo.png" alt="">
+    </a>
+    <span class="topo-empresa" id="topoEmpresa"><span class="topo-empresa-nome"></span></span>`);
+  // No Caixa travado ou para operador restrito, a logo não pode virar um desvio.
+  const marca = topo.querySelector(".topo-marca");
+  if (!document.querySelector('.sidebar-nav [href="dashboard.html"]') || document.getElementById("caixaTituloTopo")) {
+    marca.removeAttribute("href");
+  }
+  crvAtualizarNomeEmpresaTopo();
+
+  const celular = matchMedia("(max-width: 768px)");
+  const tema = document.getElementById("themeToggle");
+  const lugarTema = document.createComment("tema");
+  tema?.before(lugarTema);
+  const linhaTema = document.createElement("div");
+  linhaTema.className = "sidebar-tema";
+  linhaTema.innerHTML = "<span>Tema escuro</span>";
+
+  // No celular a troca de tema fica no menu; no modo balcão não há menu.
+  function posicionarTema() {
+    if (!tema) return;
+    const noMenu = celular.matches && !document.body.classList.contains("caixa-modo-balcao");
+    if (noMenu && tema.parentElement !== linhaTema) {
+      linhaTema.append(tema);
+      const sair = document.querySelector(".sidebar-nav .crv-logout");
+      sair ? sair.before(linhaTema) : document.querySelector(".sidebar-nav")?.append(linhaTema);
+    } else if (!noMenu && tema.parentElement === linhaTema) {
+      lugarTema.after(tema);
+      linhaTema.remove();
+    }
+  }
+
+  const NIVEIS = [
+    "topo-sem-clima", "topo-sem-relogio", "topo-status-curto", "topo-marca-curta",
+    "topo-sem-marca", "topo-empresa-curta", "topo-sem-empresa", "topo-titulo-curto"
+  ];
+  const NO_CELULAR = NIVEIS.slice(0, 7);
+
+  function ajustar() {
+    posicionarTema();
+    topo.classList.remove(...NIVEIS);
+    if (document.body.classList.contains("caixa-modo-balcao")) return;
+
+    if (celular.matches) topo.classList.add(...NO_CELULAR);
+    const falta = () => esquerda.scrollWidth > esquerda.clientWidth + 1;
+    for (const nivel of NIVEIS) {
+      if (!falta()) break;
+      topo.classList.add(nivel);
+    }
+  }
+
+  let agendado = 0;
+  const agendar = () => {
+    agendado ||= requestAnimationFrame(() => { agendado = 0; ajustar(); });
+  };
+  window.crvAjustarTopo = ajustar;
+
+  new ResizeObserver(agendar).observe(topo);
+  const relogio = document.getElementById("topbarDatetime");
+  new MutationObserver(mudancas => {
+    if (mudancas.some(({ target }) => !relogio?.contains(target))) agendar();
+  }).observe(topo, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(agendar).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  topo.addEventListener("load", agendar, true);
+  // O selo de conexão entra e sai por classe.
+  new MutationObserver(agendar).observe(acoes, { attributes: true, subtree: true, attributeFilter: ["class"] });
+  document.fonts?.ready.then(agendar);
+  ajustar();
+}
+
+function crvAtualizarNomeEmpresaTopo() {
+  const alvo = document.querySelector(".topo-empresa-nome");
+  if (!alvo) return;
+  const nome = document.querySelector(".sidebar-logo-sub")?.textContent.trim() || "";
+  if (alvo.textContent !== nome) alvo.textContent = nome;
+  alvo.title = nome;
+  document.getElementById("topoEmpresa").classList.toggle("sem-nome", !nome);
+}
+window.crvAtualizarNomeEmpresaTopo = crvAtualizarNomeEmpresaTopo;
 
 function crvInicializarRelogio() {
   const clockEl = document.getElementById('topbarDatetime');
@@ -1664,7 +1831,8 @@ function crvInicializarBotaoSair() {
     <path d="M10 3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6v-2H4V5h6zm6 2-1.4 1.4 4.6 4.6H8v2h11.2l-4.6 4.6L16 19l7-7z"/>
   </svg><span>Sair</span>`;
   botao.addEventListener("click", crvAbrirModalConfirmacaoSaidaGlobal);
-  menu.append(botao);
+  const rodape = menu.querySelector(".sidebar-footer");
+  rodape ? rodape.before(botao) : menu.append(botao);
 }
 
 function crvLabelPerfilOperador(perfil) {
@@ -2007,6 +2175,8 @@ if (sidebarLogo && !sidebarLogo.src.includes("logo1.png")) {
       logo.remove();
     }
 
+    document.getElementById("topoEmpresa")?.classList.remove("com-logo");
+
     document.querySelector(".dash-greeting")?.classList.remove("com-logo-empresa");
     return;
   }
@@ -2035,12 +2205,13 @@ if (saudacao) {
 } else {
   // Se a imagem não vier, some em vez de aparecer quebrada, e volta com a internet.
   logo.alt = "Logo da empresa";
-  logo.onload = () => { logo.style.display = ""; };
-  logo.onerror = () => { logo.style.display = "none"; };
+  const espaco = document.getElementById("topoEmpresa");
+  logo.onload = () => { logo.style.display = ""; espaco?.classList.add("com-logo"); };
+  logo.onerror = () => { logo.style.display = "none"; espaco?.classList.remove("com-logo"); };
   document.addEventListener("crv:online", () => {
     if (logo.isConnected && logo.style.display === "none") logo.src = logo.src;
   });
-  (destinoBalcao || titulo.parentElement).appendChild(logo);
+  (destinoBalcao || espaco || titulo.parentElement).appendChild(logo);
 }
   }
 
@@ -2063,6 +2234,7 @@ const nome =
 
   sub.textContent = nome.toUpperCase();
   sub.classList.add("ready");
+  crvAtualizarNomeEmpresaTopo();
 }
 
 window.crvAplicarLogoEmpresaTopbar = crvAplicarLogoEmpresaTopbar;
@@ -2243,6 +2415,9 @@ crvOrganizarSidebarPorSecoes();
 crvInicializarSidebarMobile();
 crvInicializarSidebarDesktop();
 crvInicializarBotaoSair();
+crvInicializarTopo();
+crvInicializarDicaMenuRecolhido();
+crvManterRolagemDoMenu();
 crvInicializarDicasDeCampo();
 crvInicializarRelogio();
 crvInicializarClimaTopbar();
@@ -2261,6 +2436,7 @@ crvInicializarModalUsuario();
   await crvAtualizarStatusCaixaGlobal();
   await crvCarregarLogoEmpresaTopbar();
   await crvInicializarPermissoesSistema();
+  crvMenuRestaurarRolagem?.();
   window.crvInicializarFotoPerfil?.();
 
   if (document.querySelector(".topbar") && typeof window.HTMLDialogElement !== "undefined") {

@@ -153,7 +153,7 @@ Em comanda, a mudança já fica salva e, ao remover, o sistema pede confirmaçã
 
 ### Como cobro algo que não está cadastrado?
 
-No **Modo completo** do Caixa, clique em **Mostrar cobrança avulsa**. Escolha o tipo (serviço, taxa, multa, aluguel ou outros), escreva a descrição, o preço e a quantidade e adicione.
+No **Modo completo** do Caixa, clique em **Cobrança avulsa**, ao lado de **Gerenciar**. Na janela, escolha o tipo (serviço, taxa, multa, aluguel ou outros), escreva a descrição, o preço e a quantidade e adicione.
 
 Use só para o que não existe no catálogo, porque cobrança avulsa não baixa estoque. Ela é liberada para a conta principal e operadores Admin.
 
@@ -193,11 +193,11 @@ Se não aparecer: Pode ser permissão: o que cada operador enxerga é definido e
 
 Consegue sim. Abra **Vendas**, clique na venda e veja **Registrada por**. Em **Relatórios**, o **Histórico de caixas** mostra quem abriu e quem fechou.
 
-Para o resto, vá em **Configurações → Operadores**, bloco **Histórico de ações**: estornos, sangrias, comandas, cadastros e acessos, com filtro por pessoa e botão **Salvar em PDF**.
+Para o resto, vá em **Configurações → Histórico de ações**: estornos, sangrias, comandas, cadastros e acessos, com filtro por pessoa, período e tipo de ação, e botão **Salvar em PDF**.
 
 Isso só fica certo se cada um entrar com o próprio nome em **Trocar operador**.
 
-Se não aparecer: O **Histórico de ações** fica em **Configurações → Operadores**, que só abre para a conta principal ou para quem tem a permissão **Configurar empresa e operadores**.
+Se não aparecer: O **Histórico de ações** é uma aba de **Configurações** que só abre para a conta principal ou para quem tem a permissão **Configurar empresa e operadores**.
 
 ### Como faço o sistema abrir direto no Caixa?
 
@@ -576,7 +576,7 @@ Um relatório com o saldo de todos os produtos ainda não existe. O que você te
 
 Em **Configurações → Operadores**, clique em **Novo operador**. Informe nome, usuário, senha interna e perfil, e salve. A pessoa não precisa de e-mail: ela entra por **Trocar operador**, no menu da foto no topo.
 
-Depois confira o que ela pode fazer no botão de permissões.
+Depois confira o que ela pode fazer no botão **Permissões**.
 
 Se não aparecer: Só a conta principal e quem tem a tela **Configurações** com a permissão **Configurar empresa e operadores** conseguem cadastrar.
 
@@ -588,7 +588,7 @@ Troque sempre que mudar a pessoa no caixa, para cada registro ficar no nome cert
 
 ### O operador esqueceu a senha, o que faço?
 
-Com a conta principal, abra **Configurações → Operadores**, clique em visualizar no operador, depois em **Editar**, digite a nova senha e salve. As permissões dele continuam como estavam.
+Com a conta principal, abra **Configurações → Operadores**, clique em **Editar** no operador, digite a nova senha e salve. As permissões dele continuam como estavam.
 
 Se aparecer "Operador, senha ou status inválido", a senha está errada ou o operador foi inativado.
 
@@ -606,7 +606,7 @@ Depois você ajusta cada pessoa nas permissões. Vale conferir desconto e cancel
 
 ### Como mudo as permissões de um operador?
 
-Em **Configurações → Operadores**, clique no botão de permissões do operador. Em **Telas liberadas** você escolhe o que ele abre e, em **Ações operacionais**, o que ele pode fazer: desconto, cancelar venda, abrir e fechar caixa, sangria, suprimento, estoque e edição em massa. Salve no fim.
+Em **Configurações → Operadores**, clique em **Permissões** no operador. Em **Telas liberadas** você escolhe o que ele abre e, em **Ações operacionais**, o que ele pode fazer: desconto, cancelar venda, abrir e fechar caixa, sangria, suprimento, estoque e edição em massa. Salve no fim.
 
 Se você trocar o perfil de alguém, as permissões voltam ao padrão do novo perfil. E o Admin tem sempre acesso completo: para limitar a pessoa, escolha outro perfil.
 
@@ -642,9 +642,21 @@ Se não aparecer: Falta a permissão **Configurar empresa e operadores** ou a te
 
 ### Como coloco minha logo?
 
-Em **Configurações → Aparência**, clique em **Escolher logo**, selecione uma imagem de até 3 MB e use **Salvar alterações**. PNG com fundo transparente fica melhor. Na mesma aba você escolhe o **Fundo do sistema**.
+Em **Configurações → Aparência**, clique em **Editar dados** e em **Escolher logo**, selecione uma imagem de até 3 MB e use **Salvar alterações**. PNG com fundo transparente fica melhor.
 
 Se não aparecer: Falta a permissão **Configurar empresa e operadores** ou a tela **Configurações** no seu perfil.
+
+### Como troco o fundo do sistema?
+
+Em **Configurações → Aparência**, clique em **Editar dados**, escolha o **Estilo visual** e use **Salvar alterações**. As opções são **Clássico CRV**, **Gestão**, **Sapphire**, **Imperial** e **Copper**, cada uma com uma imagem para o tema claro e outra para o escuro.
+
+O fundo vale para toda a empresa.
+
+Se não aparecer: Falta a permissão **Configurar empresa e operadores** ou a tela **Configurações** no seu perfil.
+
+### O que mudou na última atualização?
+
+Abra **Configurações → Sobre o sistema**. Ali aparecem a versão que você está usando e as **Novidades desta versão**, além do botão **Falar com o suporte**.
 
 ### Como mudo entre tema claro e escuro?
 

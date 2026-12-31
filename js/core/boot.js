@@ -21,17 +21,17 @@
       claro: "assets/fundo1.png",
       escuro: "assets/fundo2.png"
     },
-    financeiro: {
-      claro: "assets/fundo_5.png",
-      escuro: "assets/fundo_4.png"
+    sapphire: {
+      claro: "assets/fundo_sapphire_claro.png",
+      escuro: "assets/fundo_sapphire_escuro.png"
     },
-    circuito: {
-      claro: "assets/fundo_6.png",
-      escuro: "assets/fundo_1.1.png"
+    imperial: {
+      claro: "assets/fundo_imperial_claro.png",
+      escuro: "assets/fundo_imperial_escuro.png"
     },
-    conexoes: {
-      claro: "assets/fundo_7.png",
-      escuro: "assets/fundo_9.png"
+    copper: {
+      claro: "assets/fundo_copper_claro.png",
+      escuro: "assets/fundo_copper_escuro.png"
     }
   };
 

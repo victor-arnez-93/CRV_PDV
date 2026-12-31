@@ -187,7 +187,6 @@ window.crvPermissoes = (() => {
 
       renderOperadores(operadoresCache);
       prepararFiltroHistorico();
-      await carregarHistorico();
 
     } catch (err) {
       console.error("[OPERADORES]", err);
@@ -209,63 +208,38 @@ window.crvPermissoes = (() => {
       return;
     }
 
+    const botao = (op, funcao, icone, nome, classe = "") => `
+      <button type="button" class="operador-btn ${classe}" onclick="crvPermissoes.${funcao}('${op.id}')" aria-label="${nome} ${escapar(op.nome)}">
+        <i class="fa-solid ${icone}" aria-hidden="true"></i>
+        <span>${nome}</span>
+      </button>`;
+
     container.innerHTML = lista.map(op => `
       <div class="operador-card ${op.ativo === false ? "operador-inativo" : ""}">
 
+        <div class="operador-inicial" aria-hidden="true">${escapar(String(op.nome || "?").trim().charAt(0).toUpperCase())}</div>
+
         <div class="operador-info">
-          <div class="operador-nome">
-            ${escapar(op.nome)}
+          <div class="operador-linha">
+            <span class="operador-nome">${escapar(op.nome)}</span>
+            <span class="operador-perfil">${escapar(labelPerfil(op.perfil))}</span>
+            ${op.ativo === false ? '<span class="operador-perfil operador-selo-inativo">Inativo</span>' : ""}
           </div>
 
           <div class="operador-usuario">
-            @${escapar(op.usuario)}
-          </div>
-
-          <span class="operador-perfil">
-            ${escapar(labelPerfil(op.perfil))}
-          </span>
-
-          <span class="operador-usuario">
-            ${op.ativo === false ? "Inativo · " : ""}${op.ultimo_login_em
+            @${escapar(op.usuario)} · ${op.ultimo_login_em
               ? `Último acesso: ${new Date(op.ultimo_login_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`
               : "Ainda não acessou"}
-          </span>
+          </div>
         </div>
 
         <div class="operador-acoes">
-
-          <button
-            class="operador-btn"
-            onclick="crvPermissoes.selecionarOperador('${op.id}')"
-            title="Permissões"
-          >
-            <i class="fa-solid fa-shield"></i>
-          </button>
-
-          <button
-            class="operador-btn"
-            onclick="crvPermissoes.visualizarOperador('${op.id}')"
-            title="Visualizar operador"
-          >
-            <i class="fa-solid fa-eye"></i>
-          </button>
-
-          <button
-            class="operador-btn ${op.ativo === false ? "" : "danger"}"
-            onclick="crvPermissoes.alternarAtivoOperador('${op.id}')"
-            title="${op.ativo === false ? "Ativar" : "Inativar"}"
-          >
-            <i class="fa-solid ${op.ativo === false ? "fa-toggle-off" : "fa-toggle-on"}"></i>
-          </button>
-
-          <button
-            class="operador-btn operador-btn-excluir"
-            onclick="crvPermissoes.confirmarExcluirOperador('${op.id}')"
-            title="Excluir operador"
-          >
-            <i class="fa-solid fa-trash"></i>
-          </button>
-
+          ${botao(op, "selecionarOperador", "fa-shield-halved", "Permissões")}
+          ${botao(op, "editarOperador", "fa-pen", "Editar")}
+          ${op.ativo === false
+            ? botao(op, "alternarAtivoOperador", "fa-circle-check", "Ativar")
+            : botao(op, "alternarAtivoOperador", "fa-circle-pause", "Inativar")}
+          ${botao(op, "confirmarExcluirOperador", "fa-trash", "Excluir", "operador-btn-excluir")}
         </div>
 
       </div>
@@ -273,8 +247,6 @@ window.crvPermissoes = (() => {
   }
 
   function abrirModalNovo() {
-    configurarModalOperadorModoEdicao();
-
     const modal = document.getElementById("modalOperador");
 
     if (modal) {
@@ -285,8 +257,9 @@ window.crvPermissoes = (() => {
     document.getElementById("operadorIdEdicao").value = "";
     document.getElementById("operadorNome").value = "";
     document.getElementById("operadorUsuario").value = "";
-    document.getElementById("operadorSenha").value = "";
     document.getElementById("operadorPerfil").value = "operador";
+    configurarModalOperadorModoEdicao();
+    document.getElementById("operadorNome").focus();
   }
 
   function fecharModal() {
@@ -472,95 +445,33 @@ window.crvPermissoes = (() => {
     });
   }
 
-  function configurarModalOperadorModoVisualizacao(id) {
+  function configurarModalOperadorModoEdicao(existente = false) {
     const btnSalvar = document.getElementById("btnSalvarOperador");
-    const btnCancelar = document.getElementById("btnCancelarOperador");
-
-    if (btnSalvar) {
-      btnSalvar.innerHTML = `
-        <i class="fa-solid fa-pen"></i>
-        <span>Editar</span>
-      `;
-
-      btnSalvar.onclick = event => {
-        event.preventDefault();
-        event.stopPropagation();
-        bloquearCamposOperador(false);
-
-        const senha = document.getElementById("operadorSenha");
-        if (senha) {
-          senha.value = "";
-          senha.placeholder = "Digite nova senha ou deixe em branco";
-        }
-
-        btnSalvar.innerHTML = `
-          <i class="fa-solid fa-floppy-disk"></i>
-          <span>Salvar</span>
-        `;
-
-      btnSalvar.onclick = event => {
-        event.preventDefault();
-        event.stopPropagation();
-        salvarOperador();
-      };
-      };
-    }
-
-    if (btnCancelar) {
-      btnCancelar.textContent = "Fechar";
-    }
-  }
-
-  function configurarModalOperadorModoEdicao() {
-    const btnSalvar = document.getElementById("btnSalvarOperador");
-    const btnCancelar = document.getElementById("btnCancelarOperador");
+    const senha = document.getElementById("operadorSenha");
 
     bloquearCamposOperador(false);
-
-      const senha = document.getElementById("operadorSenha");
-
-  if (senha && senha.value === "********") {
     senha.value = "";
-    senha.placeholder = "Digite nova senha ou deixe em branco";
+    senha.placeholder = existente ? "Em branco, mantém a atual" : "Crie uma senha";
+    btnSalvar.innerHTML = `
+      <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+      <span>${existente ? "Salvar" : "Cadastrar"}</span>
+    `;
+    btnSalvar.onclick = salvarOperador;
+    atualizarAjudaPerfil();
   }
 
-    if (btnSalvar) {
-      btnSalvar.innerHTML = `
-        <i class="fa-solid fa-floppy-disk"></i>
-        <span>Salvar</span>
-      `;
+  const AJUDA_PERFIL = {
+    admin: "Acesso completo ao sistema, com menu e todas as ações.",
+    gerente: "Cuida da gestão do dia a dia. Usa o Caixa no modo balcão.",
+    operador: "Faz a operação básica. Usa o Caixa no modo balcão.",
+    caixa: "Registra vendas e comandas no modo balcão.",
+    agenda: "Cuida dos horários e dos clientes.",
+    relatorios: "Consulta os números, sem fazer lançamentos."
+  };
 
-      btnSalvar.onclick = salvarOperador;
-    }
-
-    if (btnCancelar) {
-      btnCancelar.textContent = "Cancelar";
-    }
-  }
-
-  function visualizarOperador(id) {
-    const operador = operadoresCache.find(op => String(op.id) === String(id));
-
-    if (!operador) {
-      cfgFeedback("Operador não encontrado.", "erro");
-      return;
-    }
-
-    document.getElementById("modalOperadorTitulo").textContent = "Visualizar operador";
-    document.getElementById("operadorIdEdicao").value = operador.id;
-    document.getElementById("operadorNome").value = operador.nome || "";
-    document.getElementById("operadorUsuario").value = operador.usuario || "";
-    document.getElementById("operadorSenha").value = "********";
-    document.getElementById("operadorPerfil").value = operador.perfil || "operador";
-
-    bloquearCamposOperador(true);
-    configurarModalOperadorModoVisualizacao(id);
-
-    const modal = document.getElementById("modalOperador");
-
-    if (modal) {
-      modal.style.display = "flex";
-    }
+  function atualizarAjudaPerfil() {
+    const ajuda = document.getElementById("operadorPerfilAjuda");
+    if (ajuda) ajuda.textContent = AJUDA_PERFIL[document.getElementById("operadorPerfil").value] || "";
   }
 
   async function editarOperador(id) {
@@ -571,14 +482,12 @@ window.crvPermissoes = (() => {
       return;
     }
 
-    configurarModalOperadorModoEdicao();
-
     document.getElementById("modalOperadorTitulo").textContent = "Editar operador";
     document.getElementById("operadorIdEdicao").value = operador.id;
     document.getElementById("operadorNome").value = operador.nome || "";
     document.getElementById("operadorUsuario").value = operador.usuario || "";
-    document.getElementById("operadorSenha").value = "********";
     document.getElementById("operadorPerfil").value = operador.perfil || "operador";
+    configurarModalOperadorModoEdicao(true);
 
     const modal = document.getElementById("modalOperador");
 
@@ -962,6 +871,21 @@ function renderPermissoes(permissoes, especiais = []) {
     excluir_produto: "Excluiu produto"
   };
 
+  const GRUPOS_HISTORICO = {
+    caixa: ["fa-cash-register", ["abrir_caixa", "fechar_caixa", "sangria", "suprimento", "cancelar_movimentacao"]],
+    vendas: ["fa-receipt", ["cancelar_venda", "estorno_integral", "estorno_parcial_comanda"]],
+    comandas: ["fa-clipboard-list", ["parcial_comanda", "fechamento_comanda", "remover_item_comanda", "reduzir_item_comanda", "liberar_comanda", "cancelar_comanda", "excluir_comanda"]],
+    produtos: ["fa-box", ["ajustar_estoque", "movimentar_estoque", "editar_produto", "excluir_produto"]],
+    clientes: ["fa-user-group", ["criar_cliente", "editar_cliente", "excluir_cliente"]],
+    agenda: ["fa-calendar-days", ["criar_jogo", "editar_jogo", "cancelar_jogo", "cancelar_ciclo_mensal"]],
+    acessos: ["fa-user-shield", ["entrada_operador", "retorno_conta_principal", "criar_operador", "editar_operador", "ativar_operador", "inativar_operador", "excluir_operador", "alterar_permissoes"]],
+    empresa: ["fa-building", ["alterar_empresa"]]
+  };
+
+  function iconeAcao(acao) {
+    return Object.values(GRUPOS_HISTORICO).find(([, acoes]) => acoes.includes(acao))?.[0] || "fa-circle-info";
+  }
+
   function labelAcao(acao) {
     const texto = String(acao || "Ação").replace(/_/g, " ");
     return ACOES_HISTORICO[acao] || texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -975,21 +899,65 @@ function renderPermissoes(permissoes, especiais = []) {
     [...select.options].slice(2).forEach(option => option.remove());
     operadoresCache.forEach(op => select.append(new Option(op.nome, op.id)));
     select.value = [...select.options].some(o => o.value === escolhido) ? escolhido : "";
-    select.onchange = () => carregarHistorico();
-    document.getElementById("btnHistoricoMais").onclick = () => carregarHistorico(true);
-    document.getElementById("btnHistoricoPDF").onclick = salvarHistoricoPDF;
   }
 
-  function consultarHistorico(filtro) {
-    const consulta = sb
+  // Início e fim no horário do aparelho; fim nulo vai até agora.
+  function periodoHistorico() {
+    const hoje = new Date();
+    const dia = recuo => new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - recuo);
+    const campo = (id, soma) => {
+      const [ano, mes, data] = (document.getElementById(id).value || "").split("-").map(Number);
+      return ano ? new Date(ano, mes - 1, data + soma) : null;
+    };
+    switch (document.getElementById("historicoPeriodo").value) {
+      case "hoje": return [dia(0), null];
+      case "ontem": return [dia(1), dia(0)];
+      case "7": return [dia(6), null];
+      case "30": return [dia(29), null];
+      case "datas": return [campo("historicoDe", 0), campo("historicoAte", 1)];
+      default: return [null, null];
+    }
+  }
+
+  function lerFiltroHistorico() {
+    const [inicio, fim] = periodoHistorico();
+    return {
+      pessoa: document.getElementById("historicoOperador").value,
+      tipo: document.getElementById("historicoTipo").value,
+      inicio,
+      fim
+    };
+  }
+
+  function descreverFiltroHistorico() {
+    const texto = id => document.getElementById(id).selectedOptions[0]?.textContent.trim() || "";
+    const { inicio, fim } = lerFiltroHistorico();
+    const data = valor => valor.toLocaleDateString("pt-BR");
+    const ultimo = fim ? new Date(fim.getFullYear(), fim.getMonth(), fim.getDate() - 1) : null;
+    const periodo = !inicio && !ultimo ? "todo o período"
+      : inicio && ultimo ? (data(inicio) === data(ultimo) ? data(inicio) : `${data(inicio)} a ${data(ultimo)}`)
+      : inicio ? `desde ${data(inicio)}` : `até ${data(ultimo)}`;
+    return `Ações de: ${texto("historicoOperador")} | Período: ${periodo} | Tipo: ${texto("historicoTipo")}`;
+  }
+
+  async function abrirHistorico() {
+    if (!operadoresCache.length) await carregarOperadores();
+    await carregarHistorico();
+  }
+
+  function consultarHistorico({ pessoa, tipo, inicio, fim }) {
+    let consulta = sb
       .from("auditoria_sistema")
       .select("id, criado_em, operador_id, acao, descricao")
       .eq("empresa_id", window.APP_EMPRESA_ID)
       // A baixa de cada item vendido já aparece na venda e no estoque.
       .or('descricao.is.null,descricao.not.in.("Baixa automática por venda","Fechamento de comanda")');
 
-    if (filtro === "principal") return consulta.is("operador_id", null);
-    return filtro ? consulta.eq("operador_id", filtro) : consulta;
+    if (GRUPOS_HISTORICO[tipo]) consulta = consulta.in("acao", GRUPOS_HISTORICO[tipo][1]);
+    if (inicio) consulta = consulta.gte("criado_em", inicio.toISOString());
+    if (fim) consulta = consulta.lt("criado_em", fim.toISOString());
+    if (pessoa === "principal") return consulta.is("operador_id", null);
+    return pessoa ? consulta.eq("operador_id", pessoa) : consulta;
   }
 
   function autorHistorico(item) {
@@ -1006,10 +974,9 @@ function renderPermissoes(permissoes, especiais = []) {
   async function salvarHistoricoPDF() {
     const LIMITE = 5000;
     const PAGINA = 1000;
-    const select = document.getElementById("historicoOperador");
     const botao = document.getElementById("btnHistoricoPDF");
-    const pessoa = select.selectedOptions[0]?.textContent.trim() || "Todos";
-    const filtro = select.value;
+    const filtro = lerFiltroHistorico();
+    const descricaoFiltro = descreverFiltroHistorico();
     // A janela abre no clique; depois da consulta o navegador bloquearia.
     const janela = window.open("", "_blank");
     if (!janela) return cfgFeedback("O navegador bloqueou a janela de impressão.", "erro");
@@ -1032,7 +999,7 @@ function renderPermissoes(permissoes, especiais = []) {
       const empresa = window.CRV_CONFIG?.empresa;
       window.crvImprimirRelatorio({
         titulo: "Histórico de ações",
-        filtros: `Ações de: ${pessoa}`,
+        filtros: descricaoFiltro,
         empresa: empresa?.nome_fantasia || empresa?.nome || "",
         janela,
         conteudo: `
@@ -1063,7 +1030,8 @@ function renderPermissoes(permissoes, especiais = []) {
 
     const consultaAtual = ++historicoConsulta;
     const inicio = continuar ? historicoCarregado : 0;
-    const filtro = document.getElementById("historicoOperador")?.value || "";
+    const filtro = lerFiltroHistorico();
+    const filtrado = Object.values(filtro).some(Boolean);
 
     const { data, error } = await consultarHistorico(filtro)
       .order("criado_em", { ascending: false })
@@ -1084,6 +1052,7 @@ function renderPermissoes(permissoes, especiais = []) {
 
     const html = (data || []).map(item => `
       <div class="historico-item">
+        <i class="fa-solid ${iconeAcao(item.acao)}" aria-hidden="true"></i>
         <strong>${escapar(labelAcao(item.acao))}</strong>
         <time datetime="${escapar(item.criado_em)}">${dataHistorico(item)}</time>
         <span>${escapar(item.descricao || "")}</span>
@@ -1093,7 +1062,7 @@ function renderPermissoes(permissoes, especiais = []) {
 
     if (continuar) lista.insertAdjacentHTML("beforeend", html);
     else {
-      lista.innerHTML = html || `<div class="operadores-empty">Nenhuma ação registrada ainda.</div>`;
+      lista.innerHTML = html || `<div class="operadores-empty">${filtrado ? "Nenhuma ação com esses filtros." : "Nenhuma ação registrada ainda."}</div>`;
       lista.scrollTop = 0;
       document.getElementById("btnHistoricoPDF").hidden = !html;
     }
@@ -1196,6 +1165,15 @@ function renderPermissoes(permissoes, especiais = []) {
     const btnFecharPermissoes =
   document.getElementById("btnFecharPermissoesOperador");
 
+    document.getElementById("operadorPerfil")?.addEventListener("change", atualizarAjudaPerfil);
+    ["historicoOperador", "historicoPeriodo", "historicoTipo", "historicoDe", "historicoAte"].forEach(id =>
+      document.getElementById(id)?.addEventListener("change", () => {
+        document.getElementById("historicoDatas").hidden = document.getElementById("historicoPeriodo").value !== "datas";
+        carregarHistorico();
+      }));
+    document.getElementById("btnHistoricoMais")?.addEventListener("click", () => carregarHistorico(true));
+    document.getElementById("btnHistoricoPDF")?.addEventListener("click", salvarHistoricoPDF);
+
     if (btnNovo) {
       btnNovo.addEventListener("click", abrirModalNovo);
     }
@@ -1224,8 +1202,8 @@ function renderPermissoes(permissoes, especiais = []) {
   return {
     init,
     carregarOperadores,
+    abrirHistorico,
     selecionarOperador,
-    visualizarOperador,
     editarOperador,
     alternarAtivoOperador,
     confirmarExcluirOperador,

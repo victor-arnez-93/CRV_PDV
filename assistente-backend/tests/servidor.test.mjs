@@ -15,6 +15,10 @@ const falso = "data:text/javascript," + encodeURIComponent(`
     if (url.includes("/rest/v1/usuarios")) return Response.json([{ id: "${usuario}" }]);
     if (process.env.IA === "fora") return new Response("", { status: 500 });
     if (process.env.IA === "queda") throw new TypeError("fetch failed");
+    const pedido = JSON.parse(opcoes.body).messages[0].content;
+    const conversa = pedido.startsWith("Você é o assistente");
+    if (process.env.IA === "papo") return Response.json({ choices: [{ message: { content: conversa ? "Dia longo cansa mesmo, força aí!" : "papo" } }] });
+    if (process.env.IA === "inventa") return Response.json({ choices: [{ message: { content: conversa ? "Boa notícia: o sistema já emite nota fiscal!" : "papo" } }] });
     return Response.json({ choices: [{ message: { content: "novo_produto" } }] });
   };`);
 
@@ -44,7 +48,7 @@ async function perguntar(ia, mensagem) {
 test("entrega resposta, suporte e sugestões", async () => {
   const resposta = await perguntar("ok", "como cadastro uma long neck");
   assert.equal(resposta.status, 200);
-  assert.equal(resposta.resposta, artigos.find(item => item.id === "novo_produto").texto);
+  assert.ok(resposta.resposta.endsWith(artigos.find(item => item.id === "novo_produto").texto));
   assert.ok(resposta.sugestoes.length);
 });
 
@@ -55,4 +59,9 @@ test("com a IA fora do ar, responde o que sabe ou admite que não sabe", async (
     assert.match(resposta.resposta, /não sei te responder com certeza/);
     assert.equal(resposta.suporte, true);
   }
+});
+
+test("papo leve passa pela barreira antes de chegar ao operador", async () => {
+  assert.equal((await perguntar("papo", "to cansado demais hoje")).resposta, "Dia longo cansa mesmo, força aí!");
+  assert.doesNotMatch((await perguntar("inventa", "to cansado demais hoje")).resposta, /nota|emite/);
 });

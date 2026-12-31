@@ -183,7 +183,7 @@ export const artigos = [
     pergunta: "Como cobro algo que não está cadastrado?",
     direto: [/cobranca avulsa/, /(?:cobr\w+|vend\w+).{0,24}(?:nao (?:esta |ta )?cadastrad|sem cadastr|fora do cadastro)/, /valor avulso/],
     peso: 2,
-    texto: "No **Modo completo** do Caixa, clique em **Mostrar cobrança avulsa**. Escolha o tipo (serviço, taxa, multa, aluguel ou outros), escreva a descrição, o preço e a quantidade e adicione.\n\nUse só para o que não existe no catálogo, porque cobrança avulsa não baixa estoque. Ela é liberada para a conta principal e operadores Admin.",
+    texto: "No **Modo completo** do Caixa, clique em **Cobrança avulsa**, ao lado de **Gerenciar**. Na janela, escolha o tipo (serviço, taxa, multa, aluguel ou outros), escreva a descrição, o preço e a quantidade e adicione.\n\nUse só para o que não existe no catálogo, porque cobrança avulsa não baixa estoque. Ela é liberada para a conta principal e operadores Admin.",
     relacionados: ["novo_produto", "servicos_taxas"]
   },
   {
@@ -224,8 +224,8 @@ export const artigos = [
     pergunta: "Consigo ver qual operador fez a venda?",
     direto: [/(?:qual|que|quem).{0,16}(?:operador|funcionario|vendedor|usuario|atendente)?.{0,10}\b(?:fez|vendeu|lancou|registrou|abriu|fechou|estornou|cancelou|apagou|excluiu|mexeu|mudou|alterou)\b/, /historico de acoes/, /auditoria/, /(?:o que|acoes).{0,16}(?:operador|funcionario) (?:fez|faz)/],
     peso: 3,
-    texto: "Consegue sim. Abra **Vendas**, clique na venda e veja **Registrada por**. Em **Relatórios**, o **Histórico de caixas** mostra quem abriu e quem fechou.\n\nPara o resto, vá em **Configurações → Operadores**, bloco **Histórico de ações**: estornos, sangrias, comandas, cadastros e acessos, com filtro por pessoa e botão **Salvar em PDF**.\n\nIsso só fica certo se cada um entrar com o próprio nome em **Trocar operador**.",
-    seNaoAparece: "O **Histórico de ações** fica em **Configurações → Operadores**, que só abre para a conta principal ou para quem tem a permissão **Configurar empresa e operadores**.",
+    texto: "Consegue sim. Abra **Vendas**, clique na venda e veja **Registrada por**. Em **Relatórios**, o **Histórico de caixas** mostra quem abriu e quem fechou.\n\nPara o resto, vá em **Configurações → Histórico de ações**: estornos, sangrias, comandas, cadastros e acessos, com filtro por pessoa, período e tipo de ação, e botão **Salvar em PDF**.\n\nIsso só fica certo se cada um entrar com o próprio nome em **Trocar operador**.",
+    seNaoAparece: "O **Histórico de ações** é uma aba de **Configurações** que só abre para a conta principal ou para quem tem a permissão **Configurar empresa e operadores**.",
     relacionados: ["trocar_operador", "vendas_historico", "permissoes"]
   },
   {
@@ -701,7 +701,7 @@ export const artigos = [
     id: "novo_operador",
     pergunta: "Como cadastro um funcionário?",
     direto: [/novo operador/, /(?:cadastrar|cadastro|criar|crio|adicionar|incluir).{0,16}(?:operador|funcionario|usuario|vendedor|atendente|admin|gerente)/],
-    texto: "Em **Configurações → Operadores**, clique em **Novo operador**. Informe nome, usuário, senha interna e perfil, e salve. A pessoa não precisa de e-mail: ela entra por **Trocar operador**, no menu da foto no topo.\n\nDepois confira o que ela pode fazer no botão de permissões.",
+    texto: "Em **Configurações → Operadores**, clique em **Novo operador**. Informe nome, usuário, senha interna e perfil, e salve. A pessoa não precisa de e-mail: ela entra por **Trocar operador**, no menu da foto no topo.\n\nDepois confira o que ela pode fazer no botão **Permissões**.",
     seNaoAparece: "Só a conta principal e quem tem a tela **Configurações** com a permissão **Configurar empresa e operadores** conseguem cadastrar.",
     relacionados: ["perfis_operador", "permissoes", "trocar_operador"]
   },
@@ -718,7 +718,7 @@ export const artigos = [
     pergunta: "O operador esqueceu a senha, o que faço?",
     direto: [/senha.{0,18}(?:operador|funcionario|interna|admin|gerente)/, /(?:operador|funcionario).{0,24}senha/, /operador,? senha ou status/],
     peso: 4,
-    texto: "Com a conta principal, abra **Configurações → Operadores**, clique em visualizar no operador, depois em **Editar**, digite a nova senha e salve. As permissões dele continuam como estavam.\n\nSe aparecer \"Operador, senha ou status inválido\", a senha está errada ou o operador foi inativado.",
+    texto: "Com a conta principal, abra **Configurações → Operadores**, clique em **Editar** no operador, digite a nova senha e salve. As permissões dele continuam como estavam.\n\nSe aparecer \"Operador, senha ou status inválido\", a senha está errada ou o operador foi inativado.",
     relacionados: ["permissoes", "trocar_operador"]
   },
   {
@@ -733,7 +733,7 @@ export const artigos = [
     pergunta: "Como mudo as permissões de um operador?",
     direto: [/permiss\w+/, /(?:liberar|libero|bloquear|bloqueio|restringir|dar|tirar|tiro).{0,14}(?:acesso|tela)/, /(?:operador|funcionario).{0,14}\b(?:ve|vai ver|enxerga|pode)\b/, /sem permissao/, /acesso (?:restrito|nao permitido|negado)/],
     peso: 2,
-    texto: "Em **Configurações → Operadores**, clique no botão de permissões do operador. Em **Telas liberadas** você escolhe o que ele abre e, em **Ações operacionais**, o que ele pode fazer: desconto, cancelar venda, abrir e fechar caixa, sangria, suprimento, estoque e edição em massa. Salve no fim.\n\nSe você trocar o perfil de alguém, as permissões voltam ao padrão do novo perfil. E o Admin tem sempre acesso completo: para limitar a pessoa, escolha outro perfil.",
+    texto: "Em **Configurações → Operadores**, clique em **Permissões** no operador. Em **Telas liberadas** você escolhe o que ele abre e, em **Ações operacionais**, o que ele pode fazer: desconto, cancelar venda, abrir e fechar caixa, sangria, suprimento, estoque e edição em massa. Salve no fim.\n\nSe você trocar o perfil de alguém, as permissões voltam ao padrão do novo perfil. E o Admin tem sempre acesso completo: para limitar a pessoa, escolha outro perfil.",
     seNaoAparece: "Só a conta principal ou um operador com a permissão **Configurar empresa e operadores** consegue alterar.",
     relacionados: ["perfis_operador", "novo_operador"]
   },
@@ -773,10 +773,27 @@ export const artigos = [
   {
     id: "logo",
     pergunta: "Como coloco minha logo?",
-    direto: [/\blogo(?:tipo|marca)?\b/, /fundo do sistema|imagem de fundo|papel de parede/, /aparencia/],
-    texto: "Em **Configurações → Aparência**, clique em **Escolher logo**, selecione uma imagem de até 3 MB e use **Salvar alterações**. PNG com fundo transparente fica melhor. Na mesma aba você escolhe o **Fundo do sistema**.",
+    direto: [/\blogo(?:tipo|marca)?\b/, /aparencia/],
+    texto: "Em **Configurações → Aparência**, clique em **Editar dados** e em **Escolher logo**, selecione uma imagem de até 3 MB e use **Salvar alterações**. PNG com fundo transparente fica melhor.",
     seNaoAparece: "Falta a permissão **Configurar empresa e operadores** ou a tela **Configurações** no seu perfil.",
-    relacionados: ["tema", "dados_empresa"]
+    relacionados: ["fundo_sistema", "tema", "dados_empresa"]
+  },
+  {
+    id: "fundo_sistema",
+    pergunta: "Como troco o fundo do sistema?",
+    direto: [/(?:plano|imagem) de fundo|papel de parede|fundo (?:do sistema|da tela|do pdv)/, /(?:trocar|troco|mudar|mudo|escolher|escolho).{0,12}fundo(?! de (?:caixa|troco))/, /\b(?:sapphire|imperial|copper)\b/],
+    peso: 2,
+    texto: "Em **Configurações → Aparência**, clique em **Editar dados**, escolha o **Estilo visual** e use **Salvar alterações**. As opções são **Clássico CRV**, **Gestão**, **Sapphire**, **Imperial** e **Copper**, cada uma com uma imagem para o tema claro e outra para o escuro.\n\nO fundo vale para toda a empresa.",
+    seNaoAparece: "Falta a permissão **Configurar empresa e operadores** ou a tela **Configurações** no seu perfil.",
+    relacionados: ["tema", "logo"]
+  },
+  {
+    id: "novidades_versao",
+    pergunta: "O que mudou na última atualização?",
+    direto: [/(?:o que|qual|quais).{0,16}(?:mudou|novo|nova|novidades?).{0,24}(?:atualizacao|versao|sistema)/, /novidades/, /(?:qual|que).{0,8}versao/, /versao (?:do sistema|instalada|atual)/],
+    peso: 5,
+    texto: "Abra **Configurações → Sobre o sistema**. Ali aparecem a versão que você está usando e as **Novidades desta versão**, além do botão **Falar com o suporte**.",
+    relacionados: ["suporte"]
   },
   {
     id: "tema",

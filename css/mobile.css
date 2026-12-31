@@ -125,6 +125,8 @@
 
   .filtros-right,
   #navDataVendas,
+  .compras-navegacao,
+  .compras-grupo,
   #filtroOrigemArena {
     display: flex !important;
     flex-flow: row wrap;
@@ -133,7 +135,7 @@
     width: 100%;
     margin-left: 0 !important;
   }
-  :is(.filtros-right, #navDataVendas, #filtroOrigemArena, .produtos-visualizacao) .filtro-btn {
+  :is(.filtros-right, #navDataVendas, .compras-navegacao, .compras-grupo, #filtroOrigemArena, .produtos-visualizacao) .filtro-btn {
     flex: 0 1 auto;
     width: auto;
     min-width: 0;
@@ -484,4 +486,30 @@
 .crv-versao-nova span + button {
   background: #c9a23f;
   color: #141414;
+}
+
+/* ===== CABEÇALHO NO CELULAR: menu, tela, caixa, assistente e perfil ===== */
+@media (max-width: 768px) {
+  .topbar .topbar-title { max-width: none; }
+  .topbar .caixa-status { display: inline-flex !important; padding: 6px 4px; }
+  .topbar .caixa-status span:last-child { display: inline; }
+  .sidebar-nav { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .sidebar-nav .crv-logout { align-self: flex-start; }
+}
+
+/* Menu recolhido no computador: o botão de instalar fica só com o ícone */
+@media (min-width: 769px) {
+  .sidebar-collapsed .sidebar .crv-instalar { width: 44px; margin: 8px auto 0; padding: 0; justify-content: center; gap: 0; font-size: 0; }
+}
+.sidebar-nav > .crv-instalar { width: 100%; margin: 10px 0 14px; }
+
+@media (max-width: 768px) {
+  /* No balcão a situação do caixa já aparece no próprio cartão. */
+  body.caixa-modo-balcao .topbar .caixa-status { display: none !important; }
+}
+@media (max-width: 360px) {
+  .topbar .caixa-status { gap: 4px; padding-inline: 0; }
+  .topbar .caixa-status #statusText::after { font-size: .76rem !important; }
+  .topbar .topbar-title { font-size: .86rem; }
+  body:not(.caixa-modo-balcao) .pdv-quick-actions { display: flex; flex-wrap: wrap; justify-content: center; }
 }
