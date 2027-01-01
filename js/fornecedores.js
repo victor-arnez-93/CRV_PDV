@@ -472,7 +472,7 @@
       if (error) throw error;
       if (consultaHistorico !== atual || !historico.open) return;
       atual.linhas.push(...data);
-      $("fornHistoricoLista").innerHTML = atual.linhas.length ? api.tabelaCompras(atual.linhas, true) : "";
+      $("fornHistoricoLista").innerHTML = atual.linhas.length ? api.tabelaCompras(atual.linhas, { semFornecedor: true }) : "";
       mensagem.textContent = atual.linhas.length ? "" : "Nenhuma compra registrada para este fornecedor.";
       botaoMais.hidden = data.length < 50;
     } catch {

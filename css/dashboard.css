@@ -954,3 +954,17 @@ html.crv-agenda-ativa .dash-only-agenda {
 }
 
 [data-theme="dark"] .payment-icon.cartao { color: #a9a3ff; }
+
+/* ===== COMPRAS NO PERÍODO: cinco cartões iguais ===== */
+.dash-card-compras { color: inherit; text-decoration: none; cursor: pointer; }
+.dash-card-compras[hidden] { display: none !important; }
+.dash-card-compras:focus-visible { outline: 2px solid var(--text-accent); outline-offset: 2px; }
+@media (min-width: 1101px) { .dash-cards.com-compras { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 769px) and (max-width: 1100px) { .dash-cards.com-compras { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dash-cards.com-compras > * { grid-column: span 2; }
+  .dash-cards.com-compras > :nth-child(-n+2) { grid-column: span 3; } }
+
+/* Valores grandes diminuem até caber no cartão, sem vazar */
+.dash-cards .dash-card { container-type: inline-size; min-width: 0; }
+.dash-cards .dash-card .card-value { white-space: nowrap; }
+@media (min-width: 1101px) { .dash-cards.com-compras .card-value { font-size: clamp(1rem, 14cqi, 2rem); } }

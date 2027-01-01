@@ -379,6 +379,47 @@ v.descricao ||
   initChart(registros, periodo);
 }
 
+// ===== COMPRAS NO PERÍODO =====
+// Só informa. Não desconta dos recebimentos nem do lucro: o custo já entra em cada venda.
+let periodoComprasDashboard = null;
+let consultaComprasDashboard = 0;
+
+async function atualizarComprasDashboard(periodo = periodoComprasDashboard) {
+  periodoComprasDashboard = periodo;
+  const cartao = document.getElementById("cardCompras");
+  const api = window.crvFornecedores;
+  if (!cartao || !periodo || !api) return;
+
+  const consulta = ++consultaComprasDashboard;
+  const permitido = typeof window.crvOperadorPodeModulo === "function" && api.pode();
+  cartao.hidden = !permitido;
+  cartao.parentElement.classList.toggle("com-compras", permitido);
+  if (!permitido) return;
+
+  const valor = document.getElementById("comprasPeriodo");
+  const detalhe = document.getElementById("deltaCompras");
+  cartao.href = `compras.html?inicio=${periodo.inicio}&fim=${periodo.fim}`;
+
+  try {
+    if (navigator.onLine === false || !window.sb) throw new Error("Sem conexão");
+    const compras = await api.todas(() => api.consultaCompras(periodo));
+    if (consulta !== consultaComprasDashboard) return;
+    const centavos = compras.reduce((total, compra) =>
+      total + Math.round(Number(compra.custo_unitario || 0) * 100) * Number(compra.quantidade || 0), 0);
+    valor.textContent = fmt(centavos / 100);
+    detalhe.textContent = compras.length
+      ? `${compras.length} ${compras.length === 1 ? "entrada" : "entradas"} · só informativo`
+      : "nenhuma compra";
+  } catch (_) {
+    if (consulta !== consultaComprasDashboard) return;
+    valor.textContent = "—";
+    detalhe.textContent = "indisponível sem internet";
+  }
+}
+
+document.addEventListener("crv:permissoes-prontas", () => atualizarComprasDashboard());
+document.addEventListener("crv:operador-alterado", () => atualizarComprasDashboard());
+
 function periodoCalendarioDashboard(tipo, hoje) {
   if (tipo === "semanal") {
     const diaDaSemana = new Date(`${hoje}T12:00:00Z`).getUTCDay();
@@ -415,6 +456,7 @@ function inicializarPeriodoDashboard() {
     const consulta = ++consultaAtiva;
     const mensagem = `${rotuloDataDashboard(periodo.inicio)} a ${rotuloDataDashboard(periodo.fim)}`;
     status.textContent = `Carregando ${mensagem}…`;
+    atualizarComprasDashboard(periodo);
 
     try {
       if (navigator.onLine === false || !window.sb) throw new Error("Sem conexão");
@@ -796,12 +838,12 @@ function abrirModalConfirmacaoSaida() {
           Tem certeza que deseja sair do CRV PDV?
         </p>
 
-        <div class="user-actions">
-          <button class="btn-secondary" id="btnCancelarSaida">
+        <div class="user-actions user-actions-dupla">
+          <button class="btn-ghost" id="btnCancelarSaida">
             <span>Cancelar</span>
           </button>
 
-          <button class="btn-primary" id="btnConfirmarSaida">
+          <button class="btn-secondary" id="btnConfirmarSaida">
             Sair do Sistema
           </button>
         </div>
@@ -908,17 +950,17 @@ function abrirModalAlterarSenha() {
           "
         ></div>
 
-        <div class="user-actions">
+        <div class="user-actions user-actions-dupla">
 
           <button
-            class="btn-secondary"
+            class="btn-ghost"
             id="btnCancelarAlterarSenha"
           >
             <span>Cancelar</span>
           </button>
 
           <button
-            class="btn-primary"
+            class="btn-secondary"
             id="btnSalvarNovaSenha"
           >
             Salvar senha
@@ -1056,12 +1098,12 @@ async function abrirModalEnviarRedefinicaoSenha() {
 
       <div id="feedbackRedefinicaoSenha" style="margin-bottom:16px; color:var(--text-secondary);"></div>
 
-      <div class="user-actions">
-        <button class="btn-secondary" id="btnCancelarRedefinicaoSenha">
+      <div class="user-actions user-actions-dupla">
+        <button class="btn-ghost" id="btnCancelarRedefinicaoSenha">
           <span>Cancelar</span>
         </button>
 
-        <button class="btn-primary" id="btnEnviarRedefinicaoSenha">
+        <button class="btn-secondary" id="btnEnviarRedefinicaoSenha">
           Enviar link
         </button>
       </div>

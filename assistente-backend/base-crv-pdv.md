@@ -265,7 +265,7 @@ Precisa ser no mesmo navegador e com o mesmo operador que iniciou o recebimento.
 
 ### Como marco um horário na quadra?
 
-Abra **Agenda** e clique em **Novo Horário**. Preencha responsável, data, **Quadra / Campo**, início e fim, e escolha o **Tipo de jogo**: Avulso, Mensalista, Evento ou Campeonato. Se já tiver os nomes, adicione os jogadores. Clique em **Salvar jogo**.
+Abra **Agenda** e clique em **Novo Horário**. Preencha responsável (ao digitar aparecem os clientes já cadastrados), data, **Quadra / Campo**, início e fim, e escolha o **Tipo de jogo**: Avulso, Mensalista, Evento ou Campeonato. Se já tiver os nomes, adicione os jogadores. Se esse responsável já jogou antes, use **Repetir jogadores do último jogo**: vêm os nomes e valores, sem copiar pagamentos. Clique em **Salvar jogo**.
 
 O sistema não deixa marcar dois jogos no mesmo campo e horário. O pagamento é recebido depois, no Caixa.
 
@@ -374,7 +374,7 @@ Se o sistema avisar que o produto já existe, use **Corrigir o saldo** e digite 
 
 Em **Produtos**, ache o item e clique em **Repor / movimentar estoque**. Deixe em **Compra / reposição**, informe só a quantidade que chegou agora e o **Custo unitário**. O fornecedor é opcional. Clique em **Registrar compra**.
 
-O sistema soma ao saldo atual e guarda em **Gestão → Compras**. Nenhum dinheiro sai do caixa por isso.
+O sistema soma ao saldo atual e guarda em **Gestão → Compras**. O dinheiro só sai do caixa se você marcar **Pagou com dinheiro do caixa?**.
 
 Veio de brinde ou não quer registrar compra? Escolha **Entrada manual (sem compra)**.
 
@@ -402,7 +402,7 @@ O alerta segue o **Estoque mínimo** de cada produto, que você define no cadast
 
 ### Onde vejo as movimentações de um produto?
 
-Em **Produtos**, clique em **Repor / movimentar estoque** no item. Embaixo aparece o **Histórico recente**, com saldo anterior, alteração e motivo. Para ver tudo, clique em **Ver todas as movimentações**.
+Em **Produtos**, clique em **Repor / movimentar estoque** no item. Ao lado aparece o **Histórico recente**, com saldo anterior, alteração, motivo e, nas compras, fornecedor e custo. Para ver mais, clique em **Ver tudo**.
 
 Se não aparecer: Falta a permissão **Movimentar estoque** ou o item não está com **Controlar estoque** ligado.
 
@@ -500,7 +500,11 @@ Se não aparecer: **Compras** segue o acesso à tela **Produtos**. Peça para a 
 
 ### A compra desconta do caixa?
 
-Não. Registrar a compra só atualiza o estoque e o histórico de custos. Se você pagou o fornecedor com dinheiro da gaveta, registre também uma **Sangria — retirada** em **Sangria / Suprimento**, com esse motivo. Assim o fechamento bate.
+Só se você quiser. Normalmente a compra atualiza apenas o estoque e o histórico de custos. Se você pagou com dinheiro da gaveta, marque **Pagou com dinheiro do caixa?** antes de clicar em **Registrar compra**: a sangria é lançada junto, com o fornecedor no motivo, e o fechamento bate.
+
+A opção começa sempre desmarcada. Se depois você cancelar a sangria no Caixa, a compra e o estoque continuam registrados.
+
+Se não aparecer: **Pagou com dinheiro do caixa?** precisa de caixa aberto e da permissão **Registrar sangria**. Ela também só vale para compra, não para entrada manual.
 
 ### Como cadastro um cliente?
 
@@ -532,7 +536,7 @@ Um detalhe: aceita pelo provedor quer dizer que o WhatsApp recebeu o pedido, mas
 
 ### O que mostra o Dashboard?
 
-É o resumo do negócio. Em **Período** você escolhe hoje, semanal, mensal ou datas suas, e vê **Recebimentos**, **Total de Vendas**, **Ticket Médio**, **Lucro Bruto**, **Pagamentos no período** e **Últimas vendas**. Também avisa quando tem estoque baixo.
+É o resumo do negócio. Em **Período** você escolhe hoje, semanal, mensal ou datas suas, e vê **Recebimentos**, **Total de Vendas**, **Ticket Médio**, **Lucro Bruto**, **Pagamentos no período** e **Últimas vendas**. **Compras no período** é só informativo: não desconta dos recebimentos nem do lucro. Também avisa quando tem estoque baixo.
 
 Se não aparecer: Pode ser permissão: o que cada operador enxerga é definido em **Configurações → Operadores**. Peça para a conta principal ou para um operador Admin conferir o seu acesso.
 
@@ -736,7 +740,7 @@ Se eu não souber algo, eu falo e te passo para o suporte da CRV, que é gente d
 
 Clique em **Falar com suporte CRV**, aqui embaixo. O sistema já monta um resumo com a tela em que você está. Você revisa, completa e envia pelo WhatsApp da CRV.
 
-Para sugestões, também tem **Enviar feedback** em **Configurações → Sobre o sistema**.
+Para sugestões, também tem **Enviar sugestão** em **Configurações → Sobre o sistema**.
 
 ### Outra empresa consegue ver meus dados?
 

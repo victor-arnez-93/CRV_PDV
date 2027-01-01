@@ -1538,7 +1538,7 @@ function abrirSeletorTipoRelatorio(formato) {
           <h3 id="tituloTipoRelatorio">Escolha o tipo de relatório</h3>
           <p>O período selecionado na tela será mantido.</p>
         </div>
-        <button type="button" class="relatorio-tipo-fechar" aria-label="Fechar">×</button>
+        <button type="button" class="relatorio-tipo-fechar" aria-label="Fechar"><i data-lucide="x" width="16" height="16"></i></button>
       </div>
       <div class="relatorio-tipo-opcoes">
         ${tipos.map((tipo, index) => `
@@ -1563,13 +1563,14 @@ function abrirSeletorTipoRelatorio(formato) {
         </div>
       ` : ""}
       <div class="relatorio-tipo-acoes">
-        <button type="button" class="btn-secondary relatorio-tipo-cancelar">Cancelar</button>
-        <button type="button" class="btn-primary relatorio-tipo-confirmar">Gerar relatório</button>
+        <button type="button" class="btn-ghost relatorio-tipo-cancelar">Cancelar</button>
+        <button type="button" class="btn-secondary relatorio-tipo-confirmar"><span>Gerar relatório</span></button>
       </div>
     </div>
   `;
 
   document.body.appendChild(modal);
+  window.lucide?.createIcons();
 
   const fechar = () => modal.remove();
   modal.querySelector(".relatorio-tipo-fechar")?.addEventListener("click", fechar);

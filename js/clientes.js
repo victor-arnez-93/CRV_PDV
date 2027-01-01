@@ -318,7 +318,7 @@ function renderClientes() {
               ? `
                 <span class="cliente-telefone">
                   <i data-lucide="phone" width="11" height="11"></i>
-                  ${escaparHtmlCliente(cliente.telefone)}
+                  ${escaparHtmlCliente(exibirTelefoneCliente(cliente.telefone))}
                 </span>
               `
               : ""
@@ -446,7 +446,7 @@ function abrirModalEditar(id) {
   document.getElementById("modalClienteTitulo").textContent = "Editar Cliente";
   document.getElementById("clienteId").value = cliente.id;
   document.getElementById("clienteNome").value = cliente.nome || "";
-  document.getElementById("clienteTelefone").value = cliente.telefone || "";
+  document.getElementById("clienteTelefone").value = exibirTelefoneCliente(cliente.telefone);
   document.getElementById("clienteWhatsAppMarketing").checked = Boolean(cliente.whatsapp_marketing_em);
   clienteTelefoneOriginalMarketing = normalizarWhatsAppCliente(cliente.telefone);
   document.getElementById("clienteObs").value = cliente.obs || "";
@@ -658,34 +658,24 @@ function abrirWhatsApp(telefone) {
 // MÁSCARA TELEFONE
 // ======================================================
 
+function formatarTelefoneCliente(valor) {
+  let numeros = String(valor || "").replace(/\D/g, "");
+  if (numeros.length >= 12 && numeros.startsWith("55")) numeros = numeros.slice(2);
+  numeros = numeros.slice(0, 11);
+  if (numeros.length <= 2) return numeros ? `(${numeros}` : "";
+  const linha = numeros.slice(2);
+  const meio = linha.length === 9 ? 5 : 4;
+  return `(${numeros.slice(0, 2)}) ${linha.slice(0, meio)}${linha.length > meio ? `-${linha.slice(meio)}` : ""}`;
+}
+
 function mascaraTelefone(input) {
-  let valor = String(input.value || "").replace(/\D/g, "");
-  if (valor.length >= 12 && valor.startsWith("55")) valor = valor.slice(2);
-  valor = valor.slice(0, 11);
+  input.value = formatarTelefoneCliente(input.value);
+}
 
-  if (valor.length > 10) {
-    valor = valor.replace(
-      /^(\d{2})(\d{5})(\d{4})$/,
-      "($1) $2-$3"
-    );
-  } else if (valor.length > 6) {
-    valor = valor.replace(
-      /^(\d{2})(\d{4})(\d{0,4})$/,
-      "($1) $2-$3"
-    );
-  } else if (valor.length > 2) {
-    valor = valor.replace(
-      /^(\d{2})(\d{0,5})$/,
-      "($1) $2"
-    );
-  } else {
-    valor = valor.replace(
-      /^(\d*)$/,
-      "($1"
-    );
-  }
-
-  input.value = valor;
+// Número já gravado: só reformata quando é um telefone brasileiro completo.
+function exibirTelefoneCliente(valor) {
+  const numeros = String(valor || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  return /^\d{10,11}$/.test(numeros) ? formatarTelefoneCliente(numeros) : String(valor || "");
 }
 
 // ======================================================

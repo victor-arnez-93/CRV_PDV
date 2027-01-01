@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "crv-pdv-caixa";
-const CACHE_NAME = `${CACHE_PREFIX}-v39-visual`;
+const CACHE_NAME = `${CACHE_PREFIX}-v40-janelas`;
 
 // Ao publicar uma versão nova do sistema, aumente o número acima (v31, v32...).
 
@@ -50,6 +50,7 @@ const APP_SHELL = [
   "./js/core/pwa.js",
   "./js/core/carrinho-mobile.js",
   "./css/mobile.css",
+  "./css/janelas.css",
   "./manifest.json",
   "./offline.html",
   "./assets/app/icone-192.png",

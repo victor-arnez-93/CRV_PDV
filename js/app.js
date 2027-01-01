@@ -1558,12 +1558,12 @@ function crvAbrirModalRedefinicaoSenhaGlobal() {
           style="margin:14px 0;color:var(--text-secondary);font-size:.88rem;"
         ></div>
 
-        <div class="user-actions">
-          <button class="btn-secondary" id="btnCancelarRedefinicaoSenha" type="button">
+        <div class="user-actions user-actions-dupla">
+          <button class="btn-ghost" id="btnCancelarRedefinicaoSenha" type="button">
             <span>Cancelar</span>
           </button>
 
-          <button class="btn-primary" id="btnEnviarRedefinicaoSenha" type="button">
+          <button class="btn-secondary" id="btnEnviarRedefinicaoSenha" type="button">
             Enviar link
           </button>
         </div>
@@ -1904,12 +1904,12 @@ async function crvAbrirModalTrocarOperadorGlobal({ motivo = "" } = {}) {
           style="margin:14px 0;color:var(--text-secondary);font-size:.88rem;"
         ></div>
 
-        <div class="user-actions">
-          <button class="btn-secondary" id="btnCancelarTrocarOperador" type="button">
+        <div class="user-actions user-actions-dupla">
+          <button class="btn-ghost" id="btnCancelarTrocarOperador" type="button">
             <span>Cancelar</span>
           </button>
 
-          <button class="btn-primary" id="btnConfirmarTrocarOperador" type="button">
+          <button class="btn-secondary" id="btnConfirmarTrocarOperador" type="button">
             Confirmar operador
           </button>
         </div>

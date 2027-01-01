@@ -445,18 +445,14 @@ function aplicarMascaraCNPJ(value) {
     .slice(0, 18);
 }
 
-function aplicarMascaraTelefone(value) {
-  const numeros = value.replace(/\D/g, "").slice(0, 11);
-
-  if (numeros.length <= 10) {
-    return numeros
-      .replace(/^(\d{2})(\d)/, "($1) $2")
-      .replace(/(\d{4})(\d)/, "$1-$2");
-  }
-
-  return numeros
-    .replace(/^(\d{2})(\d)/, "($1) $2")
-    .replace(/(\d{5})(\d)/, "$1-$2");
+function aplicarMascaraTelefone(valor) {
+  let numeros = String(valor || "").replace(/\D/g, "");
+  if (numeros.length >= 12 && numeros.startsWith("55")) numeros = numeros.slice(2);
+  numeros = numeros.slice(0, 11);
+  if (numeros.length <= 2) return numeros ? `(${numeros}` : "";
+  const linha = numeros.slice(2);
+  const meio = linha.length === 9 ? 5 : 4;
+  return `(${numeros.slice(0, 2)}) ${linha.slice(0, meio)}${linha.length > meio ? `-${linha.slice(meio)}` : ""}`;
 }
 
 function initMascaras() {
@@ -539,13 +535,13 @@ function preencherFormulario(data) {
     data.nome || "";
 
   document.getElementById("cfgCnpj").value =
-    data.cnpj || "";
+    aplicarMascaraCNPJ(String(data.cnpj || ""));
 
   document.getElementById("cfgTelefone").value =
-    data.telefone || "";
+    aplicarMascaraTelefone(data.telefone);
 
   document.getElementById("cfgWhatsapp").value =
-    data.whatsapp || "";
+    aplicarMascaraTelefone(data.whatsapp);
 
   document.getElementById("cfgEmail").value =
     data.email || "";
@@ -1128,15 +1124,17 @@ function removerLogoEmpresa() {
 
 // Aba Sobre: ao publicar uma versão nova, atualize aqui e o CACHE_NAME em service-worker.js.
 const CRV_VERSAO = {
-  numero: "39",
+  numero: "40",
   data: "janeiro de 2027",
+  // [ícone, título, texto, módulo que precisa estar disponível]
   novidades: [
-    ["fa-palette", "Fundos novos: Sapphire, Imperial e Copper, para tema claro e escuro."],
-    ["fa-clock-rotate-left", "Histórico de ações com aba própria e filtros por pessoa, período e tipo."],
-    ["fa-table-columns", "Menu com logo fixa e topo mais organizado, mesmo com o menu recolhido."],
-    ["fa-cash-register", "Sangria e suprimento em uma janela mais ampla, com o histórico ao lado."],
-    ["fa-truck", "Compras com o mesmo visual do histórico de vendas."],
-    ["fa-comments", "Assistente mais simpático e com respostas mais naturais."]
+    ["fa-wifi", "Conexão conferida de verdade", "O Caixa tenta de novo antes de avisar que está sem internet."],
+    ["fa-money-bill-transfer", "Compra paga com o caixa", "Marque a opção e a sangria é lançada junto com a compra."],
+    ["fa-boxes-stacked", "Reposição mais clara", "Formulário e histórico lado a lado, com fornecedor e custo."],
+    ["fa-calendar-check", "Agenda mais rápida", "Escolha o cliente do cadastro e repita os jogadores do último jogo.", "agenda"],
+    ["fa-chart-line", "Compras no Dashboard", "O total comprado aparece no período que você escolher."],
+    ["fa-window-restore", "Janelas no mesmo padrão", "Título, botões e campos sempre no mesmo lugar."],
+    ["fa-comments", "Assistente mais natural", "Conversa leve quando cabe, resposta certa quando precisa."]
   ]
 };
 
@@ -1144,12 +1142,17 @@ function initSobreSistema() {
   const versao = document.getElementById("sobreVersao");
   if (!versao) return;
   versao.textContent = `${CRV_VERSAO.numero} · ${CRV_VERSAO.data}`;
+  const pode = window.crvOperadorPodeModulo;
   document.getElementById("sobreNovidades").innerHTML = CRV_VERSAO.novidades
-    .map(([icone, texto]) => `<li><i class="fa-solid ${icone}" aria-hidden="true"></i><span>${texto}</span></li>`).join("");
+    .filter(([, , , modulo]) => !modulo || typeof pode !== "function" || pode(modulo, "visualizar"))
+    .slice(0, 6)
+    .map(([icone, titulo, texto]) => `<li><i class="fa-solid ${icone}" aria-hidden="true"></i><div><strong>${titulo}</strong><span>${texto}</span></div></li>`).join("");
   document.getElementById("sobreSuporteLink").href = "https://wa.me/5515997021387?text=" + encodeURIComponent(
     `Olá, equipe CRV. Preciso de ajuda com o CRV PDV (versão ${CRV_VERSAO.numero}):`
   );
 }
+
+document.addEventListener("crv:permissoes-prontas", initSobreSistema);
 
 function initFeedbackLink() {
   const link = document.getElementById("cfgFeedbackLink");

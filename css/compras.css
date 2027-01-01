@@ -139,3 +139,5 @@
   .compras-page .resumo-card .card-value {text-align:left; overflow-wrap:anywhere;}
 }
 .compras-page .vendas-table .venda-item-nome {overflow-wrap:anywhere;}
+
+.compras-page .venda-num { white-space: nowrap; }

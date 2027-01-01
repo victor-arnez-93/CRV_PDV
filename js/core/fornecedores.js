@@ -52,18 +52,21 @@ window.crvFornecedores = (() => {
     return consulta.order("criado_em", { ascending: false }).order("id", { ascending: false });
   }
 
-  function tabelaCompras(registros, linksProdutos = false) {
+  // A coluna que repetiria o título da janela fica de fora.
+  function tabelaCompras(registros, { semFornecedor = false, semProduto = false } = {}) {
     const linhas = registros.map(item => {
       const produto = escape(item.produto_nome);
-      const link = linksProdutos
-        ? '<a href="produtos.html?historicoCompra=' + encodeURIComponent(item.produto_id) + '">' + produto + "</a>"
+      const link = semFornecedor
+        ? '<a href="produtos.html?historicoCompra=' + encodeURIComponent(item.produto_id) + '" title="Ver compras deste produto">' + produto + "</a>"
         : produto;
-      return '<tr><td>' + dia.format(new Date(item.criado_em)) + "</td><td>" +
-        escape(item.fornecedor?.nome || "Sem fornecedor") + "</td><td>" + link + "</td><td>" +
-        escape(item.quantidade) + "</td><td>" + dinheiro(item.custo_unitario) + "</td><td>" +
+      return "<tr><td>" + dia.format(new Date(item.criado_em)) + "</td>" +
+        (semFornecedor ? "" : "<td>" + escape(item.fornecedor?.nome || "Sem fornecedor") + "</td>") +
+        (semProduto ? "" : "<td>" + link + "</td>") +
+        '<td class="num">' + escape(item.quantidade) + '</td><td class="num">' + dinheiro(item.custo_unitario) + '</td><td class="num">' +
         dinheiro(item.custo_unitario == null ? null : item.quantidade * item.custo_unitario) + "</td></tr>";
     });
-    return '<table><thead><tr><th>Data</th><th>Fornecedor</th><th>Produto</th><th>Qtd.</th><th>Custo un.</th><th>Total</th></tr></thead><tbody>' +
+    return "<table><thead><tr><th>Data</th>" + (semFornecedor ? "" : "<th>Fornecedor</th>") + (semProduto ? "" : "<th>Produto</th>") +
+      '<th class="num">Qtd.</th><th class="num">Custo un.</th><th class="num">Total</th></tr></thead><tbody>' +
       linhas.join("") + "</tbody></table>";
   }
 

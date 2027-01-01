@@ -315,8 +315,8 @@ export const artigos = [
   {
     id: "agenda_novo",
     pergunta: "Como marco um horário na quadra?",
-    direto: [/novo horario/, /novo jogo/, /(?:marcar|marco|cadastrar|cadastro|agendar|agendo|reservar|reservo|criar).{0,22}(?:reserva|horario|jogo|quadra|campo)/, /como funciona.{0,10}agenda/],
-    texto: "Abra **Agenda** e clique em **Novo Horário**. Preencha responsável, data, **Quadra / Campo**, início e fim, e escolha o **Tipo de jogo**: Avulso, Mensalista, Evento ou Campeonato. Se já tiver os nomes, adicione os jogadores. Clique em **Salvar jogo**.\n\nO sistema não deixa marcar dois jogos no mesmo campo e horário. O pagamento é recebido depois, no Caixa.",
+    direto: [/novo horario/, /novo jogo/, /(?:repet\w+|copi\w+|mesm\w+).{0,24}jogador(?:es)?/, /(?:marcar|marco|cadastrar|cadastro|agendar|agendo|reservar|reservo|criar).{0,22}(?:reserva|horario|jogo|quadra|campo)/, /como funciona.{0,10}agenda/],
+    texto: "Abra **Agenda** e clique em **Novo Horário**. Preencha responsável (ao digitar aparecem os clientes já cadastrados), data, **Quadra / Campo**, início e fim, e escolha o **Tipo de jogo**: Avulso, Mensalista, Evento ou Campeonato. Se já tiver os nomes, adicione os jogadores. Se esse responsável já jogou antes, use **Repetir jogadores do último jogo**: vêm os nomes e valores, sem copiar pagamentos. Clique em **Salvar jogo**.\n\nO sistema não deixa marcar dois jogos no mesmo campo e horário. O pagamento é recebido depois, no Caixa.",
     seNaoAparece: moduloArena,
     relacionados: ["agenda_livres", "agenda_mensalista", "receber_jogo"]
   },
@@ -438,7 +438,7 @@ export const artigos = [
     pergunta: "Chegou mercadoria de um produto que já existe, como lanço?",
     direto: [/\brepor\b/, /reposicao/, /(?:chegou|chegaram|comprei|entrada).{0,28}(?:mercadoria|produto|mais|estoque|fornecedor)/, /(?:dar|lancar|registrar|fazer) (?:uma |a )?entrada/, /nova compra/, /(?:lancar|lanco|registrar|registro|cadastrar|fazer).{0,14}compra\b/, /registrar em produtos/],
     peso: 2,
-    texto: "Em **Produtos**, ache o item e clique em **Repor / movimentar estoque**. Deixe em **Compra / reposição**, informe só a quantidade que chegou agora e o **Custo unitário**. O fornecedor é opcional. Clique em **Registrar compra**.\n\nO sistema soma ao saldo atual e guarda em **Gestão → Compras**. Nenhum dinheiro sai do caixa por isso.\n\nVeio de brinde ou não quer registrar compra? Escolha **Entrada manual (sem compra)**.",
+    texto: "Em **Produtos**, ache o item e clique em **Repor / movimentar estoque**. Deixe em **Compra / reposição**, informe só a quantidade que chegou agora e o **Custo unitário**. O fornecedor é opcional. Clique em **Registrar compra**.\n\nO sistema soma ao saldo atual e guarda em **Gestão → Compras**. O dinheiro só sai do caixa se você marcar **Pagou com dinheiro do caixa?**.\n\nVeio de brinde ou não quer registrar compra? Escolha **Entrada manual (sem compra)**.",
     seNaoAparece: "Esse botão aparece só em produtos com **Controlar estoque** ligado e para quem tem a permissão **Movimentar estoque**. Precisa também de internet.",
     relacionados: ["compras_historico", "compra_paga_caixa", "novo_fornecedor"]
   },
@@ -471,7 +471,7 @@ export const artigos = [
     id: "estoque_historico",
     pergunta: "Onde vejo as movimentações de um produto?",
     direto: [/historico (?:de|do) (?:estoque|movimentac\w+|produto)/, /moviment(?:acoes|acao).{0,18}(?:produto|estoque|item)/, /quem mexeu.{0,14}estoque/],
-    texto: "Em **Produtos**, clique em **Repor / movimentar estoque** no item. Embaixo aparece o **Histórico recente**, com saldo anterior, alteração e motivo. Para ver tudo, clique em **Ver todas as movimentações**.",
+    texto: "Em **Produtos**, clique em **Repor / movimentar estoque** no item. Ao lado aparece o **Histórico recente**, com saldo anterior, alteração, motivo e, nas compras, fornecedor e custo. Para ver mais, clique em **Ver tudo**.",
     seNaoAparece: "Falta a permissão **Movimentar estoque** ou o item não está com **Controlar estoque** ligado.",
     relacionados: ["inventario", "compras_historico"]
   },
@@ -599,7 +599,8 @@ export const artigos = [
     pergunta: "A compra desconta do caixa?",
     direto: [/compra.{0,30}(?:descont\w+|sai|saiu|tira|abate).{0,14}caixa/, /(?:paguei|pagar|pagamento).{0,18}(?:a )?(?:fornecedor|compra).{0,22}(?:dinheiro|caixa|gaveta)/],
     peso: 5,
-    texto: "Não. Registrar a compra só atualiza o estoque e o histórico de custos. Se você pagou o fornecedor com dinheiro da gaveta, registre também uma **Sangria — retirada** em **Sangria / Suprimento**, com esse motivo. Assim o fechamento bate.",
+    texto: "Só se você quiser. Normalmente a compra atualiza apenas o estoque e o histórico de custos. Se você pagou com dinheiro da gaveta, marque **Pagou com dinheiro do caixa?** antes de clicar em **Registrar compra**: a sangria é lançada junto, com o fornecedor no motivo, e o fechamento bate.\n\nA opção começa sempre desmarcada. Se depois você cancelar a sangria no Caixa, a compra e o estoque continuam registrados.",
+    seNaoAparece: "**Pagou com dinheiro do caixa?** precisa de caixa aberto e da permissão **Registrar sangria**. Ela também só vale para compra, não para entrada manual.",
     relacionados: ["sangria_suprimento", "contas_pagar"]
   },
 
@@ -642,7 +643,7 @@ export const artigos = [
     id: "dashboard",
     pergunta: "O que mostra o Dashboard?",
     direto: [/dashboard/, /indicador(?:es)?/, /tela inicial/, /painel/],
-    texto: "É o resumo do negócio. Em **Período** você escolhe hoje, semanal, mensal ou datas suas, e vê **Recebimentos**, **Total de Vendas**, **Ticket Médio**, **Lucro Bruto**, **Pagamentos no período** e **Últimas vendas**. Também avisa quando tem estoque baixo.",
+    texto: "É o resumo do negócio. Em **Período** você escolhe hoje, semanal, mensal ou datas suas, e vê **Recebimentos**, **Total de Vendas**, **Ticket Médio**, **Lucro Bruto**, **Pagamentos no período** e **Últimas vendas**. **Compras no período** é só informativo: não desconta dos recebimentos nem do lucro. Também avisa quando tem estoque baixo.",
     seNaoAparece: permissao,
     relacionados: ["lucro_bruto", "relatorios_periodo"]
   },
@@ -894,7 +895,7 @@ export const artigos = [
     pergunta: "Como falo com o suporte?",
     direto: [/\bsuporte\b/, /(?:falar|falo|conversar|atendimento).{0,16}(?:pessoa|humano|alguem|atendente|voces|crv)/, /(?:telefone|contato|whats\w*) (?:da|de) (?:crv|voces)/, /(?:reclam\w+|sugest\w+|feedback)/],
     peso: 4,
-    texto: "Clique em **Falar com suporte CRV**, aqui embaixo. O sistema já monta um resumo com a tela em que você está. Você revisa, completa e envia pelo WhatsApp da CRV.\n\nPara sugestões, também tem **Enviar feedback** em **Configurações → Sobre o sistema**.",
+    texto: "Clique em **Falar com suporte CRV**, aqui embaixo. O sistema já monta um resumo com a tela em que você está. Você revisa, completa e envia pelo WhatsApp da CRV.\n\nPara sugestões, também tem **Enviar sugestão** em **Configurações → Sobre o sistema**.",
     suporte: true,
     relacionados: []
   },

@@ -185,9 +185,16 @@ const server = createServer({ requestTimeout: 20_000, headersTimeout: 10_000 }, 
       let resposta = result.status ? plano.semModelo() : plano.concluir(result.texto);
       if (resposta.papo) {
         const { papo } = resposta;
-        const conversa = await consultar(papo.mensagens, 12_000);
-        if (res.destroyed) return;
-        resposta = conversa.status ? papo.semModelo() : papo.concluir(conversa.texto);
+        // Se a barreira recusar a frase, tenta mais uma vez antes da resposta pronta.
+        resposta = null;
+        for (const limite of [10_000, 8_000]) {
+          const conversa = await consultar(papo.mensagens, limite);
+          if (res.destroyed) return;
+          if (conversa.status) break;
+          resposta = papo.concluir(conversa.texto);
+          if (resposta) break;
+        }
+        resposta ||= papo.semModelo();
       }
       return reply(res, 200, resposta, cors);
     } finally {

@@ -221,7 +221,7 @@ async function abrirEdicaoMassaProdutos() {
       </div>
       <footer class="edicao-massa-rodape">
         <div id="edicaoMassaResumo" aria-live="polite">Nenhum item selecionado.</div>
-        <div class="edicao-massa-acoes"><button type="button" class="btn-ghost" data-cancelar>Cancelar</button><button type="submit" class="btn-primary">Confirmar alterações</button></div>
+        <div class="edicao-massa-acoes"><button type="button" class="btn-ghost" data-cancelar>Cancelar</button><button type="submit" class="btn-secondary"><span>Confirmar alterações</span></button></div>
       </footer>
     </form>`;
   document.body.appendChild(dialogo);
@@ -2981,10 +2981,16 @@ async function persistirProduto() {
 
     } else if (compraInicial) {
       if (operadorCompraInicial !== obterOperadorAtualIdProdutos() || empresaCompraInicial !== obterEmpresaId() || idCompraInicial !== idDuplicidade) throw new Error("O contexto do cadastro mudou. Reabra o formulário.");
-      const { error } = await sb.rpc("crv_cadastrar_produto_com_compra", {
+      const compraNova = {
         p_produto_id: idDuplicidade, p_produto: payload, p_fornecedor_id: fornecedorInicial || null,
         p_quantidade: estoque, p_operador_id: operadorCompraInicial
-      });
+      };
+      const caixaPagador = document.getElementById("compraInicialPagoCaixa").checked ? caixaParaCompra : null;
+      if (caixaPagador && !(Number(payload.preco_custo) > 0)) throw new Error("Informe um custo maior que zero para retirar o valor do caixa.");
+      const { error } = caixaPagador
+        ? await sb.rpc("crv_cadastrar_produto_com_compra_caixa", { ...compraNova, p_caixa_id: caixaPagador })
+        : await sb.rpc("crv_cadastrar_produto_com_compra", compraNova);
+      if (caixaPagador && error?.code === "PGRST202") throw new Error(AVISO_SQL_COMPRA_CAIXA);
       if (error?.code === "PGRST202") throw new Error("A atualização SQL da compra inicial ainda não foi aplicada ao Supabase.");
       if (error) throw error;
       logProdutos("Produto criado e compra inicial registrada.", "success");
@@ -3108,6 +3114,8 @@ function resetCompraInicial() {
   seletor.dataset.carregado = "0";
   document.getElementById("compraInicialStatus").textContent = "";
   document.getElementById("compraInicialDetalhes").hidden = true;
+  document.getElementById("compraInicialPagoCaixa").checked = false;
+  delete document.getElementById("compraInicialPagoCaixaGrupo").dataset.pronto;
 }
 function atualizarCompraInicial() {
   const grupo = document.getElementById("compraInicialGrupo");
@@ -3144,7 +3152,7 @@ function atualizarCompraInicial() {
     document.getElementById("produtoCodigo").focus({ preventScroll: true });
   }
   orientacao.textContent = !disponivel ? "Este cadastro não registra compra. Verifique o tipo de item, o controle de estoque, o status e as permissões."
-    : campo.checked ? "Informe apenas a quantidade comprada agora. A compra não retira dinheiro do caixa."
+    : campo.checked ? "Informe apenas a quantidade comprada agora."
     : saldo.checked ? "Conte quantos você tem agora. Se não tiver nenhum, deixe 0. Quando chegar mais, use Repor cadastrado."
     : "Para cadastrar sem estoque, deixe o saldo em zero. Se houver quantidade, escolha a situação no início do formulário.";
   document.getElementById("novoFornecedorInicial").hidden = !campo.checked || !window.crvFornecedores.pode("criar");
@@ -3156,6 +3164,7 @@ function atualizarCompraInicial() {
   if (labelQtd) labelQtd.textContent = campo.checked ? "Quantidade *" : saldo.checked ? "Quantos tem" : novo ? "Saldo inicial" : "Saldo atual";
   if (labelCusto) labelCusto.textContent = campo.checked ? "Preço de custo (R$) *" : "Preço de custo (R$)";
   if (!campo.checked) {
+    document.getElementById("compraInicialPagoCaixa").checked = false;
     document.getElementById("compraInicialFornecedor").value = "";
     return;
   }
@@ -3163,7 +3172,14 @@ function atualizarCompraInicial() {
   if (seletor.dataset.carregado !== "1" && seletor.dataset.carregando !== "1") carregarFornecedoresCompraInicial();
   const custo = document.getElementById("produtoPrecoCusto").value;
   const qtd = normalizarEstoque(document.getElementById("produtoEstoque").value);
-  document.getElementById("compraInicialTotal").textContent = custo.trim() && qtd && quantidadeValidaProduto("produtoEstoque") ? fmt(normalizarPreco(custo)*qtd) : "—";
+  const total = custo.trim() && qtd && quantidadeValidaProduto("produtoEstoque") ? normalizarPreco(custo) * qtd : null;
+  document.getElementById("compraInicialTotal").textContent = total == null ? "—" : fmt(total);
+  const pagoCaixa = document.getElementById("compraInicialPagoCaixaGrupo");
+  if (!pagoCaixa.dataset.pronto) {
+    pagoCaixa.dataset.pronto = "1";
+    prepararPagoCaixa("compraInicialPagoCaixa");
+  }
+  atualizarTextoPagoCaixa("compraInicialPagoCaixa", total);
 }
 
 async function carregarFornecedoresCompraInicial(preferido = "") {
@@ -3296,18 +3312,70 @@ async function abrirCompraDoCadastroProduto() {
 }
 
 function atualizarPrevisaoCompraEstoque() {
-  const grupo = document.getElementById("movEstoquePrevisao");
   const tipo = document.getElementById("movEstoqueTipo").value;
-  grupo.hidden = tipo !== "compra";
-  grupo.style.display = tipo === "compra" ? "" : "none";
+  document.querySelectorAll(".movEstoquePrevisao").forEach(item => { item.hidden = tipo !== "compra"; });
   if (tipo !== "compra") return;
   if (!quantidadeValidaProduto("movEstoqueQuantidade", true)) {
-    document.getElementById("movEstoquePrevisaoValor").textContent = "—";
+    document.getElementById("movEstoquePrevisaoEstoque").textContent = "—";
+    document.getElementById("movEstoquePrevisaoTotal").textContent = "—";
+    atualizarTextoPagoCaixa("movEstoquePagoCaixa", null);
     return;
   }
   const qtd = normalizarEstoque(document.getElementById("movEstoqueQuantidade").value);
   const custo = window.crvFornecedores.campoValor(document.getElementById("movEstoqueCustoCompra").value);
-  document.getElementById("movEstoquePrevisaoValor").textContent = `${Number(produtoMovimentacaoSelecionado?.estoque || 0) + qtd} · ${custo == null || Number.isNaN(custo) ? "—" : fmt(custo * qtd)}`;
+  const total = custo == null || Number.isNaN(custo) || !qtd ? null : custo * qtd;
+  document.getElementById("movEstoquePrevisaoEstoque").textContent = Number(produtoMovimentacaoSelecionado?.estoque || 0) + qtd;
+  document.getElementById("movEstoquePrevisaoTotal").textContent = total == null ? "—" : fmt(total);
+  atualizarTextoPagoCaixa("movEstoquePagoCaixa", total);
+}
+
+// ===== COMPRA PAGA COM DINHEIRO DO CAIXA =====
+// Sempre começa desmarcado. A compra e a sangria são gravadas juntas pelo banco.
+const AVISO_SQL_COMPRA_CAIXA = "A atualização do banco para compra paga com dinheiro do caixa ainda não foi aplicada. Nada foi registrado.";
+let caixaParaCompra = null;
+let consultaCaixaCompra = 0;
+
+function podePagarCompraNoCaixa() {
+  return featureProdutosAtiva("movimentacoes_caixa") &&
+    typeof window.crvOperadorPodeEspecial === "function" &&
+    window.crvOperadorPodeEspecial("sangria") === true;
+}
+
+async function prepararPagoCaixa(id) {
+  const grupo = document.getElementById(`${id}Grupo`);
+  const campo = document.getElementById(id);
+  const ajuda = document.getElementById(`${id}Ajuda`);
+  const consulta = ++consultaCaixaCompra;
+  campo.checked = false;
+  campo.disabled = true;
+  caixaParaCompra = null;
+  grupo.hidden = !podePagarCompraNoCaixa();
+  if (grupo.hidden) return;
+
+  ajuda.textContent = "Conferindo o caixa…";
+  try {
+    const { data, error } = await sb.from("caixa").select("id")
+      .eq("empresa_id", obterEmpresaId()).eq("status", "aberto")
+      .order("data_abertura", { ascending: false }).limit(1);
+    if (error) throw error;
+    if (consulta !== consultaCaixaCompra) return;
+    caixaParaCompra = data?.[0]?.id || null;
+    campo.disabled = !caixaParaCompra;
+    ajuda.textContent = caixaParaCompra ? "" : "O caixa está fechado. Abra o caixa para usar esta opção.";
+  } catch {
+    if (consulta !== consultaCaixaCompra) return;
+    ajuda.textContent = "Não foi possível conferir o caixa agora.";
+  }
+  if (id === "movEstoquePagoCaixa") atualizarPrevisaoCompraEstoque();
+  else atualizarCompraInicial();
+}
+
+function atualizarTextoPagoCaixa(id, total) {
+  if (!caixaParaCompra) return;
+  const valor = total > 0 ? ` de ${fmt(total)}` : "";
+  document.getElementById(`${id}Ajuda`).textContent = document.getElementById(id).checked
+    ? `A sangria${valor} entra no caixa junto com a compra.`
+    : "Marque só se o dinheiro saiu da gaveta. A sangria é lançada sozinha.";
 }
 
 async function abrirModalMovimentacaoEstoque(id, modoCompra = false) {
@@ -3346,6 +3414,7 @@ async function abrirModalMovimentacaoEstoque(id, modoCompra = false) {
   document.getElementById("movEstoqueCustoCompra").value = "";
   document.getElementById("movEstoqueNovoFornecedor").hidden = !window.crvFornecedores.pode("criar");
   carregarFornecedoresMovimentacao();
+  prepararPagoCaixa("movEstoquePagoCaixa");
 
   document.getElementById("movEstoqueProdutoId").value = produto.id;
   document.getElementById("movEstoqueProdutoNome").textContent = produto.nome;
@@ -3398,7 +3467,7 @@ function atualizarFormularioMovimentacaoEstoque() {
   if (grupoNovoTotal) grupoNovoTotal.style.display = tipo === "ajuste" ? "flex" : "none";
   const ocultarCompra = tipo !== "compra";
   document.getElementById("efeitoMovimentacao").textContent = ({
-    compra: "Soma ao estoque e registra em Compras, mesmo sem fornecedor. Não altera o caixa. Se você não comprou agora, troque para Entrada manual.",
+    compra: "Soma ao estoque e registra em Compras, mesmo sem fornecedor. Se você não comprou agora, troque para Entrada manual.",
     entrada: "Soma ao estoque sem registrar compra. Use para brindes ou saldo anterior.",
     ajuste: "Substitui o saldo atual pela quantidade contada. Não registra compra."
   })[tipo] || "Retira a quantidade informada do estoque. Não registra compra.";
@@ -3412,6 +3481,8 @@ function atualizarFormularioMovimentacaoEstoque() {
   document.getElementById("movEstoqueCompraGrupo").style.display = ocultarCompra ? "none" : "";
   document.getElementById("movEstoqueCompraStatus").hidden = ocultarCompra;
   document.getElementById("movEstoqueUltimaCompra").hidden = ocultarCompra;
+  document.getElementById("movEstoquePagoCaixaGrupo").hidden = ocultarCompra || !podePagarCompraNoCaixa();
+  if (ocultarCompra) document.getElementById("movEstoquePagoCaixa").checked = false;
 }
 
 function labelTipoMovimentacaoEstoque(tipo) {
@@ -3445,20 +3516,43 @@ function renderizarLinhaHistoricoEstoqueProduto(item) {
   const variacao = Number(item.variacao || 0);
   const anterior = Number(item.estoque_anterior || 0);
   const posterior = Number(item.estoque_posterior || 0);
-  const entrada = variacao > 0;
   const sinal = variacao > 0 ? "+" : variacao < 0 ? "−" : "";
+  const compra = item.compra;
+  const custo = compra?.custo_unitario;
+  const detalheCompra = compra
+    ? `<span class="mov-estoque-item-compra">${escaparHTMLProduto(compra.fornecedor?.nome || "Sem fornecedor")}${
+        custo == null ? "" : ` · ${fmt(custo)} cada · ${fmt(custo * Number(compra.quantidade || 0))}`}</span>`
+    : "";
   return `
-    <div class="mov-estoque-item ${entrada ? "entrada" : "saida"}">
+    <div class="mov-estoque-item ${variacao > 0 ? "entrada" : variacao < 0 ? "saida" : ""}">
       <div class="mov-estoque-item-main">
-        <strong>${escaparHTMLProduto(labelTipoMovimentacaoEstoque(item.tipo))}</strong>
+        <strong>${compra ? "Compra" : escaparHTMLProduto(labelTipoMovimentacaoEstoque(item.tipo))}</strong>
+        ${detalheCompra}
         <span>${escaparHTMLProduto(item.motivo || "Sem motivo registrado")}</span>
-        <small>${escaparHTMLProduto(formatarDataHoraEstoqueProduto(item.criado_em))}</small>
       </div>
       <div class="mov-estoque-item-valores">
-        <strong>${sinal}${Math.abs(variacao)} ${Math.abs(variacao) === 1 ? "unidade" : "unidades"}</strong>
-        <span>Estoque: ${anterior} → ${posterior}</span>
+        <strong>${sinal}${Math.abs(variacao)}</strong>
+        <span>${anterior} → ${posterior}</span>
+        <small>${escaparHTMLProduto(formatarDataHoraEstoqueProduto(item.criado_em))}</small>
       </div>
     </div>`;
+}
+
+// Fornecedor e custo ficam em Compras. Se a consulta falhar, o histórico aparece sem eles.
+async function anexarComprasAoHistorico(movimentacoes) {
+  const ids = movimentacoes.filter(item => item.tipo === "entrada").map(item => item.id);
+  if (!ids.length || !window.crvFornecedores?.pode()) return movimentacoes;
+  try {
+    const { data, error } = await sb.from("compras_fornecedor")
+      .select("movimentacao_id, quantidade, custo_unitario, fornecedor:fornecedores(nome)")
+      .eq("empresa_id", obterEmpresaId())
+      .in("movimentacao_id", ids);
+    if (error) throw error;
+    const compras = new Map((data || []).map(compra => [compra.movimentacao_id, compra]));
+    return movimentacoes.map(item => ({ ...item, compra: compras.get(item.id) }));
+  } catch {
+    return movimentacoes;
+  }
 }
 
 async function carregarHistoricoEstoqueProduto() {
@@ -3480,12 +3574,13 @@ async function carregarHistoricoEstoqueProduto() {
 
     if (error) throw error;
 
-    const movimentacoes = Array.isArray(data) ? data : [];
+    const movimentacoes = await anexarComprasAoHistorico(Array.isArray(data) ? data : []);
+    if (produtoId !== produtoMovimentacaoSelecionado?.id) return;
 
     if (!movimentacoes.length) {
       lista.innerHTML = `
         <div class="mov-estoque-vazio">
-          Nenhuma movimentação registrada após a ativação do histórico.
+          Nenhuma movimentação registrada ainda.
         </div>
       `;
       return;
@@ -3505,16 +3600,16 @@ async function abrirHistoricoCompletoEstoqueProduto() {
   const produto = produtoMovimentacaoSelecionado;
   if (!produto || !sistemaOnline()) return;
   const dialogo = document.createElement("dialog");
-  dialogo.className = "modal-historico-estoque-completo";
+  dialogo.className = "card forn-dialog modal-historico-estoque-completo";
   dialogo.setAttribute("aria-labelledby", "historicoEstoqueCompletoTitulo");
   dialogo.innerHTML = `
     <header>
       <div><h3 id="historicoEstoqueCompletoTitulo">Todas as movimentações</h3><p>${escaparHTMLProduto(produto.nome)}</p></div>
-      <button type="button" class="btn-ghost" data-fechar aria-label="Fechar histórico">✕</button>
+      <button type="button" class="btn-ghost" data-fechar aria-label="Fechar"><i data-lucide="x" width="16" height="16"></i></button>
     </header>
     <div class="historico-estoque-completo-lista" id="historicoEstoqueCompletoLista"></div>
     <footer>
-      <button type="button" class="btn-ghost" id="historicoEstoqueMais" hidden>Carregar mais</button>
+      <button type="button" class="btn-ghost janela-esquerda" id="historicoEstoqueMais" hidden>Carregar mais</button>
       <button type="button" class="btn-ghost" data-fechar>Fechar</button>
     </footer>`;
   document.body.appendChild(dialogo);
@@ -3536,10 +3631,10 @@ async function abrirHistoricoCompletoEstoqueProduto() {
         .order("id", { ascending: false })
         .range(inicio, inicio + 99);
       if (error) throw error;
-      const linhas = Array.isArray(data) ? data : [];
+      const linhas = await anexarComprasAoHistorico(Array.isArray(data) ? data : []);
       if (pagina === 0) lista.innerHTML = "";
       lista.insertAdjacentHTML("beforeend", linhas.map(renderizarLinhaHistoricoEstoqueProduto).join(""));
-      if (!linhas.length && pagina === 0) lista.textContent = "Nenhuma movimentação registrada.";
+      if (!linhas.length && pagina === 0) lista.innerHTML = '<p class="janela-vazia">Nenhuma movimentação registrada ainda.</p>';
       pagina++;
       mais.hidden = linhas.length < 100;
     } catch (erro) {
@@ -3550,6 +3645,7 @@ async function abrirHistoricoCompletoEstoqueProduto() {
     }
   }
   mais.onclick = carregarPagina;
+  window.lucide?.createIcons();
   dialogo.showModal();
   await carregarPagina();
 }
@@ -3603,9 +3699,9 @@ function abrirComprasProduto(id) {
   dialogo.setAttribute("aria-labelledby", "comprasProdutoTitulo");
   const produto = produtos.find(item => item.id === id);
   dialogo.innerHTML = `<header><div><h3 id="comprasProdutoTitulo">Histórico de compras</h3>
-    <p>${escaparHTMLProduto(produto?.nome || "")}</p></div><button class="btn-ghost" type="button" data-fechar aria-label="Fechar">×</button></header>
+    <p>${escaparHTMLProduto(produto?.nome || "")}</p></div><button class="btn-ghost" type="button" data-fechar aria-label="Fechar"><i data-lucide="x" width="16" height="16"></i></button></header>
     <div class="forn-tabela"></div><p class="forn-status" role="status"></p>
-    <footer><button class="btn-secondary" type="button" data-mais>Carregar mais</button>
+    <footer><button class="btn-ghost janela-esquerda" type="button" data-mais hidden>Carregar mais</button>
     <button class="btn-ghost" type="button" data-fechar>Fechar</button></footer>`;
   const tabela = dialogo.querySelector(".forn-tabela");
   const status = dialogo.querySelector("[role=status]");
@@ -3627,7 +3723,7 @@ function abrirComprasProduto(id) {
       if (error) throw error;
       if (!dialogo.open || !api.pode()) return;
       linhas.push(...data);
-      tabela.innerHTML = linhas.length ? api.tabelaCompras(linhas) : "";
+      tabela.innerHTML = linhas.length ? api.tabelaCompras(linhas, { semProduto: true }) : "";
       status.textContent = linhas.length ? "" : "Nenhuma compra registrada para este produto.";
       mais.hidden = data.length < 50;
     } catch {
@@ -3638,6 +3734,7 @@ function abrirComprasProduto(id) {
   }
   mais.onclick = carregar;
   document.body.append(dialogo);
+  window.lucide?.createIcons();
   dialogo.showModal();
   carregar();
 }
@@ -3663,15 +3760,18 @@ async function salvarMovimentacaoEstoqueProduto() {
   const custo = tipo === "compra"
     ? window.crvFornecedores.campoValor(document.getElementById("movEstoqueCustoCompra").value) : null;
   const operador = obterOperadorAtualIdProdutos();
+  const caixaPagador = tipo === "compra" && document.getElementById("movEstoquePagoCaixa").checked ? caixaParaCompra : null;
   if (tipo === "compra" && document.getElementById("movEstoqueFornecedor").dataset.carregando === "1") return abrirAlertaProduto({titulo:"Aguarde", mensagem:"Aguarde o carregamento dos fornecedores."});
 
   movimentacaoEstoqueEmProcessamento = true;
   botao.disabled = true;
   try {
     if (!podeRegistrarCompraEstoque() ||
-        !await confirmarPermissaoAtualProdutos("editar", ["movimentar_estoque"]) ||
+        !await confirmarPermissaoAtualProdutos("editar", ["movimentar_estoque", ...(caixaPagador ? ["sangria"] : [])]) ||
         operador !== obterOperadorAtualIdProdutos()) {
-      await abrirAlertaProduto({ titulo: "Acesso não permitido", mensagem: "Este operador não possui permissão para movimentar estoque." });
+      await abrirAlertaProduto({ titulo: "Acesso não permitido", mensagem: caixaPagador
+        ? "Este operador não possui permissão para movimentar estoque e registrar sangria."
+        : "Este operador não possui permissão para movimentar estoque." });
       return;
     }
     if (tipo !== "ajuste" && quantidade <= 0) {
@@ -3695,6 +3795,11 @@ async function salvarMovimentacaoEstoqueProduto() {
       return;
     }
 
+    if (caixaPagador && !(custo > 0)) {
+      await abrirAlertaProduto({ titulo: "Custo da compra", mensagem: "Informe um custo maior que zero para retirar o valor do caixa." });
+      return;
+    }
+
     const parametrosComuns = { p_produto_id: produto.id, p_motivo: motivo, p_operador_id: operador };
     let resposta;
     if (tipo === "compra") {
@@ -3703,7 +3808,11 @@ async function salvarMovimentacaoEstoqueProduto() {
       if (requisicaoCompraEstoque?.assinatura !== assinatura) {
         requisicaoCompraEstoque = { assinatura, id: crypto.randomUUID() };
       }
-      resposta = await sb.rpc("crv_entrada_compra", { ...dados, p_operacao: requisicaoCompraEstoque.id });
+      // Mesmo identificador ao repetir: nem a compra nem a sangria entram duas vezes.
+      resposta = caixaPagador
+        ? await sb.rpc("crv_entrada_compra_caixa", { ...dados, p_operacao: requisicaoCompraEstoque.id, p_caixa_id: caixaPagador })
+        : await sb.rpc("crv_entrada_compra", { ...dados, p_operacao: requisicaoCompraEstoque.id });
+      if (caixaPagador && resposta.error?.code === "PGRST202") throw new Error(AVISO_SQL_COMPRA_CAIXA);
     } else if (tipo === "ajuste") {
       resposta = await sb.rpc("ajustar_estoque_produto", { ...parametrosComuns, p_novo_estoque: novoEstoque });
     } else {
@@ -3739,7 +3848,10 @@ async function salvarMovimentacaoEstoqueProduto() {
     logProdutos("Movimentação de estoque registrada.", "success");
     if (tipo === "compra") {
       document.getElementById("movEstoqueMotivo").value = "Compra para reposição";
-      await abrirAlertaProduto({titulo:"Compra registrada", mensagem:"Estoque atualizado. Consulte o histórico em Compras."});
+      prepararPagoCaixa("movEstoquePagoCaixa");
+      await abrirAlertaProduto({titulo:"Compra registrada", mensagem: caixaPagador
+        ? `Estoque atualizado e sangria de ${fmt(custo * quantidade)} lançada no caixa.`
+        : "Estoque atualizado. Consulte o histórico em Compras."});
     }
   } catch (err) {
     await abrirAlertaProduto({
@@ -4203,6 +4315,9 @@ function setupMascarasProdutos() {
   aplicarMascaraEstoqueInput(document.getElementById("produtoEstoqueMinimo"));
   aplicarMascaraEstoqueInput(document.getElementById("movEstoqueQuantidade"));
   aplicarMascaraEstoqueInput(document.getElementById("movEstoqueNovoTotal"));
+  aplicarMascaraMoedaInput(document.getElementById("movEstoqueCustoCompra"));
+  document.getElementById("movEstoquePagoCaixa").addEventListener("change", atualizarPrevisaoCompraEstoque);
+  document.getElementById("compraInicialPagoCaixa").addEventListener("change", atualizarCompraInicial);
   ["movEstoqueQuantidade","movEstoqueCustoCompra"].forEach(id => document.getElementById(id).addEventListener("input", atualizarPrevisaoCompraEstoque));
   aplicarMascaraCodigoBarrasInput(document.getElementById("produtoCodigo"));
   configurarConsultaProdutoEan();

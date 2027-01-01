@@ -20,6 +20,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png?v=2">
   <link rel="stylesheet" href="css/mobile.css">
+  <link rel="stylesheet" href="css/janelas.css">
   <script src="js/core/pwa.js" defer></script>
   <script src="js/core/sw-register.js" defer></script>
 </head>
@@ -553,42 +554,43 @@
       </section>
 
       <section class="config-section" id="secSobreSistema">
-        <div class="sobre-grid">
+        <article class="card sobre" aria-label="Sobre o CRV PDV">
 
-          <div class="card config-card sobre-produto">
-            <img src="assets/logo_topo.png" alt="CRV PDV" class="sobre-logo" width="240" height="112" />
-            <p class="sobre-frase">Caixa, estoque, comandas e agenda no mesmo lugar.</p>
-            <span class="sobre-versao"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Versão <b id="sobreVersao"></b></span>
-
-            <div class="sobre-suporte">
-              <strong>Precisa de ajuda?</strong>
-              <p>Fale direto com a equipe que faz o sistema.</p>
-              <a class="sobre-btn-suporte" id="sobreSuporteLink" href="https://wa.me/5515997021387" target="_blank" rel="noopener">
-                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
-                Falar com o suporte
-              </a>
-              <a class="sobre-link" id="cfgFeedbackLink" href="https://wa.me/5515997021387" target="_blank" rel="noopener">Enviar feedback</a>
+          <header class="sobre-capa">
+            <div class="sobre-marca" style="--marca:url(../assets/landing/logo-pdv.png)">
+              <img src="assets/landing/logo-pdv.png" alt="CRV PDV, controle de caixa" width="1200" height="560" />
             </div>
-          </div>
+            <div class="sobre-apresentacao">
+              <h2>O seu negócio inteiro em um só lugar</h2>
+              <p>Vendas, estoque, clientes e relatórios juntos. E o Caixa continua vendendo mesmo quando a internet cai.</p>
+              <div class="sobre-acoes">
+                <a class="btn-secondary" id="sobreSuporteLink" href="https://wa.me/5515997021387" target="_blank" rel="noopener">
+                  <i class="fa-solid fa-headset" aria-hidden="true"></i> Falar com o suporte
+                </a>
+                <a class="sobre-sugestao" id="cfgFeedbackLink" href="https://wa.me/5515997021387" target="_blank" rel="noopener">
+                  <i class="fa-regular fa-lightbulb" aria-hidden="true"></i> Enviar sugestão
+                </a>
+              </div>
+            </div>
+            <span class="sobre-versao">Versão <b id="sobreVersao"></b></span>
+          </header>
 
-          <div class="card config-card sobre-novidades">
-            <h2>Novidades desta versão</h2>
+          <section class="sobre-novidades" aria-labelledby="sobreNovidadesTitulo">
+            <h3 id="sobreNovidadesTitulo">Novidades desta versão</h3>
             <ul id="sobreNovidades"></ul>
-          </div>
+          </section>
 
-          <div class="card config-card sobre-empresa">
-            <img src="assets/logo2.png" alt="" width="46" height="46" />
-            <div>
-              <strong>CRV Soluções em TI</strong>
-              <span>Quem desenvolve e cuida do CRV PDV</span>
-            </div>
-            <div class="sobre-empresa-links">
-              <a href="https://www.instagram.com/crvsolucoesemti" target="_blank" rel="noopener"><i class="fa-brands fa-instagram" aria-hidden="true"></i> @crvsolucoesemti</a>
-              <a href="https://crvsolucoesti.com" target="_blank" rel="noopener"><i class="fa-solid fa-globe" aria-hidden="true"></i> crvsolucoesti.com</a>
-            </div>
-          </div>
+          <footer class="sobre-empresa">
+            <img src="assets/landing/logo-crv.png" alt="CRV Soluções em TI" width="720" height="383" />
+            <p><strong>Você fala com quem faz o sistema</strong><span>Feito e cuidado pela CRV Soluções em TI, de Tatuí, São Paulo.</span></p>
+            <nav class="sobre-redes" aria-label="Canais da CRV">
+              <a href="https://www.instagram.com/crvsolucoesemti" target="_blank" rel="noopener"><i class="fa-brands fa-instagram insta" aria-hidden="true"></i><span>Instagram</span></a>
+              <a href="https://crvsolucoesti.com" target="_blank" rel="noopener"><i class="fa-solid fa-globe mundo" aria-hidden="true"></i><span>Site</span></a>
+              <a href="https://wa.me/5515997021387" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp zap" aria-hidden="true"></i><span>WhatsApp</span></a>
+            </nav>
+          </footer>
 
-        </div>
+        </article>
       </section>
 
       <div id="cfgFeedback" class="cfg-feedback"></div>

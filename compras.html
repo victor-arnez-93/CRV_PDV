@@ -21,6 +21,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png?v=2">
   <link rel="stylesheet" href="css/mobile.css">
+  <link rel="stylesheet" href="css/janelas.css">
   <script src="js/core/pwa.js" defer></script>
   <script src="js/core/sw-register.js" defer></script>
 </head>
@@ -150,8 +151,6 @@
 
     <main class="main-content compras-page">
 
-      <p class="compras-nota" id="comprasNota">Compras atualizam o estoque. Nenhum valor é retirado do caixa automaticamente.</p>
-
       <div class="page-header">
         <div>
           <h2>Histórico de Compras</h2>
@@ -162,6 +161,7 @@
             <button class="filtro-btn" type="button" id="compraDiaSeguinte" disabled>Dia seguinte →</button>
             <span class="compras-data" id="compraDataSelecionada"></span>
           </div>
+          <p class="pagina-nota" id="comprasNota">Compras atualizam o estoque. O caixa só muda quando a compra é paga com dinheiro do caixa.</p>
         </div>
         <a href="produtos.html?novaCompra=1" class="btn-secondary" id="novaCompra" hidden style="text-decoration:none;"><i data-lucide="plus" width="16" height="16"></i><span>Registrar em Produtos</span></a>
       </div>
@@ -280,7 +280,7 @@
     </div>
     <div class="modal-body" id="modalDetalheBody"></div>
     <div class="modal-footer">
-      <a id="compraHistoricoProduto" class="btn-ghost">Histórico do produto</a>
+      <a id="compraHistoricoProduto" class="btn-ghost janela-esquerda">Histórico do produto</a>
       <button class="btn-ghost" type="button" data-fechar>Fechar</button>
     </div>
   </div>

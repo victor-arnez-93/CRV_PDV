@@ -176,7 +176,7 @@
       input.dataset.selecionavel = String(selecionavel(cliente));
       linha.className = "campanhas-destinatario";
       linha.append(input, detalheContato(cliente,
-        [cliente.telefone, contatosStatus[cliente.estado]].filter(Boolean).join(" · ")));
+        [exibirTelefoneCliente(cliente.telefone), contatosStatus[cliente.estado]].filter(Boolean).join(" · ")));
       fragmento.append(linha);
     }
     lista.append(fragmento);
@@ -403,14 +403,14 @@
     const corpoPersonalizado = mesmoConteudo ? rascunho.corpoPersonalizado : null;
     rascunho = { id: crypto.randomUUID(), tipo, titulo, detalhes, clientes: contatos, corpoPersonalizado };
     campo("campanhasClientePrevia").replaceChildren(...contatos.map(cliente =>
-      new Option(`${cliente.nome} · ${cliente.telefone}`, cliente.id)));
+      new Option(`${cliente.nome} · ${exibirTelefoneCliente(cliente.telefone)}`, cliente.id)));
     campo("campanhasResumo").textContent = `${contatos.length} destinatário(s) selecionado(s)`;
 
     const pendentes = contatos.filter(cliente => cliente.estado === "pendente");
     campo("campanhasAutorizar").checked = false;
     campo("campanhasGrupoAutorizacao").hidden = !pendentes.length;
     campo("campanhasPendentes").hidden = !pendentes.length;
-    campo("campanhasPendentes").textContent = pendentes.map(cliente => `${cliente.nome} · ${cliente.telefone}`).join(" | ");
+    campo("campanhasPendentes").textContent = pendentes.map(cliente => `${cliente.nome} · ${exibirTelefoneCliente(cliente.telefone)}`).join(" | ");
     campo("campanhasCanal").value = "";
     campo("campanhasSenha").value = "";
     mostrarEditor(false, false);
@@ -614,7 +614,7 @@
       botao.type = "button";
       botao.textContent = "Abrir WhatsApp";
       botao.onclick = () => abrirConversa(cliente, botao);
-      linha.append(detalheContato(cliente, cliente.telefone), botao);
+      linha.append(detalheContato(cliente, exibirTelefoneCliente(cliente.telefone)), botao);
       lista.append(linha);
     }
   }

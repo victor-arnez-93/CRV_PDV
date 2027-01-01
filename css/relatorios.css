@@ -665,18 +665,6 @@
     transform: none !important;
   }
 
-  .relatorio-tipo-acoes .btn-primary {
-    border: 1px solid rgba(212, 168, 67, .7) !important;
-    background: linear-gradient(135deg, #d6a21e, #8a6612) !important;
-    color: #111 !important;
-  }
-
-  .relatorio-tipo-acoes .btn-secondary {
-    border: 1px solid var(--border) !important;
-    background: var(--bg-elevated) !important;
-    color: var(--text-primary) !important;
-  }
-
   .relatorio-tipo-acoes button::before,
   .relatorio-tipo-acoes button::after {
     display: none !important;

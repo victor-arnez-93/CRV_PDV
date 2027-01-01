@@ -33,7 +33,7 @@ function normalizarMoedaAgenda(valor) {
 }
 
 function formatarMoedaInputAgenda(valor) {
-  let numeros = String(valor || "").replace(/\D/g, "");
+  let numeros = String(valor || "").replace(/\D/g, "").slice(0, 9);
 
   if (!numeros) return "";
 
@@ -68,46 +68,20 @@ function aplicarMascaraMoedaAgenda(input) {
   });
 }
 
+function formatarTelefoneAgenda(valor) {
+  let numeros = String(valor || "").replace(/\D/g, "");
+  if (numeros.length >= 12 && numeros.startsWith("55")) numeros = numeros.slice(2);
+  numeros = numeros.slice(0, 11);
+  if (numeros.length <= 2) return numeros ? `(${numeros}` : "";
+  const ddd = numeros.slice(0, 2);
+  const linha = numeros.slice(2);
+  const meio = linha.length === 9 ? 5 : 4;
+  return `(${ddd}) ${linha.slice(0, meio)}${linha.length > meio ? `-${linha.slice(meio)}` : ""}`;
+}
+
 function aplicarMascaraTelefoneAgenda(input) {
   if (!input) return;
-
-  input.addEventListener("input", () => {
-    let v = input.value.replace(/\D/g, "").slice(0, 11);
-
-    if (v.length <= 10) {
-      v = v.replace(
-        /^(\d{0,2})(\d{0,4})(\d{0,4}).*/,
-        (_, ddd, p1, p2) => {
-          let r = "";
-
-          if (ddd) r += `(${ddd}`;
-          if (ddd.length === 2) r += ") ";
-
-          if (p1) r += p1;
-          if (p2) r += `-${p2}`;
-
-          return r;
-        }
-      );
-    } else {
-      v = v.replace(
-        /^(\d{0,2})(\d{0,5})(\d{0,4}).*/,
-        (_, ddd, p1, p2) => {
-          let r = "";
-
-          if (ddd) r += `(${ddd}`;
-          if (ddd.length === 2) r += ") ";
-
-          if (p1) r += p1;
-          if (p2) r += `-${p2}`;
-
-          return r;
-        }
-      );
-    }
-
-    input.value = v;
-  });
+  input.addEventListener("input", () => { input.value = formatarTelefoneAgenda(input.value); });
 }
 
 function formatarNomeProprioAgenda(valor) {
@@ -595,6 +569,7 @@ document
 }
 
 function setupMascarasAgenda() {
+  setupResponsavelAgenda();
 
   aplicarMascaraTelefoneAgenda(
     document.getElementById("clienteTelefone")
@@ -702,7 +677,7 @@ function popularSelectLocalRecurso(valorAtual = "") {
     );
 
   select.innerHTML = `
-    <option value="">Selecione a quadra/campo</option>
+    <option value="">Selecione...</option>
 
     ${camposAtivos.map(campo => `
       <option value="${campo}">
@@ -1904,6 +1879,8 @@ alternarCamposMensais();
 
 aplicarModoModal();
 
+  atualizarRepetirJogadores();
+
   abrirModalJogo();
 
 }
@@ -1937,7 +1914,7 @@ function abrirJogo(id, opcoes = {}) {
 
   document.getElementById(
     "clienteTelefone"
-  ).value = jogo.cliente_telefone || "";
+  ).value = formatarTelefoneAgenda(jogo.cliente_telefone);
 
   document.getElementById(
     "dataAgendamento"
@@ -2040,6 +2017,8 @@ jogadores.forEach(j => {
 
   atualizarTotalizadorModal();
 
+  atualizarRepetirJogadores();
+
   abrirModalJogo();
 
 }
@@ -2055,6 +2034,186 @@ function abrirAvisoIrParaCaixa(jogo) {
       window.location.href = "caixa.html";
     }
   });
+}
+
+// ======================================================
+// RESPONSÁVEL VINDO DE CLIENTES E JOGADORES DO ÚLTIMO JOGO
+// ======================================================
+let clientesAgenda = [];
+let clientesAgendaCarregados = false;
+let sugestaoAtiva = -1;
+
+function chaveNomeAgenda(nome) {
+  return String(nome || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+// O histórico da própria agenda completa a lista: quem já jogou também aparece.
+function pessoasParaSugestao() {
+  const pessoas = new Map();
+  clientesAgenda.forEach(cliente => pessoas.set(chaveNomeAgenda(cliente.nome), {
+    nome: cliente.nome, telefone: cliente.telefone || ""
+  }));
+  agendaDados.forEach(jogo => {
+    const chave = chaveNomeAgenda(jogo.cliente_nome);
+    if (chave && !pessoas.has(chave)) pessoas.set(chave, { nome: jogo.cliente_nome, telefone: jogo.cliente_telefone || "" });
+  });
+  return [...pessoas.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+async function carregarClientesAgenda() {
+  if (clientesAgendaCarregados || !navigator.onLine) return;
+  if (window.crvOperadorPodeModulo?.("clientes", "visualizar") !== true) return;
+  try {
+    clientesAgenda = await buscarPaginasAgenda(() => sb.from("clientes").select("id, nome, telefone")
+      .eq("empresa_id", APP_EMPRESA_ID).order("nome").order("id"));
+    clientesAgendaCarregados = true;
+    if (document.activeElement?.id === "clienteNome") mostrarSugestoesResponsavel();
+  } catch (_) { /* Sem a lista, o nome continua podendo ser digitado. */ }
+}
+
+function fecharSugestoesResponsavel() {
+  const lista = document.getElementById("sugestoesResponsavel");
+  const campo = document.getElementById("clienteNome");
+  if (lista) lista.hidden = true;
+  campo?.setAttribute("aria-expanded", "false");
+  campo?.removeAttribute("aria-activedescendant");
+  sugestaoAtiva = -1;
+}
+
+function mostrarSugestoesResponsavel() {
+  const lista = document.getElementById("sugestoesResponsavel");
+  const campo = document.getElementById("clienteNome");
+  if (!lista || !campo || campo.disabled) return;
+
+  const busca = chaveNomeAgenda(campo.value);
+  const numeros = campo.value.replace(/\D/g, "");
+  const achados = pessoasParaSugestao().filter(pessoa => {
+    const chave = chaveNomeAgenda(pessoa.nome);
+    return !busca || chave.includes(busca) || (numeros.length >= 4 && pessoa.telefone.replace(/\D/g, "").includes(numeros));
+  }).slice(0, 8);
+
+  if (!achados.length || (achados.length === 1 && chaveNomeAgenda(achados[0].nome) === busca)) {
+    fecharSugestoesResponsavel();
+    return;
+  }
+
+  sugestaoAtiva = -1;
+  lista.replaceChildren(...achados.map((pessoa, indice) => {
+    const item = document.createElement("div");
+    item.className = "agenda-sugestao";
+    item.id = `sugestaoResponsavel${indice}`;
+    item.setAttribute("role", "option");
+    item.innerHTML = `<strong>${escaparHTMLAgenda(pessoa.nome)}</strong><small>${escaparHTMLAgenda(formatarTelefoneAgenda(pessoa.telefone))}</small>`;
+    // mousedown vem antes do blur do campo.
+    item.addEventListener("mousedown", evento => evento.preventDefault());
+    item.addEventListener("click", () => escolherResponsavel(pessoa));
+    return item;
+  }));
+  lista.hidden = false;
+  campo.setAttribute("aria-expanded", "true");
+}
+
+function escolherResponsavel(pessoa) {
+  document.getElementById("clienteNome").value = formatarNomeProprioAgenda(pessoa.nome);
+  if (pessoa.telefone) {
+    document.getElementById("clienteTelefone").value = formatarTelefoneAgenda(pessoa.telefone);
+  }
+  fecharSugestoesResponsavel();
+  atualizarRepetirJogadores();
+}
+
+function setupResponsavelAgenda() {
+  const campo = document.getElementById("clienteNome");
+  if (!campo) return;
+
+  campo.addEventListener("focus", () => { carregarClientesAgenda(); mostrarSugestoesResponsavel(); });
+  campo.addEventListener("input", () => { mostrarSugestoesResponsavel(); atualizarRepetirJogadores(); });
+  campo.addEventListener("blur", () => { fecharSugestoesResponsavel(); atualizarRepetirJogadores(); });
+  campo.addEventListener("keydown", evento => {
+    const itens = [...document.querySelectorAll("#sugestoesResponsavel .agenda-sugestao")];
+    if (document.getElementById("sugestoesResponsavel").hidden || !itens.length) return;
+
+    if (evento.key === "Escape") {
+      evento.stopPropagation();
+      fecharSugestoesResponsavel();
+    } else if (evento.key === "Enter" && sugestaoAtiva >= 0) {
+      evento.preventDefault();
+      itens[sugestaoAtiva].click();
+    } else if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+      evento.preventDefault();
+      const passo = evento.key === "ArrowDown" ? 1 : -1;
+      sugestaoAtiva = sugestaoAtiva < 0 && passo < 0
+        ? itens.length - 1
+        : (sugestaoAtiva + passo + itens.length) % itens.length;
+      itens.forEach((item, indice) => item.setAttribute("aria-selected", String(indice === sugestaoAtiva)));
+      itens[sugestaoAtiva].scrollIntoView({ block: "nearest" });
+      campo.setAttribute("aria-activedescendant", itens[sugestaoAtiva].id);
+    }
+  });
+
+  document.getElementById("btnRepetirJogadores")?.addEventListener("click", repetirJogadoresUltimoJogo);
+}
+
+// O jogo mais recente do mesmo responsável que teve jogadores e não foi cancelado.
+function ultimoJogoDoResponsavel() {
+  const chave = chaveNomeAgenda(document.getElementById("clienteNome")?.value);
+  if (!chave) return null;
+  const hoje = hojeISOAgenda();
+  return agendaDados
+    .filter(jogo => String(jogo.id) !== String(agendaAtualId) &&
+      chaveNomeAgenda(jogo.cliente_nome) === chave &&
+      String(jogo.status_jogo || jogo.status) !== "cancelado" &&
+      String(jogo.data_agendamento).slice(0, 10) <= hoje &&
+      (jogadoresPorAgenda[jogo.id] || []).some(jogador => jogador.nome))
+    .sort((a, b) => `${b.data_agendamento} ${b.hora_inicio}`.localeCompare(`${a.data_agendamento} ${a.hora_inicio}`))[0] || null;
+}
+
+function jogadoresParaRepetir(jogo) {
+  const presentes = new Set([...document.querySelectorAll("#listaJogadores .jogador-nome")]
+    .map(campo => chaveNomeAgenda(campo.value)).filter(Boolean));
+  return ordenarJogadoresAgenda(jogadoresPorAgenda[jogo.id] || [], jogo.cliente_nome)
+    .filter(jogador => jogador.nome && !presentes.has(chaveNomeAgenda(jogador.nome)));
+}
+
+function atualizarRepetirJogadores() {
+  const botao = document.getElementById("btnRepetirJogadores");
+  if (!botao) return;
+  const jogo = modoModalAgenda === "novo" ? ultimoJogoDoResponsavel() : null;
+  const total = jogo ? jogadoresParaRepetir(jogo).length : 0;
+  botao.hidden = !total;
+  if (!total) return;
+  document.getElementById("textoRepetirJogadores").textContent =
+    `${formatarDataCurtaAgenda(String(jogo.data_agendamento).slice(0, 10))} · ${total} ${total === 1 ? "jogador" : "jogadores"}, sem copiar pagamentos`;
+}
+
+function repetirJogadoresUltimoJogo() {
+  const jogo = ultimoJogoDoResponsavel();
+  if (!jogo) return;
+  const jogadores = jogadoresParaRepetir(jogo);
+
+  // Linhas vazias que a pessoa tenha aberto antes não podem travar o salvamento.
+  document.querySelectorAll("#listaJogadores .agenda-jogador-row").forEach(linha => {
+    if (!linha.querySelector(".jogador-nome")?.value.trim()) linha.remove();
+  });
+
+  const usarTimes = document.getElementById("usarTimesJogo");
+  if (jogo.usar_times === true && !usarTimes.checked) {
+    usarTimes.checked = true;
+    document.getElementById("timeA").value ||= jogo.time_a || "";
+    document.getElementById("timeB").value ||= jogo.time_b || "";
+  }
+
+  jogadores.forEach(jogador => adicionarLinhaJogador({
+    nome: jogador.nome,
+    valor: jogador.valor,
+    time_jogador: jogador.time_jogador,
+    origem_jogador: jogador.origem_jogador,
+    mensalista: jogador.mensalista
+  }));
+
+  alternarTimesJogo();
+  atualizarTotalizadorModal();
+  atualizarRepetirJogadores();
 }
 
 function abrirModalJogo() {
@@ -2317,9 +2476,11 @@ function alternarCamposMensais() {
     );
   }
 
-  if (grupoValorPrevisto) {
-    grupoValorPrevisto.style.display = ehMensal ? "none" : "grid";
-  }
+  if (grupoValorPrevisto) grupoValorPrevisto.hidden = ehMensal;
+  ["grupoValorMensal", "grupoDiaPagamento"].forEach(id => {
+    const grupo = document.getElementById(id);
+    if (grupo) grupo.hidden = !ehMensal;
+  });
 
   if (ehMensal) {
     const valorPrevisto = document.getElementById("valorPrevisto");
@@ -2370,7 +2531,7 @@ function textoNovoCicloMensalAgenda(datas) {
 
   if (datas.length >= JOGOS_COBERTOS_MENSALIDADE) return texto;
 
-  return `${texto} O valor mensal abaixo é cobrado inteiro, mesmo com menos de 4 jogos. ` +
+  return `${texto} O valor mensal é cobrado inteiro, mesmo com menos de 4 jogos. ` +
     "Se combinou proporcional, ajuste o valor; para começar no mês que vem, escolha a data do primeiro jogo no próximo mês.";
 }
 
@@ -2653,6 +2814,7 @@ function adicionarLinhaJogador(jogador = {}) {
       row.remove();
 
       atualizarTotalizadorModal();
+      atualizarRepetirJogadores();
 
     });
 
@@ -5264,24 +5426,17 @@ function abrirModalSemanaAgenda() {
   modal.innerHTML = `
     <div class="modal card agenda-semana-modal agenda-gerenciar-modal">
 
-      <button
-        type="button"
-        class="btn-ghost agenda-semana-fechar"
-        id="btnFecharSemanaAgenda"
-        title="Fechar"
-      >
-        <i data-lucide="x" width="16" height="16"></i>
-      </button>
-
-      <div class="agenda-semana-header">
+      <div class="modal-header">
         <div>
-          <h2>Gerenciar horários</h2>
-          <p>
-            Consulte horários livres, mensais e avulsos. Clique em um horário para administrar.
-          </p>
+          <h3>Gerenciar horários</h3>
+          <p>Consulte horários livres, mensais e avulsos. Clique em um horário para administrar.</p>
         </div>
+        <button type="button" class="btn-ghost" id="btnFecharSemanaAgenda" aria-label="Fechar">
+          <i data-lucide="x" width="16" height="16"></i>
+        </button>
       </div>
 
+      <div class="modal-body agenda-gerenciar-corpo">
       <div class="agenda-gerenciar-toolbar">
 
         <input
@@ -5336,6 +5491,8 @@ function abrirModalSemanaAgenda() {
       </div>
 
       <div id="agendaSemanaConteudo"></div>
+
+      </div>
 
     </div>
   `;

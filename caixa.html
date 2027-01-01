@@ -21,6 +21,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png?v=2">
   <link rel="stylesheet" href="css/mobile.css">
+  <link rel="stylesheet" href="css/janelas.css">
   <script src="js/core/pwa.js" defer></script>
   <script src="js/core/carrinho-mobile.js" defer></script>
 </head>
@@ -996,7 +997,7 @@
 </div>
 
 <!-- MODAL: Sangria e suprimento -->
-<div class="modal-overlay" id="modalCobrancaAvulsa" style="display:none;">
+<div class="janela-curta modal-overlay" id="modalCobrancaAvulsa" style="display:none;">
   <form class="modal card modal-cobranca-avulsa" role="dialog" aria-modal="true" aria-labelledby="tituloCobrancaAvulsa" novalidate>
     <div class="modal-header">
       <div>
@@ -1107,8 +1108,8 @@
             <strong>Histórico deste caixa</strong>
             <small>Os cancelados continuam na lista, para conferência.</small>
           </div>
-          <button class="btn-ghost" type="button" onclick="carregarMovimentacoesCaixa()" title="Atualizar histórico">
-            <i data-lucide="refresh-cw" width="14" height="14"></i>
+          <button class="btn-ghost janela-icone" type="button" onclick="carregarMovimentacoesCaixa()" title="Atualizar histórico" aria-label="Atualizar histórico">
+            <i data-lucide="refresh-cw" width="15" height="15"></i>
           </button>
         </div>
         <div class="mov-caixa-lista" id="movCaixaLista" tabindex="0" role="region" aria-label="Movimentações deste caixa"></div>
@@ -1203,7 +1204,7 @@
 </div>
 
 <!-- MODAL CONFIRMAÇÃO / ALERTA CAIXA -->
-<div class="modal-overlay" id="modalConfirmCaixa" style="display:none;">
+<div class="janela-curta modal-overlay" id="modalConfirmCaixa" style="display:none;">
   <div class="modal card confirm-modal">
 
     <div class="modal-header">
@@ -1292,7 +1293,7 @@
 <dialog class="balcao-ferramentas-modal" id="modalFerramentasBalcao" aria-labelledby="balcaoModalTitulo">
   <header>
     <h3 id="balcaoModalTitulo"></h3>
-    <button class="btn-ghost" id="balcaoFecharFerramentas" type="button">Fechar</button>
+    <button class="btn-ghost" id="balcaoFecharFerramentas" type="button" aria-label="Fechar"><i data-lucide="x" width="16" height="16"></i></button>
   </header>
   <div id="balcaoModalCorpo"></div>
 </dialog>

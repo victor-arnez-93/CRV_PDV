@@ -23,7 +23,15 @@
   const nomeFornecedor = item => item.fornecedor?.nome || "Sem fornecedor";
   const totalCentavos = item => item.custo_unitario == null ? null : Math.round(item.custo_unitario * 100) * item.quantidade;
 
-  let periodo = { inicio: hoje(), fim: hoje() };
+  // O cartão do Dashboard abre esta tela no mesmo período.
+  function periodoDoEndereco() {
+    const dados = new URLSearchParams(location.search);
+    const inicio = dados.get("inicio"), fim = dados.get("fim");
+    const valida = data => /^\d{4}-\d{2}-\d{2}$/.test(data || "") && !Number.isNaN(Date.parse(data));
+    return valida(inicio) && valida(fim) && inicio <= fim && fim <= hoje() ? { inicio, fim } : null;
+  }
+
+  let periodo = periodoDoEndereco() || { inicio: hoje(), fim: hoje() };
   let graficoTempo = null;
   let compras = [];
   let catalogo = new Map();
@@ -83,7 +91,7 @@
 
   function renderEstado(texto, repetir = false) {
     $("subtitleCompras").textContent = rotuloPeriodo();
-    $("comprasNota").textContent = "Compras atualizam o estoque. Nenhum valor é retirado do caixa automaticamente.";
+    $("comprasNota").textContent = "Compras atualizam o estoque. O caixa só muda quando a compra é paga com dinheiro do caixa.";
     $("comprasAnalises").hidden = true;
     graficoTempo?.destroy(); graficoTempo = null;
     for (const id of ["comprasGraficoTempo","comprasGraficoFornecedor"]) $(id).textContent = texto;
@@ -186,7 +194,7 @@
     $("comprasTotal").textContent = moedaCentavos(itens.length && !apuradas.length ? null : total);
     $("comprasQuantidade").textContent = itens.length;
     $("comprasProdutos").textContent = new Set(itens.map(item=>item.produto_id)).size;
-    $("comprasNota").textContent = "Compras atualizam o estoque. Nenhum valor é retirado do caixa automaticamente." +
+    $("comprasNota").textContent = "Compras atualizam o estoque. O caixa só muda quando a compra é paga com dinheiro do caixa." +
       (filtroCategoria.disabled ? " Filtro por categoria temporariamente indisponível." : "") +
       (itens.length > apuradas.length ? ` ${itens.length-apuradas.length} entrada(s) sem custo foram excluídas dos totais e gráficos.` : "");
     $("comprasFornecedores").textContent = fornecedores.size;
@@ -324,8 +332,23 @@
       <div class="detalhe-row"><span>Custo unitário</span><span>${item.custo_unitario == null ? "Não informado" : dinheiro(item.custo_unitario)}</span></div>
       <div class="divider"></div>
       <div class="detalhe-row total"><span>Total da entrada</span><span>${moedaCentavos(totalCentavos(item))}</span></div>`;
+    detalhe.dataset.compra = item.id;
     $("compraHistoricoProduto").href = "produtos.html?historicoCompra=" + encodeURIComponent(item.produto_id);
     detalhe.showModal();
+    mostrarPagamentoCaixa(item.id);
+  }
+
+  // Só aparece quando a compra lançou a sangria. Sem resposta, o detalhe segue igual.
+  async function mostrarPagamentoCaixa(id) {
+    try {
+      const { data, error } = await window.sb.from("compras_fornecedor")
+        .select("id, sangria:caixa_movimentacoes(status)").eq("empresa_id", api.empresa()).eq("id", id).maybeSingle();
+      if (error || !data?.sangria || !detalhe.open || detalhe.dataset.compra !== id) return;
+      const linha = document.createElement("div");
+      linha.className = "detalhe-row";
+      linha.innerHTML = `<span>Pagamento</span><span>Dinheiro do caixa${data.sangria.status === "cancelada" ? " (sangria cancelada)" : ""}</span>`;
+      $("modalDetalheBody").querySelector(".divider").before(linha);
+    } catch { /* Informação extra: não impede a consulta. */ }
   }
 
   detalhe.querySelectorAll("[data-fechar]").forEach(botao => botao.addEventListener("click", () => detalhe.close()));

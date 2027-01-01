@@ -22,6 +22,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png?v=2">
   <link rel="stylesheet" href="css/mobile.css">
+  <link rel="stylesheet" href="css/janelas.css">
   <script src="js/core/pwa.js" defer></script>
   <script src="js/core/sw-register.js" defer></script>
 </head>
@@ -508,7 +509,7 @@
         </p>
       </div>
 
-      <button class="btn-ghost" id="btnFecharModalReserva" style="padding:6px;">
+      <button class="btn-ghost" id="btnFecharModalReserva" type="button" aria-label="Fechar">
         <i data-lucide="x" width="16" height="16"></i>
       </button>
 
@@ -518,203 +519,172 @@
 
       <input type="hidden" id="reservaId">
 
-      <div class="form-row">
+      <section class="agenda-modal-coluna" aria-label="Dados do horário">
 
-        <div class="input-group">
-          <label class="input-label">Responsável</label>
-          <input class="input" id="clienteNome" placeholder="Ex: André">
-        </div>
-
-        <div class="input-group">
-          <label class="input-label">Telefone</label>
-          <input class="input" id="clienteTelefone" placeholder="(15) 99999-9999">
-        </div>
-
-      </div>
-
-      <div class="form-row">
-
-        <div class="input-group">
-          <label class="input-label">Data</label>
-          <input type="date" class="input" id="dataAgendamento">
-        </div>
-
-<div class="input-group">
-  <label class="input-label">Quadra / Campo</label>
-
-  <select
-    class="input"
-    id="localRecurso"
-  >
-    <option value="">
-      Selecione...
-    </option>
-  </select>
-
-</div>
-
-      </div>
-
-      <div class="form-row">
-
-        <div class="input-group">
-          <label class="input-label">Início</label>
-          <input type="time" class="input" id="horaInicio">
-        </div>
-
-        <div class="input-group">
-          <label class="input-label">Fim</label>
-          <input type="time" class="input" id="horaFim">
-        </div>
-
-      </div>
-
-      <div class="form-row">
-
-        <div class="input-group">
-          <label class="input-label">Tipo de jogo</label>
-          <select class="input" id="tipoJogo">
-            <option value="avulso">Avulso</option>
-            <option value="mensalista">Mensalista</option>
-            <option value="evento">Evento</option>
-            <option value="campeonato">Campeonato</option>
-          </select>
-        </div>
-
-        <div class="input-group">
-          <label class="input-label">Status do jogo</label>
-          <select class="input" id="statusJogo">
-            <option value="agendado">Agendado</option>
-            <option value="andamento">Em andamento</option>
-            <option value="cobranca">Aguardando cobrança</option>
-            <option value="fechado">Fechado</option>
-            <option value="cancelado">Cancelado</option>
-          </select>
-        </div>
-
-      </div>
-
-<div class="form-row" id="grupoValorPrevistoJogo">
-
-  <div class="input-group">
-    <label class="input-label">Valor previsto do jogo</label>
-    <input class="input" id="valorPrevisto" placeholder="Ex: 250,00">
-  </div>
-
-</div>
-
-<div class="form-row agenda-mensal-box" id="boxMensal">
-
-  <div class="agenda-ciclo-info" id="infoCicloMensal">
-    Ao salvar, o sistema fechará todas as ocorrências deste mesmo dia e horário até o fim do mês.
-  </div>
-
-  <div class="input-group">
-    <label class="input-label">Valor mensal</label>
-    <input class="input" id="valorMensal" placeholder="Ex: 800,00">
-  </div>
-
-  <div class="input-group">
-    <label class="input-label">Dia previsto de pagamento</label>
-    <input
-      type="number"
-      min="1"
-      max="31"
-      class="input"
-      id="diaPagamentoMensal"
-      placeholder="Ex: 10"
-    >
-  </div>
-
-</div>
-
-<div class="agenda-alteracao-box" id="boxAlteracaoHorario">
-
-  <div class="agenda-alteracao-info" id="infoHorarioOriginal">
-    Horário original: —
-  </div>
-
-  <div class="input-group">
-    <label class="input-label">Motivo da alteração temporária</label>
-    <input
-      class="input"
-      id="motivoAlteracaoHorario"
-      placeholder="Ex: feriado, jogo do Brasil, chuva, acordo com o cliente..."
-    >
-  </div>
-
-</div>
-
-      <div class="agenda-times-toggle">
-
-  <label class="agenda-times-check">
-    <input type="checkbox" id="usarTimesJogo">
-    <span>Usar Times A x B</span>
-  </label>
-
-</div>
-
-<div class="form-row agenda-times-box" id="boxTimesJogo">
-
-  <div class="input-group">
-    <label class="input-label">Time A</label>
-    <input class="input" id="timeA" placeholder="Ex: Azul">
-  </div>
-
-  <div class="input-group">
-    <label class="input-label">Time B</label>
-    <input class="input" id="timeB" placeholder="Ex: Vermelho">
-  </div>
-
-</div>
-
-      <div class="agenda-jogadores-box">
-
-        <div class="agenda-jogadores-header">
-
-          <div>
-            <strong>Jogadores</strong>
-            <small id="ajudaJogadoresAgenda">Mensalistas pagam uma vez no mês; convidados avulsos são cobrados somente no jogo em que participarem.</small>
+        <div class="form-row">
+          <div class="input-group agenda-responsavel">
+            <label class="input-label" for="clienteNome">Responsável *</label>
+            <input class="input" id="clienteNome" placeholder="Digite ou escolha um cliente" autocomplete="off"
+              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugestoesResponsavel">
+            <div class="agenda-sugestoes" id="sugestoesResponsavel" role="listbox" aria-label="Clientes" hidden></div>
           </div>
 
-          <button class="btn-ghost" id="btnAdicionarJogador" type="button">
-            <i data-lucide="plus" width="14" height="14"></i>
-            Adicionar
+          <div class="input-group">
+            <label class="input-label" for="clienteTelefone">Telefone</label>
+            <input class="input" id="clienteTelefone" type="tel" inputmode="numeric" placeholder="(15) 99999-9999" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="input-group">
+            <label class="input-label" for="dataAgendamento">Data *</label>
+            <input type="date" class="input" id="dataAgendamento">
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="localRecurso">Quadra / Campo *</label>
+            <select class="input" id="localRecurso">
+              <option value="">Selecione...</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="input-group">
+            <label class="input-label" for="horaInicio">Início *</label>
+            <input type="time" class="input" id="horaInicio">
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="horaFim">Fim *</label>
+            <input type="time" class="input" id="horaFim">
+          </div>
+        </div>
+
+        <div class="form-row agenda-tipo-valor">
+          <div class="input-group">
+            <label class="input-label" for="tipoJogo">Tipo de jogo</label>
+            <select class="input" id="tipoJogo">
+              <option value="avulso">Avulso</option>
+              <option value="mensalista">Mensalista</option>
+              <option value="evento">Evento</option>
+              <option value="campeonato">Campeonato</option>
+            </select>
+          </div>
+
+          <div class="input-group" hidden>
+            <label class="input-label" for="statusJogo">Status do jogo</label>
+            <select class="input" id="statusJogo">
+              <option value="agendado">Agendado</option>
+              <option value="andamento">Em andamento</option>
+              <option value="cobranca">Aguardando cobrança</option>
+              <option value="fechado">Fechado</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </div>
+
+          <div class="input-group" id="grupoValorPrevistoJogo">
+            <label class="input-label" for="valorPrevisto">Valor do jogo (R$)</label>
+            <input class="input input-money" id="valorPrevisto" inputmode="decimal" placeholder="0,00" autocomplete="off">
+          </div>
+
+          <div class="input-group" id="grupoValorMensal" hidden>
+            <label class="input-label" for="valorMensal">Mensal (R$) *</label>
+            <input class="input input-money" id="valorMensal" inputmode="decimal" placeholder="0,00" autocomplete="off">
+          </div>
+
+          <div class="input-group" id="grupoDiaPagamento" hidden>
+            <label class="input-label" for="diaPagamentoMensal">Dia de pagar *</label>
+            <input type="number" min="1" max="31" class="input" id="diaPagamentoMensal" placeholder="Ex: 10">
+          </div>
+        </div>
+
+        <div class="agenda-mensal-box" id="boxMensal">
+          <div class="agenda-ciclo-info" id="infoCicloMensal">
+            Ao salvar, o sistema fechará todas as ocorrências deste mesmo dia e horário até o fim do mês.
+          </div>
+        </div>
+
+        <div class="agenda-alteracao-box" id="boxAlteracaoHorario">
+          <div class="agenda-alteracao-info" id="infoHorarioOriginal">
+            Horário original: —
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="motivoAlteracaoHorario">Motivo da alteração temporária</label>
+            <input class="input" id="motivoAlteracaoHorario" placeholder="Ex: feriado, chuva, acordo com o cliente...">
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label" for="observacoes">Observações</label>
+          <textarea class="input agenda-textarea" id="observacoes" placeholder="Ex: jogo fixo, observações do responsável..."></textarea>
+        </div>
+
+      </section>
+
+      <section class="agenda-modal-coluna agenda-coluna-jogadores" aria-label="Jogadores">
+
+        <div class="agenda-jogadores-box">
+
+          <div class="agenda-jogadores-header">
+            <div>
+              <strong>Jogadores</strong>
+              <small id="ajudaJogadoresAgenda">Mensalistas pagam uma vez no mês; convidados avulsos são cobrados somente no jogo em que participarem.</small>
+            </div>
+
+            <button class="btn-ghost" id="btnAdicionarJogador" type="button">
+              <i data-lucide="plus" width="14" height="14"></i>
+              Adicionar
+            </button>
+          </div>
+
+          <button class="agenda-repetir-jogadores" id="btnRepetirJogadores" type="button" hidden>
+            <i data-lucide="repeat-2" width="17" height="17"></i>
+            <span><strong>Repetir jogadores do último jogo</strong><small id="textoRepetirJogadores"></small></span>
           </button>
 
+          <div class="agenda-jogadores-lista" id="listaJogadores"></div>
+
+          <div class="agenda-times-toggle">
+            <label class="agenda-times-check">
+              <input type="checkbox" id="usarTimesJogo">
+              <span>Usar Times A x B</span>
+            </label>
+          </div>
+
+          <div class="form-row agenda-times-box" id="boxTimesJogo">
+            <div class="input-group">
+              <label class="input-label" for="timeA">Time A</label>
+              <input class="input" id="timeA" placeholder="Ex: Azul">
+            </div>
+
+            <div class="input-group">
+              <label class="input-label" for="timeB">Time B</label>
+              <input class="input" id="timeB" placeholder="Ex: Vermelho">
+            </div>
+          </div>
+
         </div>
 
-        <div class="agenda-jogadores-lista" id="listaJogadores"></div>
+        <div class="agenda-totalizador-jogo">
+          <div>
+            <span>Jogadores</span>
+            <strong id="modalTotalJogadores">0</strong>
+          </div>
 
-      </div>
+          <div>
+            <span>Recebido</span>
+            <strong id="modalTotalRecebido">R$ 0,00</strong>
+          </div>
 
-      <div class="agenda-totalizador-jogo">
-
-        <div>
-          <span>Total jogadores</span>
-          <strong id="modalTotalJogadores">0</strong>
+          <div>
+            <span>Pendente</span>
+            <strong id="modalTotalPendente">R$ 0,00</strong>
+          </div>
         </div>
 
-        <div>
-          <span>Recebido</span>
-          <strong id="modalTotalRecebido">R$ 0,00</strong>
-        </div>
-
-        <div>
-          <span>Pendente</span>
-          <strong id="modalTotalPendente">R$ 0,00</strong>
-        </div>
-
-      </div>
-
-      <div class="input-group">
-        <label class="input-label">Observações</label>
-        <textarea
-          class="input agenda-textarea"
-          id="observacoes"
-          placeholder="Ex: jogo fixo, observações do responsável, cobrança mensal..."
-        ></textarea>
-      </div>
+      </section>
 
       <div class="agenda-feedback-wrap">
   <div id="feedbackReserva" class="agenda-feedback"></div>

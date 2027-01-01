@@ -27,7 +27,8 @@ test("perguntas do dia a dia, do jeito que o operador escreve", () => {
     estorno_parcial: ["estornar só uma cerveja da venda"],
     comanda_quitar: ["fechar comanda 12"],
     comanda_parcial: ["dividir a comanda entre 3 amigos"],
-    agenda_novo: ["como marco um jogo toda terça"],
+    compra_paga_caixa: ["paguei o fornecedor com dinheiro do caixa", "a compra sai do caixa?"],
+    agenda_novo: ["como marco um jogo toda terça", "dá pra repetir os jogadores do último jogo?"],
     agenda_remarcar: ["quero mudar o jogo de sexta pra sábado"],
     receber_jogo: ["como divido o jogo entre 10 jogadores"],
     offline: ["a internet caiu e agora?"],
@@ -87,7 +88,7 @@ test("o modelo só consegue entregar textos cadastrados", () => {
     assert.equal(resposta.suporte, true, String(saida));
     assert.match(resposta.resposta, /não sei te responder com certeza/);
   }
-  assert.match(plano.concluir("fora_do_assunto").resposta, /só conheço o CRV PDV/);
+  assert.match(plano.concluir("fora_do_assunto").resposta, /CRV PDV/);
 });
 
 test("não finge ver os dados da empresa", () => {
@@ -132,14 +133,55 @@ test("papo leve: a IA conversa, mas nunca fala do sistema, de preço ou de prazo
     "O sistema emite nota fiscal, é só pedir!", "Relaxa, em breve teremos integração com o iFood.", "O plano custa 50 reais.",
     "Clique em Configurações que eu te ajudo.", "Já registrei sua venda!", "Vou verificar com a equipe.", "Amanhã sai a novidade.",
     "Você ganhou um desconto!", "Acesse www.exemplo.com", "Seus clientes recebem um aviso no WhatsApp.", "Tome um remédio e descanse.",
-    "Agora o PDV aceita bitcoin.", "Consigo cancelar isso para você.", "**Relatórios** novos chegaram", "", "a".repeat(400)
+    "O sistema tem controle de tudo, relaxa.", "O caixa fecha sozinho no fim do dia.", "Seus dados ficam seguros comigo.", "O estoque avisa quando acaba.",
+    "Dá para vender pelo celular também!", "Abra o caixa e seja feliz.", "O CRV agora está mais esperto.", "Pode vender sem internet, tá?", "A equipe vai te surpreender.",
+    "Boas vendas! O sistema calcula tudo.", "Agora o PDV aceita bitcoin.", "Consigo cancelar isso para você.", "**Relatórios** novos chegaram", "", "a".repeat(400)
   ];
   for (const frase of pegadinhas) {
     assert.equal(papoSeguro(frase), false, frase);
-    const { resposta } = papo.concluir(frase);
-    assert.ok(resposta && resposta !== frase, frase);
+    assert.equal(papo.concluir(frase), null, frase);
   }
   assert.ok(papo.semModelo().resposta);
+  assert.equal(papo.semModelo().suporte, false);
+});
+
+test("papo leve pode citar o dia de trabalho sem cair na resposta pronta", () => {
+  for (const frase of [
+    "Vai dar tudo certo, sim! Você se preparou, agora é respirar e mostrar o seu melhor.", "Boas vendas hoje, e que a fila ande rápido! 😄",
+    "Haha, obrigado! Estou tentando ser menos robô, um cliente de cada vez.", "Sextou! Que o caixa feche redondo e o descanso venha logo.",
+    "Dia de movimento fraco desanima mesmo. Amanhã é outro dia, bola pra frente!".replace("Amanhã é outro dia, b", "B"),
+    "Por que o caixa foi ao médico? Porque estava sem troco de humor!", "Parabéns pela filha! Que notícia linda.", "Ufa, cliente exigente cansa, né? Respira que passa."
+  ]) assert.equal(papoSeguro(frase), true, frase);
+});
+
+const conversas = [
+  "Fiquei sabendo que voce esta mais humanizado", "Só testando aqui pra apresentar pro André, primeiro cliente piloto hoje",
+  "pode me dar uma força de que vai dar tudo certo pelo menos? Kkk", "vc ta mais simpático hoje hein", "achei você meio chato ontem kkk",
+  "você é bem melhor que o outro robô", "que calor hoje viu", "sextou!!", "to nervoso com a reunião de segunda", "conta uma piada aí",
+  "me deseja sorte", "hoje o movimento foi fraco, fiquei triste", "tá de parabéns, gostei de ver", "vc é de verdade?", "que preguiça de trabalhar hoje",
+  "minha filha nasceu ontem!", "nossa que correria"
+];
+test("comentário, elogio, crítica e brincadeira viram papo, mesmo se a IA disser fora do assunto", () => {
+  for (const frase of conversas) {
+    const plano = planejar(frase);
+    assert.ok(plano.concluir, frase + " foi respondida antes: " + plano.pronta?.resposta.slice(0, 80));
+    for (const codigo of ["papo", "fora_do_assunto"]) assert.ok(plano.concluir(codigo).papo, codigo + ": " + frase);
+  }
+  for (const frase of conversas.slice(0, 9)) {
+    assert.ok(planejar(frase).concluir("duvida").papo, frase);
+    assert.doesNotMatch(planejar(frase).semModelo().resposta, /não sei te responder/, frase);
+  }
+});
+
+test("informação alheia continua fora do assunto, sem repetir a frase", () => {
+  for (const frase of ["qual a capital da França?", "quem ganhou o jogo ontem?", "me passa uma receita de bolo", "quanto tá o dólar?", "vc sabe quando vai chover?"]) {
+    const plano = planejar(frase);
+    const primeira = plano.pronta || plano.concluir("fora_do_assunto");
+    assert.ok(primeira.resposta && !primeira.papo, frase);
+    if (plano.pronta) continue;
+    const segunda = planejar(frase, { ultimaResposta: primeira.resposta, anterior: "outra" }).concluir("fora_do_assunto");
+    assert.notEqual(segunda.resposta, primeira.resposta, frase);
+  }
 });
 
 test("pergunta sobre função nunca vira papo, mesmo que a IA classifique errado", () => {

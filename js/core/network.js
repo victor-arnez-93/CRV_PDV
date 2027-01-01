@@ -147,26 +147,39 @@
     );
   }
 
-  // Pergunta ao próprio site se há internet agora. HEAD não passa pela cópia
-  // guardada no aparelho, então só responde quando a conexão existe de verdade.
-  async function verificarInternet(limite = 4000) {
-    if (navigator.onLine === false) return false;
-
+  // Uma pergunta só, com limite de tempo. HEAD não passa pela cópia guardada
+  // no aparelho, então só responde quando a conexão existe de verdade.
+  async function sondar(endereco, opcoes, limite) {
     const controle = new AbortController();
     const relogio = setTimeout(() => controle.abort(), limite);
 
     try {
-      const resposta = await fetch(`manifest.json?conexao=${Date.now()}`, {
-        method: "HEAD",
-        cache: "no-store",
-        signal: controle.signal
-      });
-      return resposta.status < 500;
-    } catch (_) {
-      return false;
+      const resposta = await fetch(endereco, { ...opcoes, cache: "no-store", signal: controle.signal });
+      if (resposta.type !== "opaque" && resposta.status >= 500) throw new Error("Sem resposta válida.");
+      return true;
     } finally {
       clearTimeout(relogio);
     }
+  }
+
+  // Há internet se o site OU o banco responder. Uma falha isolada não basta para
+  // dizer que caiu: uma conexão parada há minutos costuma falhar na primeira vez.
+  async function verificarInternet(limite = 5000) {
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      if (navigator.onLine === false) return false;
+      if (tentativa) await new Promise(continuar => setTimeout(continuar, 600));
+
+      const banco = window.sb?.supabaseUrl;
+      const perguntas = [sondar(`manifest.json?conexao=${Date.now()}`, { method: "HEAD" }, limite)];
+      if (banco) {
+        perguntas.push(sondar(`${banco}/auth/v1/health?conexao=${Date.now()}`, { mode: "no-cors" }, limite));
+      }
+
+      try {
+        return await Promise.any(perguntas);
+      } catch (_) { /* Nenhum dos dois respondeu: tenta mais uma vez. */ }
+    }
+    return false;
   }
 
   async function atualizarPendencias() {

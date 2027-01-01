@@ -1111,6 +1111,38 @@ function fecharModalMovimentacoesCaixa() {
   if (modal) modal.style.display = "none";
 }
 
+// Uma compra paga com dinheiro do caixa lança a sangria pela tela de Produtos.
+// Aqui o saldo se atualiza sozinho ao voltar para o Caixa e antes de fechar.
+async function buscarMovimentacoesDeOutrasTelas() {
+  if (!caixa?.id || caixa.status !== "aberto" || !sistemaOnline()) return;
+  const caixaId = caixa.id;
+
+  try {
+    const pendentes = await window.crvOfflineDB?.contarOperacoesPendentes({
+      empresa_id: obterEmpresaId(),
+      usuario_id: obterUsuarioId()
+    });
+    if (pendentes) return;
+
+    const { data, error } = await sb
+      .from("caixa_movimentacoes")
+      .select("*")
+      .eq("empresa_id", obterEmpresaId())
+      .eq("caixa_id", caixaId)
+      .order("criado_em", { ascending: false });
+
+    if (error || caixa?.id !== caixaId || movimentacaoCaixaEmProcessamento) return;
+    caixaMovimentacoes = data || [];
+    await salvarCacheCaixa("caixa_movimentacoes", caixaMovimentacoes);
+    renderMovimentacoesCaixa();
+    atualizarInfobar();
+  } catch (_) { /* Segue com o que já está na tela. */ }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) buscarMovimentacoesDeOutrasTelas();
+});
+
 async function carregarMovimentacoesCaixa() {
   if (!caixa?.id) {
     caixaMovimentacoes = [];
@@ -2047,6 +2079,12 @@ async function confirmarFechamento() {
     return;
   }
 
+  await Promise.race([
+    buscarMovimentacoesDeOutrasTelas(),
+    new Promise(seguir => setTimeout(seguir, 3000))
+  ]);
+  if (!caixa || caixa.status !== "aberto") return;
+
   preencherModalFechamento();
 
   const modal = document.getElementById("modalFechamento");
@@ -2092,7 +2130,12 @@ function preencherModalFechamento() {
   if (fechLinhaSangrias) fechLinhaSangrias.style.display = totalSangrias > 0 ? "flex" : "none";
   if (fechTotalSangrias) fechTotalSangrias.textContent = fmt(totalSangrias);
   if (fechSaldoEsperado) fechSaldoEsperado.textContent = fmt(saldoEsperado);
-  if (valorFechamento) valorFechamento.value = saldoEsperado.toFixed(2);
+  if (valorFechamento) {
+    valorFechamento.value = Math.max(0, saldoEsperado).toLocaleString("pt-BR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
   if (fechDiferenca) fechDiferenca.innerHTML = "";
 
   calcularDiferenca();
@@ -8962,7 +9005,7 @@ function abrirModalIdentificacaoComandaCaixa(comanda) {
     if (!modal) {
       modal = document.createElement("div");
       modal.id = "modalIdentificarComandaCaixa";
-      modal.className = "modal-overlay";
+      modal.className = "modal-overlay janela-curta";
       modal.style.display = "none";
 
       modal.innerHTML = `
@@ -8994,11 +9037,11 @@ function abrirModalIdentificacaoComandaCaixa(comanda) {
           </div>
 
           <div class="modal-footer">
-            <button class="btn-secondary" type="button" id="btnAbrirSemIdentificacao">
+            <button class="btn-ghost" type="button" id="btnAbrirSemIdentificacao">
               Abrir sem identificação
             </button>
 
-            <button class="btn-primary" type="button" id="btnConfirmarIdentificacaoComanda">
+            <button class="btn-secondary" type="button" id="btnConfirmarIdentificacaoComanda">
               Abrir Comanda
             </button>
           </div>

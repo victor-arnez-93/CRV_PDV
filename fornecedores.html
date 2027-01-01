@@ -20,6 +20,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png?v=2">
   <link rel="stylesheet" href="css/mobile.css">
+  <link rel="stylesheet" href="css/janelas.css">
   <script src="js/core/pwa.js" defer></script>
   <script src="js/core/sw-register.js" defer></script>
 </head>
@@ -204,7 +205,7 @@
           <div class="modal-body forn-form">
             <div class="input-group">
               <label class="input-label" for="fornCampo-nome">Nome *</label>
-              <input class="input" id="fornCampo-nome" name="nome" required minlength="2" maxlength="120" placeholder="Ex.: Distribuidora de Bebidas">
+              <input class="input" id="fornCampo-nome" name="nome" autofocus required minlength="2" maxlength="120" placeholder="Ex.: Distribuidora de Bebidas">
             </div>
             <div class="input-group">
               <label class="input-label" for="fornCampo-categoria">Categoria</label>
@@ -241,7 +242,7 @@
               <label class="input-label" for="fornCampo-whatsapp">WhatsApp com DDD</label>
               <input class="input" id="fornCampo-whatsapp" name="whatsapp" type="tel" maxlength="25" placeholder="(15) 99999-9999">
             </div>
-            <div class="input-group">
+            <div class="input-group forn-linha">
               <label class="input-label" for="fornCampo-email">E-mail</label>
               <input class="input" id="fornCampo-email" name="email" type="email" maxlength="160" placeholder="pedidos@empresa.com.br">
             </div>
@@ -266,7 +267,7 @@
         </header>
         <dl class="forn-detalhes" id="fornDetalheCampos"></dl>
         <footer class="modal-footer">
-          <div class="produto-actions" id="fornDetalheContatos"></div>
+          <div class="produto-actions janela-contatos" id="fornDetalheContatos"></div>
           <button class="btn-ghost" type="button" data-fechar>Fechar</button>
         </footer>
       </dialog>
@@ -278,7 +279,7 @@
         </header>
         <div id="fornHistoricoLista" class="forn-tabela"></div>
         <p class="forn-status" data-status role="status"></p>
-        <footer class="modal-footer"><button type="button" class="btn-secondary" id="fornHistoricoMais" hidden>Carregar mais</button><button type="button" class="btn-ghost" data-fechar>Fechar</button></footer>
+        <footer class="modal-footer"><button type="button" class="btn-ghost janela-esquerda" id="fornHistoricoMais" hidden>Carregar mais</button><button type="button" class="btn-ghost" data-fechar>Fechar</button></footer>
       </dialog>
     </main>
   </div>

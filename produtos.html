@@ -20,6 +20,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="apple-touch-icon" href="assets/app/icone-apple-180.png?v=2">
   <link rel="stylesheet" href="css/mobile.css">
+  <link rel="stylesheet" href="css/janelas.css">
   <script src="js/core/pwa.js" defer></script>
   <script src="js/core/sw-register.js" defer></script>
 </head>
@@ -460,12 +461,16 @@
 
         <div class="compra-inicial" id="compraInicialDetalhes" hidden>
             <div class="input-group">
-              <label class="input-label" for="compraInicialFornecedor">Fornecedor (opcional)</label>
+              <label class="input-label" for="compraInicialFornecedor">Fornecedor<span class="rotulo-opcional"> (opcional)</span></label>
               <div class="compra-fornecedor-linha"><select class="input" id="compraInicialFornecedor"><option value="">Sem fornecedor</option></select>
                 <button id="novoFornecedorInicial" class="btn-ghost" type="button" onclick="abrirFornecedorRapido('compraInicialFornecedor')" aria-label="Novo fornecedor" title="Novo fornecedor"><i data-lucide="plus" width="15"></i> Novo</button></div>
               <small class="produto-cadastro-ajuda" id="compraInicialStatus" role="status"></small>
             </div>
             <div class="compra-inicial-total"><span>Total da aquisição</span><strong id="compraInicialTotal">—</strong></div>
+            <label class="pago-caixa" id="compraInicialPagoCaixaGrupo" hidden>
+          <input type="checkbox" id="compraInicialPagoCaixa" aria-describedby="compraInicialPagoCaixaAjuda">
+          <span><strong>Pagou com dinheiro do caixa?</strong><small id="compraInicialPagoCaixaAjuda" role="status"></small></span>
+        </label>
         </div>
         <button class="btn-ghost" type="button" id="btnCompraEditarProduto" hidden style="display:none;" onclick="abrirCompraDoCadastroProduto()">
           <i data-lucide="package-open" width="15" height="15"></i><span>Repor / movimentar estoque</span>
@@ -575,7 +580,7 @@
 
 <!-- MODAL: Movimentação e histórico de estoque -->
 <div class="modal-overlay" id="modalMovimentacaoEstoque" style="display:none;">
-  <div class="modal card modal-movimentacao-estoque">
+  <div class="modal card modal-movimentacao-estoque" role="dialog" aria-modal="true" aria-labelledby="movEstoqueTitulo">
     <div class="modal-header">
       <div>
         <h3 id="movEstoqueTitulo">Movimentar estoque</h3>
@@ -586,101 +591,103 @@
       </button>
     </div>
 
-    <div class="modal-body">
-      <input type="hidden" id="movEstoqueProdutoId" />
+    <div class="modal-body mov-estoque-corpo">
+      <section class="mov-estoque-form" aria-label="Dados da movimentação">
+        <input type="hidden" id="movEstoqueProdutoId" />
 
-      <div class="mov-estoque-resumo">
-        <span>Estoque atual</span>
-        <strong id="movEstoqueAtual">0 un</strong>
-      </div>
+        <dl class="mov-estoque-resumo">
+          <div class="atual"><dt>Estoque atual</dt><dd id="movEstoqueAtual">0 un</dd></div>
+          <div class="movEstoquePrevisao" hidden><dt>Depois da compra</dt><dd id="movEstoquePrevisaoEstoque">—</dd></div>
+          <div class="movEstoquePrevisao" hidden><dt>Total da compra</dt><dd id="movEstoquePrevisaoTotal">—</dd></div>
+        </dl>
 
-      <div class="form-row">
-        <div class="input-group">
-          <label class="input-label" for="movEstoqueTipo">Movimentação *</label>
-          <select class="input" id="movEstoqueTipo" onchange="atualizarFormularioMovimentacaoEstoque()">
-            <option value="compra">Compra / reposição</option>
-            <option value="entrada">Entrada manual (sem compra)</option>
-            <option value="saida">Saída manual</option>
-            <option value="perda">Perda</option>
-            <option value="vencimento">Vencimento</option>
-            <option value="devolucao">Devolução</option>
-            <option value="ajuste">Ajustar inventário</option>
-          </select>
+        <div class="mov-estoque-dupla">
+          <div class="input-group">
+            <label class="input-label" for="movEstoqueTipo">Movimentação *</label>
+            <select class="input" id="movEstoqueTipo" onchange="atualizarFormularioMovimentacaoEstoque()">
+              <option value="compra">Compra / reposição</option>
+              <option value="entrada">Entrada manual (sem compra)</option>
+              <option value="saida">Saída manual</option>
+              <option value="perda">Perda</option>
+              <option value="vencimento">Vencimento</option>
+              <option value="devolucao">Devolução</option>
+              <option value="ajuste">Ajustar inventário</option>
+            </select>
+          </div>
+
+          <div class="input-group" id="movEstoqueQuantidadeGrupo">
+            <label class="input-label" for="movEstoqueQuantidade">Quantidade *</label>
+            <input class="input" type="number" id="movEstoqueQuantidade" min="1" step="1" placeholder="1" />
+          </div>
+
+          <div class="input-group" id="movEstoqueNovoTotalGrupo" style="display:none;">
+            <label class="input-label" for="movEstoqueNovoTotal">Novo estoque *</label>
+            <input class="input" type="number" id="movEstoqueNovoTotal" min="0" step="1" placeholder="0" />
+          </div>
         </div>
-
-        <div class="input-group" id="movEstoqueQuantidadeGrupo">
-          <label class="input-label" for="movEstoqueQuantidade">Quantidade *</label>
-          <input class="input" type="number" id="movEstoqueQuantidade" min="1" step="1" placeholder="1" />
-        </div>
-
-        <div class="input-group" id="movEstoqueNovoTotalGrupo" style="display:none;">
-          <label class="input-label" for="movEstoqueNovoTotal">Novo estoque *</label>
-          <input class="input" type="number" id="movEstoqueNovoTotal" min="0" step="1" placeholder="0" />
-        </div>
-      </div>
-
-      <div class="input-group">
         <small class="produto-cadastro-ajuda" id="efeitoMovimentacao" role="status"></small>
-        <label class="input-label" for="movEstoqueMotivo">Motivo *</label>
-        <input
-          class="input"
-          type="text"
-          id="movEstoqueMotivo"
-          maxlength="160"
-          aria-describedby="dicaMovEstoqueMotivo"
-          autocomplete="off"
-        />
-        <div class="crv-dica-campo" data-crv-dica id="dicaMovEstoqueMotivo"><span>Descreva o motivo da movimentação</span></div>
-      </div>
 
-      <div class="form-row" id="movEstoqueCompraGrupo" hidden>
-        <div class="input-group">
-          <label class="input-label" for="movEstoqueFornecedor">Fornecedor da compra (opcional)</label>
-          <div class="compra-fornecedor-linha"><select class="input" id="movEstoqueFornecedor"><option value="">Sem fornecedor</option></select>
-            <button class="btn-ghost" id="movEstoqueNovoFornecedor" type="button" onclick="abrirFornecedorRapido('movEstoqueFornecedor')" title="Novo fornecedor"><i data-lucide="plus" width="15"></i> Novo</button></div>
+        <div class="mov-estoque-dupla" id="movEstoqueCompraGrupo" hidden>
+          <div class="input-group">
+            <label class="input-label" for="movEstoqueFornecedor">Fornecedor<span class="rotulo-opcional"> (opcional)</span></label>
+            <div class="compra-fornecedor-linha"><select class="input" id="movEstoqueFornecedor"><option value="">Sem fornecedor</option></select>
+              <button class="btn-ghost" id="movEstoqueNovoFornecedor" type="button" onclick="abrirFornecedorRapido('movEstoqueFornecedor')" title="Novo fornecedor" aria-label="Novo fornecedor"><i data-lucide="plus" width="15" height="15"></i></button></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="movEstoqueCustoCompra">Custo unitário (R$) *</label>
+            <input class="input input-money" type="text" id="movEstoqueCustoCompra" inputmode="decimal" autocomplete="off" maxlength="17" placeholder="0,00">
+          </div>
         </div>
-        <div class="input-group">
-          <label class="input-label" for="movEstoqueCustoCompra">Custo unitário (R$) *</label>
-          <input class="input" id="movEstoqueCustoCompra" inputmode="decimal" maxlength="17" placeholder="0,00">
-        </div>
-      </div>
-      <div class="mov-estoque-resumo" id="movEstoquePrevisao" hidden>
-        <span>Estoque após entrada / total da compra</span><strong id="movEstoquePrevisaoValor">—</strong>
-      </div>
-      <p id="movEstoqueUltimaCompra" class="forn-status" hidden></p>
-      <p id="movEstoqueCompraStatus" class="forn-status" role="status" hidden></p>
-      <button class="btn-secondary mov-estoque-confirmar" id="btnConfirmarMovimentacaoEstoque" type="button" onclick="salvarMovimentacaoEstoqueProduto()">
-        <i data-lucide="save" width="15" height="15"></i>
-        <span id="movEstoqueAcao">Registrar movimentação</span>
-      </button>
+        <p id="movEstoqueUltimaCompra" class="produto-cadastro-ajuda" hidden></p>
+        <p id="movEstoqueCompraStatus" class="produto-cadastro-ajuda" role="status" hidden></p>
 
-      <div class="mov-estoque-historico">
+        <div class="input-group">
+          <label class="input-label" for="movEstoqueMotivo">Motivo *</label>
+          <input
+            class="input"
+            type="text"
+            id="movEstoqueMotivo"
+            maxlength="160"
+            aria-describedby="dicaMovEstoqueMotivo"
+            autocomplete="off"
+          />
+          <div class="crv-dica-campo" data-crv-dica id="dicaMovEstoqueMotivo"><span>Descreva o motivo da movimentação</span></div>
+        </div>
+
+        <label class="pago-caixa" id="movEstoquePagoCaixaGrupo" hidden>
+          <input type="checkbox" id="movEstoquePagoCaixa" aria-describedby="movEstoquePagoCaixaAjuda">
+          <span><strong>Pagou com dinheiro do caixa?</strong><small id="movEstoquePagoCaixaAjuda" role="status"></small></span>
+        </label>
+      </section>
+
+      <section class="mov-estoque-historico" aria-labelledby="movEstoqueHistoricoTitulo">
         <div class="mov-estoque-historico-header">
-          <div>
-            <strong>Histórico recente</strong>
-            <small>Estoque anterior, alteração, motivo e resultado</small>
-          </div>
+          <strong id="movEstoqueHistoricoTitulo">Histórico recente</strong>
           <div class="mov-estoque-historico-acoes">
-            <button class="btn-ghost" type="button" onclick="carregarHistoricoEstoqueProduto()" title="Atualizar histórico" aria-label="Atualizar histórico">
-              <i data-lucide="refresh-cw" width="14" height="14"></i>
+            <button class="btn-ghost" type="button" onclick="abrirHistoricoCompletoEstoqueProduto()">Ver tudo</button>
+            <button class="btn-ghost mov-estoque-atualizar" type="button" onclick="carregarHistoricoEstoqueProduto()" title="Atualizar histórico" aria-label="Atualizar histórico">
+              <i data-lucide="refresh-cw" width="15" height="15"></i>
             </button>
-            <button class="btn-ghost" type="button" onclick="abrirHistoricoCompletoEstoqueProduto()">Ver todas as movimentações</button>
           </div>
         </div>
-        <div class="mov-estoque-historico-lista" id="movEstoqueHistoricoLista"></div>
-      </div>
+        <div class="mov-estoque-historico-lista" id="movEstoqueHistoricoLista" tabindex="0" aria-label="Últimas movimentações"></div>
+      </section>
     </div>
 
     <div class="modal-footer">
-      <a class="btn-ghost" href="compras.html" id="movEstoqueVoltarCompras" hidden>Conferir compras</a>
+      <a class="btn-ghost janela-esquerda" href="compras.html" id="movEstoqueVoltarCompras" hidden>Conferir compras</a>
       <button class="btn-ghost" type="button" onclick="fecharModalMovimentacaoEstoque()">Fechar</button>
+      <button class="btn-secondary" id="btnConfirmarMovimentacaoEstoque" type="button" onclick="salvarMovimentacaoEstoqueProduto()">
+        <i data-lucide="save" width="15" height="15"></i>
+        <span id="movEstoqueAcao">Registrar movimentação</span>
+      </button>
     </div>
   </div>
 </div>
 
 <dialog class="card forn-dialog" id="seletorCompraEstoque" aria-labelledby="seletorCompraTitulo">
   <header><div><h3 id="seletorCompraTitulo">Repor produto cadastrado</h3><p>Selecione um produto ativo com controle de estoque.</p></div>
-    <button class="btn-ghost" type="button" onclick="document.getElementById('seletorCompraEstoque').close()" aria-label="Fechar">×</button></header>
+    <button class="btn-ghost" type="button" onclick="document.getElementById('seletorCompraEstoque').close()" aria-label="Fechar"><i data-lucide="x" width="16" height="16"></i></button></header>
   <label class="input-group"><span class="input-label">Buscar produto</span>
     <input class="input" id="buscaCompraEstoque" type="search" placeholder="Nome, categoria ou código de barras" oninput="renderSeletorCompraEstoque()"></label>
   <p class="forn-status" id="statusSeletorCompra" role="status"></p>
@@ -689,7 +696,7 @@
     <button class="btn-secondary" id="seletorCompraNovo" type="button" onclick="abrirNovoProdutoCompra()"><i data-lucide="plus" width="15"></i> Novo produto</button></footer>
 </dialog>
 
-<dialog class="card forn-dialog" id="fornecedorRapidoDialog" aria-labelledby="fornecedorRapidoTitulo">
+<dialog class="card forn-dialog janela-curta" id="fornecedorRapidoDialog" aria-labelledby="fornecedorRapidoTitulo">
   <form id="fornecedorRapidoForm">
     <header><div><h3 id="fornecedorRapidoTitulo">Novo fornecedor</h3><p>Cadastre o nome agora. Complete os demais dados em Fornecedores.</p></div>
       <button class="btn-ghost" type="button" onclick="document.getElementById('fornecedorRapidoDialog').close()" aria-label="Fechar"><i data-lucide="x" width="16"></i></button></header>

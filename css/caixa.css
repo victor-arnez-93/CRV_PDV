@@ -1124,7 +1124,9 @@
 
   color: var(--crv-orange);
 
-  max-height: 34px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
 }
 
@@ -6254,3 +6256,22 @@ body.caixa-modo-balcao #caixaCarrinho > .caixa-pagamento-corpo.caixa-pagamento-c
 .modal-cobranca-avulsa .modal-footer > .btn-secondary { min-width: 210px; justify-content: center; }
 
 .pdv-quick-actions .btn-cobranca-avulsa { font-family: var(--font-display); font-size: .74rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+
+/* Selecionar jogo: a lista ocupa o espaço que sobra na janela */
+.modal-jogos-caixa .modal-body { display: flex; flex-direction: column; min-height: 0; }
+.modal-jogos-caixa .modal-body > :not(.lista-jogos-caixa) { flex: 0 0 auto; }
+.modal-jogos-caixa .lista-jogos-caixa { flex: 1 1 auto; min-height: 160px; max-height: none; align-content: start; }
+
+.jogo-caixa-status { display: inline-flex; align-items: center; justify-content: center; line-height: 1; padding: 7px 10px; }
+
+/* Fechar caixa: cabe inteiro em tela de 768 de altura */
+#modalFechamento .modal-body { gap: 0; }
+#modalFechamento .fechamento-row { padding: 5px 0; }
+#modalFechamento .divider { flex: 0 0 1px; height: 1px; margin: 8px 0; }
+#modalFechamento .fechamento-diferenca { margin-top: 10px; }
+
+/* Registrar movimentação alinhado às bordas dos campos */
+.mov-caixa-form .mov-caixa-registrar { box-sizing: border-box; width: 100%; min-width: 0; max-width: none; margin: 0; justify-self: stretch; border-radius: 12px; }
+
+.modal-cobranca-avulsa .modal-body { align-content: start; }
+.modal-jogos-caixa .lista-jogos-caixa { grid-auto-rows: max-content; }

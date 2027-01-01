@@ -83,9 +83,18 @@ window.crvTravaCaixa = (() => {
     if (verificando) return false;
     verificando = true;
 
+    // Se a resposta demorar, a pessoa sabe que o clique foi recebido.
+    const demora = setTimeout(() => window.crvToast?.({
+      titulo: "Conferindo a conexão…",
+      mensagem: "Só um instante.",
+      tipo: "info",
+      tempo: 4000
+    }), 900);
+
     try {
       if (await window.crvNetwork.verificarInternet()) return true;
     } finally {
+      clearTimeout(demora);
       verificando = false;
     }
 
@@ -131,15 +140,20 @@ window.crvTravaCaixa = (() => {
     guarda = true;
   }
 
-  window.addEventListener("popstate", evento => {
+  window.addEventListener("popstate", async evento => {
     if (!guarda || evento.state?.crvTrava) return;
     guarda = false;
 
-    if (semInternet()) {
-      prenderVoltar();
-      avisar(mensagemPara(""), null);
-    } else {
+    if (!semInternet()) {
       history.back();
+      return;
+    }
+
+    // O selo pode estar atrasado: só trava depois de conferir a conexão.
+    prenderVoltar();
+    if (await liberar("", null)) {
+      guarda = false;
+      history.go(-2);
     }
   });
 
